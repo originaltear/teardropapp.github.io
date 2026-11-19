@@ -8,7 +8,7 @@
  * lib/wrapped.ts) the screen is a countdown, so the December launch needs no
  * new build. The App Store event deep-links here weeks before it opens.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator,
   useWindowDimensions, Alert, Animated, Pressable, Easing,
@@ -33,7 +33,10 @@ import {
 } from '../lib/wrapped-comments';
 import { WrappedCard } from '../components/WrappedCard';
 import { WrappedShareCard } from '../components/WrappedShareCard';
-import { WrappedConfetti } from '../components/WrappedConfetti';
+import { HourDial, YearGrid, FinaleRain } from '../components/WrappedParts';
+import { emotionById } from '../lib/emotions';
+import { countryName } from '../lib/countries';
+import { useReduceMotion, useResetAfterLeave } from '../lib/reduce-motion';
 import { success, selection } from '../lib/haptics';
 import { EmotionIcon } from '../components/EmotionIcon';
 import { UiIcon } from '../components/UiIcon';
@@ -77,11 +80,19 @@ const NOTE_CARD_MIN_CHARS = 60;
  * plain state because the value is *text* — the native driver can't animate
  * glyphs, only transforms/opacity. Cheap: one card is active at a time.
  */
-function useCountUp(target: number, active: boolean, delay = 380, duration = 1100) {
+function useCountUp(target: number, active: boolean, delay = 380, duration = 1100, reduceMotion = false) {
   const [value, setValue] = useState(0);
+  const shownRef = useRef(0);
+  shownRef.current = value;
+
+  // Back to 0 only once the card is off screen, so it never drops mid-slide.
+  useResetAfterLeave(active, () => setValue(0));
 
   useEffect(() => {
-    if (!active) { setValue(0); return; }
+    if (!active) return;
+    if (reduceMotion) { setValue(target); return; }
+    // Came straight back before the reset: the number is already there.
+    if (shownRef.current === target) return;
     let raf = 0;
     let start = 0;
     const step = (now: number) => {
@@ -93,50 +104,68 @@ function useCountUp(target: number, active: boolean, delay = 380, duration = 110
     };
     const timer = setTimeout(() => { raf = requestAnimationFrame(step); }, delay);
     return () => { clearTimeout(timer); cancelAnimationFrame(raf); };
-  }, [target, active, delay, duration]);
+  }, [target, active, delay, duration, reduceMotion]);
 
   return value;
 }
 
-function BigNumber({ value, color, active }: { value: number; color?: string; active: boolean }) {
-  const shown = useCountUp(value, active);
-  return <Text style={[s.bigNumber, color ? { color } : null]}>{shown}</Text>;
+/**
+ * The deck's big figure: white, with a soft glow in the card's colour. It used
+ * to be drawn in the accent itself, which for the greyer feelings (Idk,
+ * Exhausted) left the most important thing on the card the dullest.
+ */
+function BigNumber({ value, color, active, reduceMotion }: {
+  value: number; color?: string; active: boolean; reduceMotion?: boolean;
+}) {
+  const shown = useCountUp(value, active, 380, 1100, reduceMotion);
+  return (
+    <Text style={[s.bigNumber, color ? { textShadowColor: color + 'aa' } : null]}>{shown}</Text>
+  );
 }
 
 /** Springs in from nothing — used for the one big emoji on emotion/time cards. */
-function PopIn({ children, active, delay = 300 }: { children: React.ReactNode; active: boolean; delay?: number }) {
+function PopIn({ children, active, delay = 300, reduceMotion = false }: {
+  children: React.ReactNode; active: boolean; delay?: number; reduceMotion?: boolean;
+}) {
   const scale = useRef(new Animated.Value(0)).current;
 
+  useResetAfterLeave(active, () => scale.setValue(0));
+
   useEffect(() => {
-    if (!active) { scale.setValue(0); return; }
+    if (!active) return;
+    if (reduceMotion) { scale.setValue(1); return; }
     const t = setTimeout(() => {
       Animated.spring(scale, {
         toValue: 1, friction: 5, tension: 90, useNativeDriver: true,
       }).start();
     }, delay);
     return () => clearTimeout(t);
-  }, [active, delay, scale]);
+  }, [active, delay, scale, reduceMotion]);
 
   return <Animated.View style={{ transform: [{ scale }] }}>{children}</Animated.View>;
 }
 
 /** Horizontal bar that grows out from its left edge. */
-function Bar({ pct, color, label, value, active, index = 0, emotion }: {
+function Bar({ pct, color, label, value, active, index = 0, emotion, reduceMotion = false }: {
   pct: number; color: string; label: string; value: string; active: boolean; index?: number;
   /** Draws the emotion's own teardrop in front of the label. */
   emotion?: string;
+  reduceMotion?: boolean;
 }) {
   const grow = useRef(new Animated.Value(0)).current;
 
+  useResetAfterLeave(active, () => grow.setValue(0));
+
   useEffect(() => {
-    if (!active) { grow.setValue(0); return; }
+    if (!active) return;
+    if (reduceMotion) { grow.setValue(1); return; }
     Animated.timing(grow, {
       toValue: 1,
       duration: 620,
       delay: 380 + index * 90,   // cascade down the list
       useNativeDriver: true,
     }).start();
-  }, [active, grow, index]);
+  }, [active, grow, index, reduceMotion]);
 
   return (
     <View style={s.barRow}>
@@ -163,20 +192,23 @@ function Bar({ pct, color, label, value, active, index = 0, emotion }: {
 }
 
 /** Vertical bar for the month chart — grows up from the baseline. */
-function MonthBar({ height, color, active, index }: {
-  height: number; color: string; active: boolean; index: number;
+function MonthBar({ height, color, active, index, reduceMotion = false }: {
+  height: number; color: string; active: boolean; index: number; reduceMotion?: boolean;
 }) {
   const grow = useRef(new Animated.Value(0)).current;
 
+  useResetAfterLeave(active, () => grow.setValue(0));
+
   useEffect(() => {
-    if (!active) { grow.setValue(0); return; }
+    if (!active) return;
+    if (reduceMotion) { grow.setValue(1); return; }
     Animated.timing(grow, {
       toValue: 1,
       duration: 520,
       delay: 360 + index * 45,
       useNativeDriver: true,
     }).start();
-  }, [active, grow, index]);
+  }, [active, grow, index, reduceMotion]);
 
   return (
     <Animated.View
@@ -194,15 +226,16 @@ function MonthBar({ height, color, active, index }: {
 }
 
 /** One counting stat in the "you were not alone" row. */
-function ReceivedStat({ value, label, color, active, delay, icon }: {
+function ReceivedStat({ value, label, color, active, delay, icon, reduceMotion = false }: {
   value: number; label: string; color: string; active: boolean; delay: number;
   /** Glyph from lib/ui-icons, drawn in front of the label. */
   icon?: string;
+  reduceMotion?: boolean;
 }) {
-  const shown = useCountUp(value, active, delay, 900);
+  const shown = useCountUp(value, active, delay, 900, reduceMotion);
   return (
     <View style={s.receivedItem}>
-      <Text style={[s.receivedValue, { color }]}>{shown}</Text>
+      <Text style={[s.receivedValue, { textShadowColor: color + 'aa' }]}>{shown}</Text>
       <View style={s.receivedLabelRow}>
         {icon ? <UiIcon name={icon} size={13} color="#64748b" /> : null}
         <Text style={s.receivedLabel}>{label}</Text>
@@ -210,6 +243,21 @@ function ReceivedStat({ value, label, color, active, delay, icon }: {
     </View>
   );
 }
+
+/**
+ * One card, re-rendered only when its own `active` changes.
+ *
+ * The list's row renderer reads the current index, so every change of card
+ * re-rendered every card in the deck: with the year grid (hundreds of shapes),
+ * the hour dial and the closing rain, a single tap kept the JS thread busy for
+ * up to a second and the next taps were swallowed. Going back took two or
+ * three presses.
+ */
+const CardBody = memo(function CardBody({ render, accent, active }: {
+  render: (active: boolean, accent: string) => React.ReactNode; accent: string; active: boolean;
+}) {
+  return <>{render(active, accent)}</>;
+});
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
@@ -233,6 +281,10 @@ export default function WrappedScreen() {
   const [sharing, setSharing] = useState(false);
   const [paused, setPaused] = useState(false);
   const [namedPlaces, setNamedPlaces] = useState<Place[] | null>(null);
+  const [noteRevealed, setNoteRevealed] = useState(false);
+  const reduceMotion = useReduceMotion();
+  // The note card's Skip button is built inside the cards memo, before goTo exists.
+  const goToRef = useRef<(next: number) => void>(() => {});
 
   /**
    * True while a scroll we started ourselves is still settling.
@@ -354,259 +406,287 @@ export default function WrappedScreen() {
   }
 
   // ── Cards ──
+
+  /**
+   * Each card takes its own colour from the feelings of this year, strongest
+   * first, with the app's own cyan in the mix. One colour for the whole deck
+   * meant a year led by Idk or Exhausted was grey from the first card to the
+   * last; across 2026 that was 8 of 37 people.
+   */
+  const palette = useMemo(() => {
+    const cols = data.spectrum.map(e => e.color);
+    if (!cols.includes(DEFAULT_ACCENT)) cols.push(DEFAULT_ACCENT);
+    return cols;
+  }, [data.spectrum]);
+
+  /** Each day of the year that had tears, coloured by what was felt most. */
+  const dayColors = useMemo(() => {
+    const perDay = new Map<string, Record<string, number>>();
+    for (const c of yearCries) {
+      const d = new Date(c.createdAt);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const tally = perDay.get(key) ?? {};
+      tally[c.emotion] = (tally[c.emotion] ?? 0) + 1;
+      perDay.set(key, tally);
+    }
+    const out = new Map<string, string>();
+    for (const [key, tally] of perDay) {
+      const top = Object.entries(tally).sort((a, b) => b[1] - a[1])[0][0];
+      out.set(key, emotionById(top)?.color ?? DEFAULT_ACCENT);
+    }
+    return out;
+  }, [yearCries]);
+
+  /** The rank names the country the way the phone's geocoder stored it; show it in English. */
+  const rankCountry = useMemo(() => {
+    if (!rank.country) return null;
+    const match = yearCries.find(c => c.country?.trim() === rank.country && c.countryCode);
+    return countryName(match?.countryCode, rank.country);
+  }, [rank.country, yearCries]);
+
   const cards = useMemo(() => {
     if (!data.hasEnough) return [];
-    const list: { key: string; render: (active: boolean) => React.ReactNode }[] = [];
+    const list: { key: string; accent: string; render: (active: boolean, accent: string) => React.ReactNode }[] = [];
+    const add = (key: string, render: (active: boolean, accent: string) => React.ReactNode, fixed?: string) => {
+      list.push({ key, accent: fixed ?? palette[list.length % palette.length], render });
+    };
+    const rm = reduceMotion;
 
-    list.push({
-      key: 'intro',
-      render: active => (
-        <WrappedCard active={active} accent={accent} eyebrow={`${year} · Teardrop`} variant="center">
-          <Text style={s.introTitle}>Your Year{'\n'}in Tears</Text>
-          <Text style={s.introSub}>A look back at everything you felt.</Text>
-        </WrappedCard>
-      ),
-    });
+    add('intro', (active, a) => (
+      <WrappedCard active={active} accent={a} eyebrow={`${year} · Teardrop`} variant="center" reduceMotion={rm}>
+        <PopIn active={active} delay={150} reduceMotion={rm}>
+          <EmotionIcon emotion={data.topEmotion?.id ?? 'mixed'} size={120} />
+        </PopIn>
+        <Text style={s.introTitle}>Your Year{'\n'}in Tears</Text>
+        <Text style={s.introSub}>A look back at everything you felt.</Text>
+      </WrappedCard>
+    ), accent);
 
-    list.push({
-      key: 'total',
-      render: active => (
+    add('total', (active, a) => (
+      <WrappedCard
+        active={active} accent={a} eyebrow="This year you logged"
+        caption={totalComment(data.total, seed)} variant="center" reduceMotion={rm}
+      >
+        <BigNumber value={data.total} color={a} active={active} reduceMotion={rm} />
+        <Text style={s.heroUnit}>{data.total === 1 ? 'cry' : 'cries'}</Text>
+      </WrappedCard>
+    ));
+
+    if (dayColors.size > 0) {
+      add('days', (active, a) => (
         <WrappedCard
-          active={active} accent={accent} eyebrow="This year you logged"
-          caption={totalComment(data.total, seed)} variant="center"
+          active={active} accent={a} eyebrow="Your year in drops"
+          caption={`${data.daysLogged} ${data.daysLogged === 1 ? 'day' : 'days'} you let it out.`}
+          reduceMotion={rm}
         >
-          <BigNumber value={data.total} color={accent} active={active} />
-          <Text style={s.heroUnit}>{data.total === 1 ? 'cry' : 'cries'}</Text>
+          <YearGrid year={year} days={dayColors} active={active} reduceMotion={rm} width={width - 60} />
         </WrappedCard>
-      ),
-    });
+      ));
+    }
 
     if (data.topEmotion) {
-      list.push({
-        key: 'emotion',
-        render: active => (
-          <WrappedCard
-            active={active} accent={data.topEmotion!.color} eyebrow="Your defining emotion"
-            caption={emotionComment(data.topEmotion!.id, seed)} variant="flood"
-          >
-            <PopIn active={active}>
-              <EmotionIcon emotion={data.topEmotion!.id} size={92} />
-            </PopIn>
-            <Text style={[s.emotionName, { color: data.topEmotion!.color }]}>
-              {data.topEmotion!.label}
-            </Text>
-            <Text style={s.heroUnit}>
-              {data.topEmotion!.pct}% of your year · {data.topEmotion!.count === 1 ? 'once' : `${data.topEmotion!.count} times`}
-            </Text>
-          </WrappedCard>
-        ),
-      });
+      add('emotion', (active, a) => (
+        <WrappedCard
+          active={active} accent={a} eyebrow="Your defining emotion"
+          caption={emotionComment(data.topEmotion!.id, seed)} variant="flood" reduceMotion={rm}
+        >
+          <PopIn active={active} reduceMotion={rm}>
+            <EmotionIcon emotion={data.topEmotion!.id} size={200} />
+          </PopIn>
+          {/* White, glowing in its own colour: in the colour itself it all but
+              disappeared into the card, which is washed in that colour too. */}
+          <Text style={[s.emotionName, s.glow, { textShadowColor: data.topEmotion!.color }]}>
+            {data.topEmotion!.label}
+          </Text>
+          <Text style={s.heroUnit}>
+            {data.topEmotion!.pct}% of your year · {data.topEmotion!.count === 1 ? 'once' : `${data.topEmotion!.count} times`}
+          </Text>
+        </WrappedCard>
+      ), data.topEmotion.color);
     }
 
     // An hour needs a few cries to be a pattern; with one it is just a time.
     if (data.timeOfDay.dominant && data.total >= 3) {
       const d = data.timeOfDay.dominant;
-      list.push({
-        key: 'time',
-        render: active => (
-          <WrappedCard
-            active={active} accent={accent} eyebrow="Your hour"
-            caption={timeComment(d.id, seed)}
-          >
-            <PopIn active={active}>
-              <EmotionIcon emotion={d.id} size={92} />
-            </PopIn>
-            <Text style={[s.emotionName, { color: accent }]}>{d.label}</Text>
-            <Text style={s.heroUnit}>
-              {d.pct}% of your cries
-              {data.timeOfDay.peakHour !== null
-                ? ` · peak at ${String(data.timeOfDay.peakHour).padStart(2, '0')}:00`
-                : ''}
-            </Text>
-          </WrappedCard>
-        ),
-      });
+      add('time', (active, a) => (
+        <WrappedCard
+          active={active} accent={a} eyebrow="Your hour"
+          caption={timeComment(d.id, seed)} variant="center" reduceMotion={rm}
+        >
+          <HourDial
+            hourly={data.timeOfDay.hourly} peakHour={data.timeOfDay.peakHour}
+            color={a} active={active} reduceMotion={rm}
+          />
+          <Text style={s.emotionName}>{d.label}</Text>
+          <Text style={s.heroUnit}>
+            {d.pct}% of your cries
+            {data.timeOfDay.peakHour !== null
+              ? ` · peak at ${String(data.timeOfDay.peakHour).padStart(2, '0')}:00`
+              : ''}
+          </Text>
+        </WrappedCard>
+      ));
     }
 
     if (data.spectrum.length > 1) {
-      list.push({
-        key: 'spectrum',
-        render: active => (
-          <WrappedCard
-            active={active} accent={accent} eyebrow="Your emotional spectrum"
-            caption={`${data.spectrum.length} different feelings this year.`}
-          >
-            <View style={s.bars}>
-              {data.spectrum.slice(0, 6).map((e, i) => (
-                <Bar
-                  key={e.id}
-                  index={i}
-                  active={active}
-                  pct={data.spectrum[0].count > 0 ? (e.count / data.spectrum[0].count) * 100 : 0}
-                  color={e.color}
-                  label={e.label}
-                  emotion={e.id}
-                  value={String(e.count)}
-                />
-              ))}
-            </View>
-          </WrappedCard>
-        ),
-      });
+      const shown = data.spectrum.slice(0, 8);
+      add('spectrum', (active, a) => (
+        <WrappedCard
+          active={active} accent={a} eyebrow="Your emotional spectrum"
+          caption={
+            data.spectrum.length > shown.length
+              ? `Your top ${shown.length} of ${data.spectrum.length} feelings this year.`
+              : `${data.spectrum.length} different feelings this year.`
+          }
+          reduceMotion={rm}
+        >
+          <View style={s.bars}>
+            {shown.map((e, i) => (
+              <Bar
+                key={e.id}
+                index={i}
+                active={active}
+                pct={data.spectrum[0].count > 0 ? (e.count / data.spectrum[0].count) * 100 : 0}
+                color={e.color}
+                label={e.label}
+                emotion={e.id}
+                value={String(e.count)}
+                reduceMotion={rm}
+              />
+            ))}
+          </View>
+        </WrappedCard>
+      ));
     }
 
     if (data.quickLogs > 0) {
-      list.push({
-        key: 'quick',
-        render: active => (
-          <WrappedCard
-            active={active} accent={accent} eyebrow="Dropped in one tap"
-            caption="Getting it down is what counts." variant="center"
-          >
-            <BigNumber value={data.quickLogs} color={accent} active={active} />
-            <Text style={s.heroUnit}>
-              of your cries {data.quickLogs === 1 ? 'was a quick log' : 'were quick logs'}
-            </Text>
-          </WrappedCard>
-        ),
-      });
+      add('quick', (active, a) => (
+        <WrappedCard
+          active={active} accent={a} eyebrow="Dropped in one tap"
+          caption="Getting it down is what counts." variant="center" reduceMotion={rm}
+        >
+          <BigNumber value={data.quickLogs} color={a} active={active} reduceMotion={rm} />
+          <Text style={s.heroUnit}>
+            of your cries {data.quickLogs === 1 ? 'was a quick log' : 'were quick logs'}
+          </Text>
+        </WrappedCard>
+      ));
     }
 
     if (data.busiestMonth && data.busiestMonth.count >= 2) {
       const max = Math.max(...data.monthly.map(m => m.value), 1);
-      list.push({
-        key: 'month',
-        render: active => (
-          <WrappedCard
-            active={active} accent={accent} eyebrow="Your heaviest month"
-            caption={`${data.busiestMonth!.count} cries in a single month.`}
-          >
-            <Text style={[s.emotionName, { color: accent }]}>{data.busiestMonth!.label}</Text>
-            <View style={s.monthChart}>
-              {data.monthly.map((m, i) => (
-                <View key={m.label} style={s.monthCol}>
-                  <MonthBar
-                    index={i}
-                    active={active}
-                    height={Math.max((m.value / max) * 110, 3)}
-                    color={m.label === data.busiestMonth!.label ? accent : accent + '3d'}
-                  />
-                  <Text style={s.monthLabel}>{m.short[0]}</Text>
-                </View>
-              ))}
-            </View>
-          </WrappedCard>
-        ),
-      });
+      add('month', (active, a) => (
+        <WrappedCard
+          active={active} accent={a} eyebrow="Your heaviest month"
+          caption={`${data.busiestMonth!.count} cries in a single month.`}
+          reduceMotion={rm}
+        >
+          <Text style={s.emotionName}>{data.busiestMonth!.label}</Text>
+          <View style={s.monthChart}>
+            {data.monthly.map((m, i) => (
+              <View key={m.label} style={s.monthCol}>
+                <MonthBar
+                  index={i}
+                  active={active}
+                  height={Math.max((m.value / max) * 200, 3)}
+                  color={m.label === data.busiestMonth!.label ? a : a + '3d'}
+                  reduceMotion={rm}
+                />
+                <Text style={s.monthLabel}>{m.short[0]}</Text>
+              </View>
+            ))}
+          </View>
+        </WrappedCard>
+      ));
     }
 
     // One country is not a travel story, it is where you live, and "1 country"
     // is a card that tells the reader nothing they did not already know. The
     // places card below carries this ground far better.
     if (data.countries.length > 1) {
-      list.push({
-        key: 'geo',
-        render: active => (
-          <WrappedCard
-            active={active} accent={accent} eyebrow="Where it happened"
-            caption={geoComment(data.countries.length, seed)} variant="center"
-          >
-            <BigNumber value={data.countries.length} color={accent} active={active} />
-            <Text style={s.heroUnit}>
-              {data.countries.length === 1 ? 'country' : 'countries'}
-            </Text>
-            <View style={s.countryList}>
-              {data.countries.slice(0, 4).map(c => (
-                <Text key={c.name} style={s.countryItem}>{c.name} · {c.count}</Text>
-              ))}
-            </View>
-          </WrappedCard>
-        ),
-      });
+      add('geo', (active, a) => (
+        <WrappedCard
+          active={active} accent={a} eyebrow="Where it happened"
+          caption={geoComment(data.countries.length, seed)} variant="center" reduceMotion={rm}
+        >
+          <BigNumber value={data.countries.length} color={a} active={active} reduceMotion={rm} />
+          <Text style={s.heroUnit}>
+            {data.countries.length === 1 ? 'country' : 'countries'}
+          </Text>
+          <View style={s.countryList}>
+            {data.countries.slice(0, 4).map(c => (
+              <Text key={c.name} style={s.countryItem}>{c.name} · {c.count}</Text>
+            ))}
+          </View>
+        </WrappedCard>
+      ));
     }
-
 
     /**
      * Where it actually happened.
      *
-     * The one thing no other journal can say. Every cry has carried
-     * coordinates since the first version, and until now the recap only ever
-     * turned them into a country — which for most people is a single row
-     * saying where they live. A named place is a memory instead: a street, a
-     * park, the flat. Named lazily and cached, so this costs one geocoder call
-     * per place, ever.
+     * The one thing no other journal can say. A named place is a memory: a
+     * street, a park, the flat. Named lazily and cached, so this costs one
+     * geocoder call per place, ever.
      */
     // Gated on the clustering, which is synchronous, rather than on the names,
     // which arrive from the geocoder a moment later. Gating on the names meant
-    // a twelfth card appeared in the middle of the deck after the reader had
-    // already started, shifting every card behind it by one and leaving a hole
-    // in the progress bar. The card's existence is decided up front; only its
-    // wording arrives late.
+    // a card appeared in the middle of the deck after the reader had already
+    // started, shifting every card behind it by one. The card's existence is
+    // decided up front; only its wording arrives late.
     if (rawPlaces.places.length > 0 && rawPlaces.places[0].count > 1) {
       const top = namedPlaces?.[0] ?? rawPlaces.places[0];
       const rest = (namedPlaces ?? []).slice(1).filter(p => p.name);
-      list.push({
-        key: 'places',
-        render: active => (
-          <WrappedCard
-            active={active} accent={accent} eyebrow="Your places"
-            caption={
-              rest.length > 0
-                ? 'The map remembers where you were.'
-                : 'One place held most of it.'
-            }
-            variant="center"
-          >
-            <BigNumber value={top.count} color={accent} active={active} />
-            <Text style={s.heroUnit}>
-              {top.name
-                ? `${top.count === 1 ? 'time in' : 'times in'} ${top.name}`
-                : 'times in one place'}
-            </Text>
-            {rest.length > 0 && (
-              <View style={s.countryList}>
-                {rest.map(p => (
-                  <Text key={p.name} style={s.countryItem}>{p.name} · {p.count}</Text>
-                ))}
-              </View>
-            )}
-          </WrappedCard>
-        ),
-      });
+      add('places', (active, a) => (
+        <WrappedCard
+          active={active} accent={a} eyebrow="Your places"
+          caption={rest.length > 0 ? 'The map remembers where you were.' : 'One place held most of it.'}
+          variant="center" reduceMotion={rm}
+        >
+          <BigNumber value={top.count} color={a} active={active} reduceMotion={rm} />
+          <Text style={s.heroUnit}>
+            {top.name
+              ? `${top.count === 1 ? 'time in' : 'times in'} ${top.name}`
+              : 'times in one place'}
+          </Text>
+          {rest.length > 0 && (
+            <View style={s.countryList}>
+              {rest.map(p => (
+                <Text key={p.name} style={s.countryItem}>{p.name} · {p.count}</Text>
+              ))}
+            </View>
+          )}
+        </WrappedCard>
+      ));
     }
 
     // Percentile card — only once enough people share the scope for the number
-    // to be meaningful (the RPC returns null below its thresholds).
-    // "Top 100%" is what one cry earns, and it reads as a joke at the reader's
-    // expense. Only shown when the number actually says something.
+    // to be meaningful (the RPC returns null below its thresholds), and only
+    // when the number says something: "top 100%" is what one cry earns.
+    // The figure pops in rather than counting: counting up from 0 opened on an
+    // impossible "top 0%" and made the place look worse the longer you watched.
     const primaryPct = rank.countryTopPct ?? rank.globalTopPct;
     if (primaryPct !== null && primaryPct <= 50) {
-      const primary = primaryPct;
       const inCountry = rank.countryTopPct !== null;
-      list.push({
-        key: 'rank',
-        render: active => (
-          <WrappedCard
-            active={active} accent={accent} eyebrow="Compared to everyone else"
-            variant="center"
-            caption={
-              inCountry && rank.globalTopPct !== null
-                ? `And top ${rank.globalTopPct}% worldwide.`
-                : 'You are not as alone in this as it feels.'
-            }
-          >
-            <Text style={s.rankLead}>You are in the</Text>
-            <View style={s.rankRow}>
-              <Text style={[s.rankTop, { color: accent }]}>top</Text>
-              <BigNumber value={primary} color={accent} active={active} />
-              <Text style={[s.rankTop, { color: accent }]}>%</Text>
-            </View>
-            <Text style={s.heroUnit}>
-              {inCountry ? `of criers in ${rank.country}` : 'of criers worldwide'}
-            </Text>
-          </WrappedCard>
-        ),
-      });
+      add('rank', (active, a) => (
+        <WrappedCard
+          active={active} accent={a} eyebrow="Compared to everyone else"
+          variant="center" reduceMotion={rm}
+          caption={
+            inCountry && rank.globalTopPct !== null
+              ? `And top ${rank.globalTopPct}% worldwide.`
+              : 'You are not as alone in this as it feels.'
+          }
+        >
+          <Text style={s.rankLead}>You are in the</Text>
+          <PopIn active={active} delay={350} reduceMotion={rm}>
+            <Text style={[s.rankFigure, { textShadowColor: a + 'aa' }]}>top {primaryPct}%</Text>
+          </PopIn>
+          <Text style={s.heroUnit}>
+            {inCountry ? `of criers in ${rankCountry}` : 'of criers worldwide'}
+          </Text>
+        </WrappedCard>
+      ));
     }
 
     // Only once there is enough writing for the number to feel like something.
@@ -614,172 +694,177 @@ export default function WrappedScreen() {
     // words, most wrote under 50. "You wrote 12 words this year" is not a
     // memory, it is an accusation, and it is better left out entirely.
     if (data.wordsWritten >= WORDS_CARD_MIN) {
-      list.push({
-        key: 'words',
-        render: active => (
-          <WrappedCard
-            active={active} accent={accent} eyebrow="You put it into words"
-            caption={`Across ${data.notesWritten} ${data.notesWritten === 1 ? 'entry' : 'entries'}, when you could have written nothing at all.`}
-            variant="center"
-          >
-            <BigNumber value={data.wordsWritten} color={accent} active={active} />
-            <Text style={s.heroUnit}>words</Text>
-          </WrappedCard>
-        ),
-      });
+      add('words', (active, a) => (
+        <WrappedCard
+          active={active} accent={a} eyebrow="You put it into words"
+          caption={`Across ${data.notesWritten} ${data.notesWritten === 1 ? 'entry' : 'entries'}, when you could have written nothing at all.`}
+          variant="center" reduceMotion={rm}
+        >
+          <BigNumber value={data.wordsWritten} color={a} active={active} reduceMotion={rm} />
+          <Text style={s.heroUnit}>words</Text>
+        </WrappedCard>
+      ));
     }
 
     /**
-     * And then one of them, read back.
+     * And then one of them, read back, but only if they ask for it.
      *
-     * A recap that counts your words and shows you none of them has missed
-     * the point: the number is trivia, the sentence is the year. This is the
-     * user's own writing on their own screen, so nothing is inferred and
-     * nothing is judged.
-     *
-     * Chosen by length, never by intensity. Length means someone had a lot to
-     * say that day. Picking the most intense entry would mean the app singles
-     * out a person's worst day and hands it back without warning.
+     * Chosen by length, never by intensity, so the app never singles out the
+     * worst day on purpose. Length can still land on a hard day, though, and a
+     * recap that puts someone's grief on screen without warning is exactly how
+     * Facebook's 2014 Year in Review hurt people. So the card asks first, and
+     * says nothing more if the answer is no.
      */
     if (longestNote && longestNote.text.length >= NOTE_CARD_MIN_CHARS) {
       const when = new Date(longestNote.at).toLocaleDateString(DATE_LOCALE, {
         day: 'numeric', month: 'long',
       });
-
       // The longest note in the database this year runs to 499 characters.
       // At a fixed size that gets cut off mid-sentence, and being shown your
-      // own words and then trimmed is worse than not being shown them. Short
-      // entries get the room to land; long ones shrink to stay whole.
+      // own words and then trimmed is worse than not being shown them.
       const noteSize = longestNote.text.length > 280 ? 17
         : longestNote.text.length > 120 ? 21
         : 26;
-      list.push({
-        key: 'note',
-        render: active => (
-          <WrappedCard
-            active={active} accent={accent} eyebrow="The day you had most to say"
-            caption={`You wrote this on ${when}.`}
-          >
+      const noteIndex = list.length;
+      add('note', (active, a) => (
+        <WrappedCard
+          active={active} accent={a} eyebrow="The day you had most to say"
+          caption={noteRevealed ? `You wrote this on ${when}.` : undefined}
+          variant={noteRevealed ? 'default' : 'center'}
+          reduceMotion={rm}
+        >
+          {noteRevealed ? (
             <Text
               style={[s.noteQuote, { fontSize: noteSize, lineHeight: Math.round(noteSize * 1.45) }]}
               numberOfLines={12}
             >
               {longestNote.text}
             </Text>
-          </WrappedCard>
-        ),
-      });
+          ) : (
+            <View style={s.noteAsk}>
+              <Text style={s.noteAskTxt}>Want to read back one thing you wrote this year?</Text>
+              <View style={s.noteBtns}>
+                <TouchableOpacity
+                  style={[s.noteBtn, { backgroundColor: a }]}
+                  onPress={() => { selection(); setNoteRevealed(true); }}
+                  accessibilityRole="button"
+                >
+                  <Text style={s.noteBtnTxtDark}>Show me</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[s.noteBtn, s.noteBtnGhost]}
+                  onPress={() => goToRef.current(noteIndex + 1)}
+                  accessibilityRole="button"
+                >
+                  <Text style={s.noteBtnTxt}>Skip</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+        </WrappedCard>
+      ));
     }
 
     if (extras.seenBy + extras.hugsReceived + extras.likesReceived + extras.achievementsUnlocked > 0) {
       // Did another human do anything, as opposed to the app awarding a badge.
-      const someoneWasThere =
-        extras.seenBy + extras.hugsReceived + extras.likesReceived > 0;
-
-      list.push({
-        key: 'received',
-        render: active => (
-          <WrappedCard
-            active={active} accent={accent}
-            // Achievements are not people. Hiding the zeros made it possible to
-            // land on a card headed "you were not alone" showing nothing but a
-            // trophy count, which claims someone was there when nobody was. The
-            // heading has to follow what the card can actually show.
-            eyebrow={someoneWasThere ? 'You were not alone' : 'What you unlocked'}
-            caption={
-              extras.seenBy > 0
-                // The reaction counts undersell this badly: most people who read
-                // something heavy do not press anything afterwards. Saying so is
-                // what turns a number into a comfort.
-                ? 'Most of them never said anything. They were still there.'
-                : someoneWasThere
-                  ? 'People showed up for you this year.'
-                  : 'Small things the app noticed along the way.'
-            }
-            variant="center"
-          >
-            {extras.seenBy > 0 && (
-              <>
-                <BigNumber value={extras.seenBy} color={accent} active={active} />
-                <Text style={s.heroUnit}>
-                  {extras.seenBy === 1 ? 'person saw you' : 'people saw you'}
-                </Text>
-              </>
-            )}
-            {/*
-              Zeros are dropped rather than shown. The card is titled "you were
-              not alone", and a row reading 0 hugs · 0 drops under that heading
-              argues the opposite of the thing the card exists to say. Whatever
-              did happen carries it alone.
-            */}
-            <View style={s.receivedRow}>
-              {[
-                { value: extras.hugsReceived, label: 'hugs', icon: 'heartHandshake' },
-                { value: extras.likesReceived, label: 'drops', icon: 'droplets' },
-                { value: extras.achievementsUnlocked, label: 'unlocked', icon: 'trophy' },
-              ]
-                .filter(stat => stat.value > 0)
-                .map((stat, i) => (
-                  <ReceivedStat
-                    key={stat.label}
-                    value={stat.value}
-                    label={stat.label}
-                    color={accent}
-                    active={active}
-                    delay={380 + i * 120}
-                  />
-                ))}
-            </View>
-          </WrappedCard>
-        ),
-      });
+      const someoneWasThere = extras.seenBy + extras.hugsReceived + extras.likesReceived > 0;
+      add('received', (active, a) => (
+        <WrappedCard
+          active={active} accent={a}
+          // Achievements are not people: the heading follows what the card can show.
+          eyebrow={someoneWasThere ? 'You were not alone' : 'What you unlocked'}
+          caption={
+            extras.seenBy > 0
+              // Most people who read something heavy do not press anything
+              // afterwards. Saying so is what turns a number into a comfort.
+              ? 'Most of them never said anything. They were still there.'
+              : someoneWasThere
+                ? 'People showed up for you this year.'
+                : 'Small things the app noticed along the way.'
+          }
+          variant="center" reduceMotion={rm}
+        >
+          {extras.seenBy > 0 && (
+            <>
+              <BigNumber value={extras.seenBy} color={a} active={active} reduceMotion={rm} />
+              <Text style={s.heroUnit}>
+                {extras.seenBy === 1 ? 'person saw you' : 'people saw you'}
+              </Text>
+            </>
+          )}
+          {/* Zeros are dropped rather than shown: a row reading 0 hugs under
+              "you were not alone" argues the opposite of the card. */}
+          <View style={s.receivedRow}>
+            {[
+              { value: extras.hugsReceived, label: 'hugs', icon: 'heartHandshake' },
+              { value: extras.likesReceived, label: 'drops', icon: 'droplets' },
+              { value: extras.achievementsUnlocked, label: 'unlocked', icon: 'trophy' },
+            ]
+              .filter(stat => stat.value > 0)
+              .map((stat, i) => (
+                <ReceivedStat
+                  key={stat.label}
+                  value={stat.value}
+                  label={stat.label}
+                  color={a}
+                  active={active}
+                  delay={380 + i * 120}
+                  icon={stat.icon}
+                  reduceMotion={rm}
+                />
+              ))}
+          </View>
+        </WrappedCard>
+      ));
     }
 
-    list.push({
-      key: 'closing',
-      render: active => (
-        <WrappedCard
-          active={active} accent={accent} eyebrow="That was your year"
-          caption={closingComment(seed)} variant="center"
-        >
-          {/* Teardrops in this year's own emotion colours rain over the finale */}
-          <WrappedConfetti
+    add('closing', (active, a) => (
+      <WrappedCard
+        active={active} accent={a} eyebrow="That was your year"
+        caption={closingComment(seed)} variant="center" reduceMotion={rm}
+        backdrop={
+          <FinaleRain
+            emotions={data.spectrum.slice(0, 6).map(e => e.id)}
             run={active}
-            colors={data.spectrum.slice(0, 5).map(e => e.color)}
+            reduceMotion={rm}
           />
-          <Text style={s.introTitle}>{year}</Text>
-          <TouchableOpacity
-            style={[s.shareBtn, { backgroundColor: accent }, sharing && { opacity: 0.6 }]}
-            onPress={handleShare}
-            disabled={sharing}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel="Share your year"
-          >
-            {sharing
-              ? <ActivityIndicator color="#0d1117" />
-              : <Text style={s.shareBtnTxt}>Share your year</Text>}
-          </TouchableOpacity>
-        </WrappedCard>
-      ),
-    });
+        }
+      >
+        <Text style={s.finaleYear}>{year}</Text>
+        <TouchableOpacity
+          style={[s.shareBtn, sharing && { opacity: 0.6 }]}
+          onPress={handleShare}
+          disabled={sharing}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel="Share your year"
+        >
+          {sharing
+            ? <ActivityIndicator color="#0d1117" />
+            : <Text style={s.shareBtnTxt}>Share your year</Text>}
+        </TouchableOpacity>
+      </WrappedCard>
+    ), accent);
 
     return list;
-    // namedPlaces, rawPlaces and longestNote were missing here. The deck read
-    // them but did not depend on them, and only kept working because the seed
-    // above happened to bust the memo on every render.
-  }, [data, extras, rank, accent, sharing, year, seed, namedPlaces, rawPlaces, longestNote]);
+  }, [data, extras, rank, accent, sharing, year, seed, namedPlaces, rawPlaces, longestNote,
+      palette, dayColors, rankCountry, noteRevealed, reduceMotion, width]);
 
   // ── Story playback ──
   const lastIndex = cards.length - 1;
+  // The timer keys off which card is showing, not the deck itself: the deck is
+  // rebuilt when place names arrive or sharing starts, and restarting the timer
+  // on every rebuild stretched the card that happened to be on screen.
+  const currentKey = cards[index]?.key;
 
   const goTo = useCallback((next: number) => {
     if (next < 0 || next > lastIndex) return;
     selfScrolling.current = true;
-    listRef.current?.scrollToIndex({ index: next, animated: true });
+    listRef.current?.scrollToIndex({ index: next, animated: !reduceMotion });
     setIndex(next);
     selection();
-  }, [lastIndex]);
+  }, [lastIndex, reduceMotion]);
+  goToRef.current = goTo;
 
   // A new card always starts its timer from scratch.
   useEffect(() => {
@@ -811,15 +896,33 @@ export default function WrappedScreen() {
       return;
     }
 
+    // A note someone chose to read back gets time to be read.
+    const onRevealedNote = currentKey === 'note' && noteRevealed;
     const anim = Animated.timing(progress, {
       toValue: 1,
-      duration: CARD_DURATION_MS * (1 - pausedAt.current),
+      duration: CARD_DURATION_MS * (onRevealedNote ? 2.4 : 1) * (1 - pausedAt.current),
       easing: Easing.linear,
       useNativeDriver: false,
     });
     anim.start(({ finished }) => { if (finished) goTo(index + 1); });
     return () => anim.stop();
-  }, [index, paused, loading, enabled, data.hasEnough, lastIndex, goTo, progress]);
+  }, [index, paused, loading, enabled, data.hasEnough, lastIndex, goTo, progress, currentKey, noteRevealed]);
+
+  // Leaving the note card puts the question back. A yes covers one reading,
+  // not the rest of the visit: coming back to the card asks again. Waits for
+  // the card to be off screen so the note does not vanish mid-slide.
+  useEffect(() => {
+    if (currentKey === 'note' || !noteRevealed) return;
+    const t = setTimeout(() => setNoteRevealed(false), 550);
+    return () => clearTimeout(t);
+  }, [currentKey, noteRevealed]);
+
+  // Revealing the note starts its timer again from the beginning.
+  useEffect(() => {
+    if (!noteRevealed) return;
+    progress.setValue(0);
+    pausedAt.current = 0;
+  }, [noteRevealed, progress]);
 
   // ── Render ──
 
@@ -886,19 +989,37 @@ export default function WrappedScreen() {
         }}
         renderItem={({ item, index: i }) => (
           <View style={{ width }}>
-            {item.render(i === index)}
+            <CardBody render={item.render} accent={item.accent} active={i === index} />
             {/* Tap left/right to move, hold to pause. Lives inside the row so
                 the horizontal scroll can still steal the gesture on a drag —
                 an overlay outside the list would kill swiping. Skipped on the
                 last card so the share button stays tappable. */}
-            {i !== lastIndex ? (
+            {item.key === 'note' && !noteRevealed ? (
+              // The question has buttons of its own, and the usual tap zones
+              // cover the whole card, so a press on Show me or Skip changed the
+              // card instead. Here the zones are narrow strips at the edges.
+              <>
+                <Pressable
+                  style={s.tapEdgeLeft}
+                  onPress={() => goTo(i - 1)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Previous"
+                />
+                <Pressable
+                  style={s.tapEdgeRight}
+                  onPress={() => goTo(i + 1)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Next"
+                />
+              </>
+            ) : i !== lastIndex ? (
               <View style={s.tapRow}>
                 <Pressable
                   style={s.tapZoneBack}
                   onPress={() => goTo(i - 1)}
                   onLongPress={() => setPaused(true)}
                   onPressOut={() => setPaused(false)}
-                  delayLongPress={220}
+                  delayLongPress={300}
                   accessibilityRole="button"
                   accessibilityLabel="Previous"
                 />
@@ -907,7 +1028,7 @@ export default function WrappedScreen() {
                   onPress={() => goTo(i + 1)}
                   onLongPress={() => setPaused(true)}
                   onPressOut={() => setPaused(false)}
-                  delayLongPress={220}
+                  delayLongPress={300}
                   accessibilityRole="button"
                   accessibilityLabel="Next"
                 />
@@ -949,13 +1070,13 @@ export default function WrappedScreen() {
                 other, so nothing stale can survive the handover.
               */}
               {i < index ? (
-                <View style={[s.segmentFill, { backgroundColor: accent }]} />
+                <View style={[s.segmentFill, { backgroundColor: c.accent }]} />
               ) : i === index ? (
                 <Animated.View
                   style={[
                     s.segmentFill,
                     {
-                      backgroundColor: accent,
+                      backgroundColor: c.accent,
                       transformOrigin: 'left',
                       transform: [{ scaleX: progress }],
                     },
@@ -977,7 +1098,7 @@ export default function WrappedScreen() {
 
       {/* Off-screen share card — laid out (so it can be captured) but never seen */}
       <View style={s.offscreen} pointerEvents="none">
-        <WrappedShareCard ref={shareRef} data={data} extras={extras} width={width} />
+        <WrappedShareCard ref={shareRef} data={data} extras={extras} days={dayColors} width={width} />
       </View>
     </View>
   );
@@ -986,15 +1107,19 @@ export default function WrappedScreen() {
 const s = StyleSheet.create({
   fill: { flex: 1, backgroundColor: BG, alignItems: 'stretch', justifyContent: 'center' },
 
-  introTitle: { color: INK, fontSize: 46, fontWeight: '800', letterSpacing: -1.5, lineHeight: 52 },
-  introSub: { color: MUTED, fontSize: 17, marginTop: 10 },
+  introTitle: { color: INK, fontSize: 54, fontWeight: '800', letterSpacing: -1.5, lineHeight: 58, textAlign: 'center' },
+  introSub: { color: MUTED, fontSize: 17, marginTop: 10, textAlign: 'center' },
 
-  bigNumber: { color: INK, fontSize: 92, fontWeight: '800', letterSpacing: -4, lineHeight: 96 },
+  bigNumber: {
+    color: '#ffffff', fontSize: 128, fontWeight: '800', letterSpacing: -5, lineHeight: 134,
+    textShadowColor: 'transparent', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 28,
+  },
   heroUnit: { color: MUTED, fontSize: 17 },
   noteQuote: { color: INK, fontSize: 22, lineHeight: 32, fontWeight: '500' },
 
   emotionBig: { fontSize: 62 },
-  emotionName: { fontSize: 40, fontWeight: '800', letterSpacing: -1 },
+  emotionName: { color: '#ffffff', fontSize: 44, fontWeight: '800', letterSpacing: -1 },
+  glow: { textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 22 },
 
   bars: { gap: 12 },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -1004,7 +1129,7 @@ const s = StyleSheet.create({
   barFill: { height: '100%', borderRadius: 5 },
   barValue: { color: MUTED, fontSize: 13, width: 28, textAlign: 'right', fontFamily: 'monospace' },
 
-  monthChart: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: 18, height: 130 },
+  monthChart: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: 18, height: 230 },
   monthCol: { flex: 1, alignItems: 'center', gap: 6 },
   monthBar: { width: '100%', borderRadius: 3 },
   monthLabel: { color: MUTED, fontSize: 11, fontFamily: 'monospace' },
@@ -1015,10 +1140,30 @@ const s = StyleSheet.create({
   rankLead: { color: MUTED, fontSize: 20, textAlign: 'center' },
   rankRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   rankTop: { fontSize: 34, fontWeight: '800', letterSpacing: -1 },
+  rankFigure: {
+    color: '#ffffff', fontSize: 84, fontWeight: '800', letterSpacing: -3,
+    textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 28,
+  },
 
-  receivedRow: { flexDirection: 'row', gap: 22, marginTop: 6 },
-  receivedItem: { gap: 4 },
-  receivedValue: { fontSize: 40, fontWeight: '800', letterSpacing: -1 },
+  finaleYear: {
+    color: '#ffffff', fontSize: 96, fontWeight: '800', letterSpacing: -4,
+    textShadowColor: '#ffffff55', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 30,
+  },
+
+  noteAsk: { gap: 22, alignItems: 'center' },
+  noteAskTxt: { color: INK, fontSize: 24, lineHeight: 33, fontWeight: '600', textAlign: 'center' },
+  noteBtns: { flexDirection: 'row', gap: 12 },
+  noteBtn: { borderRadius: 999, paddingVertical: 13, paddingHorizontal: 26 },
+  noteBtnGhost: { borderWidth: 1, borderColor: '#ffffff33' },
+  noteBtnTxt: { color: INK, fontSize: 16, fontWeight: '600' },
+  noteBtnTxtDark: { color: '#0d1117', fontSize: 16, fontWeight: '700' },
+
+  receivedRow: { flexDirection: 'row', gap: 40, marginTop: 14 },
+  receivedItem: { gap: 4, alignItems: 'center' },
+  receivedValue: {
+    color: '#ffffff', fontSize: 44, fontWeight: '800', letterSpacing: -1,
+    textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 18,
+  },
   receivedLabel: { color: MUTED, fontSize: 13 },
   receivedLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
 
@@ -1027,8 +1172,8 @@ const s = StyleSheet.create({
     // the letters did while carrying 16 above and below. On a rounded button
     // the corners eat into the sides, so the horizontal figure has to be the
     // larger of the two to read as evenly spaced.
-    marginTop: 26, borderRadius: 999, paddingVertical: 16, paddingHorizontal: 34,
-    alignItems: 'center', justifyContent: 'center',
+    marginTop: 26, borderRadius: 999, paddingVertical: 17, paddingHorizontal: 40,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: '#ffffff',
   },
   shareBtnTxt: { color: '#0d1117', fontSize: 17, fontWeight: '700' },
 
@@ -1041,6 +1186,8 @@ const s = StyleSheet.create({
   tapZoneBack: { flex: 1 },
   tapZoneNext: { flex: 2 },
   tapZoneBackLast: { position: 'absolute', top: 0, left: 0, bottom: 0, width: '22%' },
+  tapEdgeLeft: { position: 'absolute', top: 0, left: 0, bottom: 0, width: '12%' },
+  tapEdgeRight: { position: 'absolute', top: 0, right: 0, bottom: 0, width: '12%' },
   closeBtn: { alignSelf: 'flex-end', padding: 14 },
 
   emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40, gap: 12 },

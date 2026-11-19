@@ -1,14 +1,18 @@
 /**
  * lib/wrapped-comments.ts — the voice of "Your Year in Tears".
  *
- * Each card gets one witty line, picked from a bank that matches the user's
- * actual numbers (so a 4-cry year and a 300-cry year never read the same). The
- * pick is *seeded* on userId + year + cardId, which means:
- *   - the same person sees the same line every time they reopen their recap
- *     (important — the card gets screenshotted and shared)
- *   - two people with identical stats still tend to get different lines
+ * Each card gets one line, picked from a bank that matches the user's actual
+ * numbers. The pick is seeded on userId + year + cardId, so the same person
+ * sees the same line every time (the card gets screenshotted) while two people
+ * with the same stats still tend to read different lines.
  *
- * Tone: warm and funny, never mocking. People log real pain here.
+ * Tone: warm, and plain where it matters. People log real pain here, so the
+ * banks never joke about the people who cried the most or at the worst hours,
+ * never praise crying less, never give advice, and never toast to more tears.
+ * Gentle humour is kept only where the feeling itself is light (joy, onions).
+ * Rewritten 19 Nov 2026 after a review found lines like "We respect the
+ * restraint", "Please rest" and "less a habit and more a lifestyle".
+ *
  * All copy is English — the app is English-only.
  */
 
@@ -32,74 +36,55 @@ function pick(bank: string[], seed: string): string {
 
 const TOTAL_BANK: Record<string, string[]> = {
   few: [
-    'A quiet year. We respect the restraint.',
-    'Not many, but every one of them counted.',
-    'You kept it brief this year.',
+    'Not many, and each one was real.',
+    'A few moments, all of them yours.',
   ],
   some: [
     'A steady year of feeling things.',
-    'Enough to notice a pattern forming.',
-    'You showed up for yourself this often.',
+    'Enough to see a shape forming.',
+    'You kept coming back to write it down.',
   ],
   many: [
-    'That is a lot of feelings. Genuinely.',
-    'You went through it, and you logged it.',
     'A full year, heavy in places.',
+    'You went through it, and you kept track.',
   ],
   epic: [
-    'Frankly, an extraordinary amount of crying.',
-    'The tear ducts worked overtime this year.',
-    'At this point it is less a habit and more a lifestyle.',
+    'You kept coming back to put it down.',
+    'A heavy year, and you kept track of it.',
   ],
 };
 
 const EMOTION_BANK: Record<string, string[]> = {
-  joy: ['Happy tears counted too. Good year.', 'Crying because it was good, actually.'],
-  rage: ['Anger was the loudest voice this year.', 'A lot of that was pure fury. Valid.'],
-  anxiety: ['Your nervous system had opinions.', 'Anxiety took the wheel more than once.'],
-  heartbreak: ['This year had a name attached to it.', 'Heartbreak led the way. That is a hard one.'],
-  bittersweet: ['Mostly the good-and-sad kind.', 'Bittersweet. The most honest emotion there is.'],
-  exhausted: ['Tired. Just deeply, deeply tired.', 'Exhaustion was the theme. Please rest.'],
-  relief: ['Mostly the letting-go kind. That is growth.', 'Relief tears. The best kind of crying.'],
+  joy: ['Happy tears counted too.', 'Crying because it was good, actually.'],
+  rage: ['Anger was the loudest voice this year.', 'A lot of it was fury. That is allowed.'],
+  anxiety: ['Your nervous system had a lot to say.', 'Anxiety took the wheel more than once.'],
+  heartbreak: ['Heartbreak led the way. That is a heavy one to carry.', 'The heart did a lot of the work this year.'],
+  bittersweet: ['Mostly the good-and-sad kind.', 'Bittersweet. The most honest feeling there is.'],
+  exhausted: ['Tired, all the way down. You still showed up.', 'Tired. Deeply tired.'],
+  relief: ['Mostly the letting-go kind.', 'Relief. Something finally gave way.'],
   overwhelmed: ['It was a lot. You said so, often.', 'Overwhelmed was the word of the year.'],
-  mixed: ['Too complicated to name. Fair enough.', 'A bit of everything, all at once.'],
+  mixed: ['Too much at once to name.', 'A bit of everything, all at once.'],
   idk: ['Sometimes there is no word for it.', 'Unnamed, but still felt. That counts.'],
+  pain: ['Some of it hurt in a way you could feel.', 'Pain was the one that kept coming back.'],
+  cutting_onions: ['Officially, it was the onions.', 'The onions win this year.'],
   _default: ['This one showed up more than any other.', 'The feeling that defined your year.'],
 };
 
 const TIME_BANK: Record<string, string[]> = {
-  night: [
-    'Certified night crier. The 3am club.',
-    'The world was asleep. You were not.',
-    'Darkness brought it out of you.',
-  ],
-  morning: [
-    'Starting the day with feelings. Bold.',
-    'Mornings hit you the hardest.',
-    'Awake, and immediately emotional.',
-  ],
-  afternoon: [
-    'Right in the middle of the day. No warning.',
-    'Afternoons: productive, and also devastating.',
-  ],
-  evening: [
-    'The day ended, and it all caught up.',
-    'Evenings were when it landed.',
-  ],
-};
-
-const GEO_BANK: Record<string, string[]> = {
-  one: ['All in one place. Home turf.'],
-  couple: ['You cried in more than one country. Well travelled.'],
-  many: ['An international operation at this point.'],
+  night: ['The world was asleep. You were not.', 'Mostly after midnight, when it was quiet.'],
+  morning: ['Mornings, before the day got going.', 'It tended to arrive early.'],
+  afternoon: ['Right in the middle of the day.', 'Afternoons were when it surfaced.'],
+  evening: ['The day ended, and it all caught up.', 'Evenings were when it landed.'],
 };
 
 const CLOSING_BANK: string[] = [
-  'Here is to feeling everything next year too.',
   'You felt it all. That is not nothing.',
-  'Still here. Still feeling. See you next year.',
-  'Whatever next year brings, you have the map for it.',
+  'That was your year. It counted.',
+  'Every drop has its place now.',
 ];
+
+/** For a year where most of what was felt was heavy: no flourish, just true. */
+const CLOSING_HEAVY = 'That was a lot to carry. You carried it.';
 
 // ─── Bucketing ────────────────────────────────────────────────────────────────
 
@@ -108,12 +93,6 @@ function totalBucket(total: number): string {
   if (total < 50) return 'some';
   if (total < 150) return 'many';
   return 'epic';
-}
-
-function geoBucket(countries: number): string {
-  if (countries <= 1) return 'one';
-  if (countries <= 3) return 'couple';
-  return 'many';
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────
@@ -139,10 +118,14 @@ export function timeComment(bucketId: string | null, seed: CommentSeed): string 
   return pick(bank, seedFor(seed, 'time'));
 }
 
-export function geoComment(countryCount: number, seed: CommentSeed): string {
-  return pick(GEO_BANK[geoBucket(countryCount)], seedFor(seed, 'geo'));
-}
-
-export function closingComment(seed: CommentSeed): string {
+/**
+ * The last line of the recap. A year of one or two cries gets its own words:
+ * "you felt it all" is not true of a single day, and it should never sound like
+ * a year that was too small.
+ */
+export function closingComment(seed: CommentSeed, opts: { total: number; heavy: boolean }): string {
+  if (opts.total === 1) return 'One day is enough to count.';
+  if (opts.total === 2) return 'Two days, and both of them counted.';
+  if (opts.heavy) return CLOSING_HEAVY;
   return pick(CLOSING_BANK, seedFor(seed, 'closing'));
 }

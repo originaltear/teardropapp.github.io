@@ -14,6 +14,7 @@
 import { supabase } from './supabase';
 import { EMOTIONS, emotionById, QUICK_EMOTION, type Emotion } from './emotions';
 import type { Cry } from './storage';
+import { countryName } from './countries';
 
 // One is enough. Most people log once or twice in a year, and asking for more
 // would mean asking them to cry more. Cards that need several cries to say
@@ -71,6 +72,8 @@ export interface WrappedData {
     dominant: { id: TimeBucketId; label: string; emoji: string; count: number; pct: number } | null;
     /** 0–23, the single hour with the most cries. */
     peakHour: number | null;
+    /** Cries in each hour of the day, 0–23. Drawn as the dial on the hour card. */
+    hourly: number[];
   };
 
   busiestMonth: { label: string; count: number } | null;
@@ -176,6 +179,7 @@ export function computeWrapped(allCries: Cry[], year: number): WrappedData {
       buckets: TIME_BUCKETS.map(b => ({ id: b.id, label: b.label, emoji: b.emoji, count: 0, pct: 0 })),
       dominant: null,
       peakHour: null,
+      hourly: Array(24).fill(0),
     },
     busiestMonth: null,
     monthly: MONTH_LABELS.map(label => ({ label, short: label.slice(0, 3), value: 0 })),
@@ -245,7 +249,7 @@ export function computeWrapped(allCries: Cry[], year: number): WrappedData {
     if (!key) continue;
     const hit = countryCounts.get(key);
     if (hit) hit.count += 1;
-    else countryCounts.set(key, { name: c.country?.trim() || key, count: 1 });
+    else countryCounts.set(key, { name: countryName(c.countryCode, c.country) || key, count: 1 });
   }
   const countries = [...countryCounts.values()].sort((a, b) => b.count - a.count);
 
@@ -272,7 +276,7 @@ export function computeWrapped(allCries: Cry[], year: number): WrappedData {
     topEmotion: spectrum[0] ?? null,
     spectrum,
     quickLogs,
-    timeOfDay: { buckets, dominant, peakHour },
+    timeOfDay: { buckets, dominant, peakHour, hourly: byHour },
     busiestMonth,
     monthly,
     countries,
@@ -380,6 +384,9 @@ export async function getWrappedRank(year: number): Promise<WrappedRank> {
  * December. Defaults to false so a failed lookup never leaks the feature early.
  */
 export async function isWrappedEnabled(): Promise<boolean> {
+  // Development builds always open it, so the recap can be worked on without
+  // flipping the shared flag (which opens it for every user at once).
+  if (__DEV__) return true;
   try {
     const { data } = await supabase
       .from('app_config')

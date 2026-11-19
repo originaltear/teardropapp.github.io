@@ -1,27 +1,31 @@
 /**
  * WrappedCard — the shell every "Your Year in Tears" slide sits in.
  *
- * Three things make this feel like a story rather than a scrollable report:
+ *  1. Living background. Two soft colour blobs drift slowly behind the content
+ *     on the card that is on screen. The card's colour blooms in when it
+ *     arrives, like ink in water, instead of cutting from one colour to the next.
+ *  2. Layout variants. `default` is the left-aligned reading layout, `center`
+ *     stacks the hero in the middle, `flood` washes the screen in the card's
+ *     colour, and `poster` pins the label to the top and the line to the bottom
+ *     so a single big figure owns the middle of the screen.
+ *  3. Entrance. Label, hero and line rise in on a soft landing curve. The line
+ *     can wait (captionDelay) until whatever it explains has finished arriving,
+ *     so "10 days you let it out" never sits under an empty grid.
+ *  4. A small name and address at the bottom, because people screenshot single
+ *     cards and the screenshot should still say where it came from.
  *
- *  1. Living background. Two soft colour blobs drift slowly behind the content,
- *     translated on the native thread so they never stutter.
- *  2. Layout variants. Cards deliberately break formation — `flood` washes the
- *     whole screen in the emotion's colour, `center` stacks big type in the
- *     middle, `default` is the quieter left-aligned reading layout. Uniform
- *     cards are what make a recap feel like a spreadsheet.
- *  3. Staggered entrance, replayed every time the card becomes active.
- *
- * Motion uses the built-in Animated API: opacity/transform only, native driver
- * throughout, no extra dependency.
+ * Motion uses the built-in Animated API, opacity and transform only, native
+ * driver throughout.
  */
 import { useEffect, useId, useRef } from 'react';
-import { View, Text, StyleSheet, Animated, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, Animated, useWindowDimensions } from 'react-native';
 import Svg, { Defs, RadialGradient, Stop, Circle, Rect } from 'react-native-svg';
 import { useResetAfterLeave } from '../lib/reduce-motion';
+import { SETTLE } from './WrappedParts';
 
 const BG = '#070a14';
 
-export type WrappedVariant = 'default' | 'center' | 'flood';
+export type WrappedVariant = 'default' | 'center' | 'flood' | 'poster';
 
 // ─── Living background ────────────────────────────────────────────────────────
 
@@ -77,36 +81,38 @@ function DriftBlob({ color, size, opacity, path, duration, delay, run }: {
 // ─── Entrance ─────────────────────────────────────────────────────────────────
 
 /**
- * Plays the entrance each time the card becomes active.
- *
- * The reset waits until the card has left the screen (useResetAfterLeave).
- * Resetting the instant a tap landed emptied the card while it was still
- * sliding away, so every change of card showed a blank background going past.
+ * Plays the entrance each time the card becomes active. The reset waits until
+ * the card has left the screen (useResetAfterLeave): resetting the instant a
+ * tap landed emptied the card while it was still sliding away.
  */
-function useStagger(active: boolean, steps: number, reduceMotion: boolean) {
-  const values = useRef(
-    Array.from({ length: steps }, () => new Animated.Value(0)),
-  ).current;
+function useEntrance(active: boolean, delays: number[], reduceMotion: boolean, bloomMs: number) {
+  const values = useRef(delays.map(() => new Animated.Value(0))).current;
+  const bloom = useRef(new Animated.Value(0)).current;
+  const delayKey = delays.join(',');
 
-  useResetAfterLeave(active, () => values.forEach(v => v.setValue(0)));
+  useResetAfterLeave(active, () => { values.forEach(v => v.setValue(0)); bloom.setValue(0); });
 
   useEffect(() => {
     if (!active) return;
-    Animated.parallel(
-      values.map((v, i) =>
+    const ds = delayKey.split(',').map(Number);
+    const anim = Animated.parallel([
+      Animated.timing(bloom, {
+        toValue: 1, duration: reduceMotion ? 0 : bloomMs, easing: SETTLE, useNativeDriver: true,
+      }),
+      ...values.map((v, i) =>
         Animated.timing(v, {
           toValue: 1,
-          duration: reduceMotion ? 260 : 380,
-          // Starts as the card lands: a 120 ms wait before anything moved left
-          // an empty card on screen for about a quarter of a second.
-          delay: i * 110,
+          duration: reduceMotion ? 260 : 420,
+          delay: reduceMotion ? i * 80 : ds[i],
+          easing: SETTLE,
           useNativeDriver: true,
         }),
       ),
-    ).start();
-  }, [active, values, reduceMotion]);
+    ]);
+    anim.start();
+  }, [active, values, bloom, reduceMotion, bloomMs, delayKey]);
 
-  return values;
+  return { values, bloom };
 }
 
 // ─── Card ─────────────────────────────────────────────────────────────────────
@@ -125,14 +131,23 @@ export interface WrappedCardProps {
    *  card sit inside the centred block, so anything meant to cover the whole
    *  screen (the closing rain) has to come in here instead. */
   backdrop?: React.ReactNode;
+  /** Milliseconds before the line under the hero appears. Set it to when the
+   *  hero has finished arriving (a count, a grid, a dial). */
+  captionDelay?: number;
+  /** The small "Teardrop · teardropapp.com" at the bottom. */
+  watermark?: boolean;
 }
 
 export function WrappedCard({
   active, accent, eyebrow, children, caption, variant = 'default',
-  reduceMotion = false, backdrop,
+  reduceMotion = false, backdrop, captionDelay = 220, watermark = true,
 }: WrappedCardProps) {
   const { width, height } = useWindowDimensions();
-  const [aEyebrow, aHero, aCaption] = useStagger(active, 3, reduceMotion);
+  const flood = variant === 'flood';
+  const poster = variant === 'poster';
+  const centered = variant === 'center' || flood || poster;
+  const { values: [aEyebrow, aHero, aCaption], bloom } =
+    useEntrance(active, [0, 110, captionDelay], reduceMotion, flood ? 900 : 500);
   const gid = `wash-${useId()}`;
 
   const rise = (v: Animated.Value, distance = 20) => ({
@@ -145,59 +160,82 @@ export function WrappedCard({
     }],
   });
 
-  const flood = variant === 'flood';
-  const centered = variant === 'center' || flood;
-
   return (
     <View style={[styles.page, { width }]}>
-      {/* Base wash — stronger on flood cards so they read as a different world */}
-      <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Defs>
-          <RadialGradient id={gid} cx="50%" cy={flood ? '50%' : '28%'} r={flood ? '85%' : '80%'}>
-            <Stop offset="0" stopColor={accent} stopOpacity={flood ? '0.42' : '0.20'} />
-            <Stop offset="0.6" stopColor={accent} stopOpacity={flood ? '0.12' : '0.05'} />
-            <Stop offset="1" stopColor={BG} stopOpacity="0" />
-          </RadialGradient>
-        </Defs>
-        <Rect x="0" y="0" width={width} height={height} fill={BG} />
-        <Rect x="0" y="0" width={width} height={height} fill={`url(#${gid})`} />
-      </Svg>
-
-      {/* Two slow-drifting blobs give the background a pulse */}
-      <DriftBlob
-        color={accent} size={width * 1.1} opacity={flood ? 0.3 : 0.18}
-        path={{ x: [-width * 0.25, width * 0.15], y: [height * 0.05, height * 0.22] }}
-        duration={14000} delay={0} run={active && !reduceMotion}
-      />
-      <DriftBlob
-        color="#6fe0e6" size={width * 0.9} opacity={0.12}
-        path={{ x: [width * 0.45, width * 0.05], y: [height * 0.55, height * 0.34] }}
-        duration={18000} delay={1200} run={active && !reduceMotion}
-      />
+      {/* The card's colour blooms in over the shared dark base */}
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: bloom }]} pointerEvents="none">
+        <Svg width={width} height={height}>
+          <Defs>
+            <RadialGradient id={gid} cx="50%" cy={flood ? '48%' : '30%'} r={flood ? '90%' : '80%'}>
+              <Stop offset="0" stopColor={accent} stopOpacity={flood ? '0.6' : '0.24'} />
+              <Stop offset="0.6" stopColor={accent} stopOpacity={flood ? '0.24' : '0.07'} />
+              <Stop offset="1" stopColor={BG} stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Rect x="0" y="0" width={width} height={height} fill={`url(#${gid})`} />
+        </Svg>
+        <DriftBlob
+          color={accent} size={width * 1.1} opacity={flood ? 0.3 : 0.18}
+          path={{ x: [-width * 0.25, width * 0.15], y: [height * 0.05, height * 0.22] }}
+          duration={14000} delay={0} run={active && !reduceMotion}
+        />
+        <DriftBlob
+          color="#6fe0e6" size={width * 0.9} opacity={0.1}
+          path={{ x: [width * 0.45, width * 0.05], y: [height * 0.55, height * 0.34] }}
+          duration={18000} delay={1200} run={active && !reduceMotion}
+        />
+      </Animated.View>
 
       {backdrop ? (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">{backdrop}</View>
       ) : null}
 
-      <View style={[styles.content, centered && styles.contentCentered]}>
-        <Animated.Text
-          style={[styles.eyebrow, centered && styles.textCentered, rise(aEyebrow, 12)]}
-        >
-          {eyebrow}
-        </Animated.Text>
-
-        <Animated.View style={[styles.hero, centered && styles.heroCentered, rise(aHero)]}>
-          {children}
-        </Animated.View>
-
-        {caption ? (
-          <Animated.Text
-            style={[styles.caption, centered && styles.textCentered, rise(aCaption, 26)]}
-          >
-            {caption}
+      {poster ? (
+        <>
+          <Animated.Text style={[styles.eyebrow, styles.posterEyebrow, rise(aEyebrow, 12)]}>
+            {eyebrow}
           </Animated.Text>
-        ) : null}
-      </View>
+          <View style={styles.posterMiddle}>
+            <Animated.View style={[styles.hero, styles.heroCentered, rise(aHero)]}>
+              {children}
+            </Animated.View>
+          </View>
+          {caption ? (
+            <Animated.Text style={[styles.caption, styles.textCentered, styles.posterCaption, rise(aCaption, 16)]}>
+              {caption}
+            </Animated.Text>
+          ) : null}
+        </>
+      ) : (
+        <View style={[styles.content, centered && styles.contentCentered]}>
+          <Animated.Text
+            style={[styles.eyebrow, centered && styles.textCentered, rise(aEyebrow, 12)]}
+          >
+            {eyebrow}
+          </Animated.Text>
+
+          <Animated.View style={[styles.hero, centered && styles.heroCentered, rise(aHero)]}>
+            {children}
+          </Animated.View>
+
+          {caption ? (
+            <Animated.Text
+              style={[styles.caption, centered && styles.textCentered, rise(aCaption, 16)]}
+            >
+              {caption}
+            </Animated.Text>
+          ) : null}
+        </View>
+      )}
+
+      {watermark ? (
+        <Animated.Text
+          style={[styles.watermark, { opacity: Animated.multiply(aEyebrow, 0.45) }]}
+          pointerEvents="none"
+        >
+          Teardrop · teardropapp.com
+        </Animated.Text>
+      ) : null}
     </View>
   );
 }
@@ -207,17 +245,9 @@ const styles = StyleSheet.create({
   blob: { position: 'absolute', top: 0, left: 0 },
 
   /**
-   * Padding is deliberately symmetric.
-   *
-   * It used to be 92 at the bottom and nothing at the top, so centring happened
-   * inside a box that was short at one end and the whole card sat 46 above the
-   * middle of the screen — enough to read as a page with its feet cut off. The
-   * progress bar and the close button are absolutely positioned and take no
-   * layout space, so nothing was compensating for them either.
-   *
-   * Even top and bottom puts the block on the true centre line and leaves both
-   * ends real room. The tallest card in the deck is the quoted note at roughly
-   * 600, which still fits the 660 this leaves on a phone of this height.
+   * Padding is deliberately symmetric, so the block sits on the true centre
+   * line. The progress bar and close button are absolutely positioned and take
+   * no layout space.
    */
   content: {
     flex: 1, justifyContent: 'center', paddingHorizontal: 30,
@@ -225,12 +255,22 @@ const styles = StyleSheet.create({
   },
   contentCentered: { alignItems: 'center', paddingHorizontal: 36 },
 
+  /** System sans: the monospace label read like terminal output. */
   eyebrow: {
-    color: '#8fa3b0', fontSize: 13, letterSpacing: 3,
-    fontFamily: 'monospace', textTransform: 'uppercase',
+    color: '#ffffffb3', fontSize: 12, fontWeight: '700', letterSpacing: 2.2,
+    textTransform: 'uppercase',
   },
+  posterEyebrow: { position: 'absolute', top: 104, left: 30, right: 30, textAlign: 'center' },
+  posterMiddle: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 30 },
+  posterCaption: { position: 'absolute', left: 36, right: 36, bottom: 108 },
+
   hero: { gap: 10 },
   heroCentered: { alignItems: 'center' },
   caption: { color: '#d3dfe7', fontSize: 17, lineHeight: 25 },
   textCentered: { textAlign: 'center' },
+
+  watermark: {
+    position: 'absolute', left: 0, right: 0, bottom: 34, textAlign: 'center',
+    color: '#ffffff', fontSize: 11, fontWeight: '600', letterSpacing: 0.4,
+  },
 });

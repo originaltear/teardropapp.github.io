@@ -1,88 +1,159 @@
 /**
  * Larger pieces of artwork for "Your Year in Tears": the hour dial, the year
- * in drops and the closing rain. Each one restarts when its card becomes
- * active and holds still when the system asks for less motion.
+ * in drops, the closing rain, the crowd of drops and the people who saw you.
+ * Each one plays when its card becomes active, resets only once the card has
+ * left the screen, and holds still when the system asks for less motion.
  */
 import { useEffect, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, Easing, useWindowDimensions } from 'react-native';
-import Svg, { Circle, Line, Path, G } from 'react-native-svg';
+import Svg, { Circle, Line, Path, Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 import { EmotionIcon, ICON_RATIO } from './EmotionIcon';
-import { TEAR_SILHOUETTE } from '../lib/emotion-icons';
+import { TEAR_SILHOUETTE, ICON_VIEWBOX } from '../lib/emotion-icons';
 import { useResetAfterLeave } from '../lib/reduce-motion';
 
 const MUTED = '#8fa3b0';
 
+/** Fast out, long soft landing. Used for every entrance in the recap. */
+export const SETTLE = Easing.bezier(0.16, 1, 0.3, 1);
+
 /** 0 → 1 once per arrival; instantly 1 under reduced motion. */
-function useArrival(active: boolean, reduceMotion: boolean, duration = 900, delay = 300) {
+function useArrival(active: boolean, reduceMotion: boolean, duration = 700, delay = 200) {
   const t = useRef(new Animated.Value(0)).current;
   useResetAfterLeave(active, () => t.setValue(0));
   useEffect(() => {
     if (!active) return;
     if (reduceMotion) { t.setValue(1); return; }
-    const anim = Animated.timing(t, {
-      toValue: 1, duration, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true,
-    });
+    const anim = Animated.timing(t, { toValue: 1, duration, delay, easing: SETTLE, useNativeDriver: true });
     anim.start();
     return () => anim.stop();
   }, [active, reduceMotion, t, duration, delay]);
   return t;
 }
 
+/** A teardrop drawn with the app's own silhouette. */
+export function Drop({ size, color, outline = false, strokeWidth = 40 }: {
+  size: number; color: string; outline?: boolean; strokeWidth?: number;
+}) {
+  return (
+    <Svg width={size * ICON_RATIO} height={size} viewBox={ICON_VIEWBOX}>
+      <Path
+        d={TEAR_SILHOUETTE}
+        fill={outline ? 'none' : color}
+        stroke={outline ? color : 'none'}
+        strokeWidth={outline ? strokeWidth : 0}
+      />
+    </Svg>
+  );
+}
+
+// ─── Several feelings at once ────────────────────────────────────────────────
+
+/**
+ * Up to five of the year's feelings fanned out around the strongest one, for
+ * "The Full Spectrum": a type about range should not be drawn as one drop.
+ */
+export function EmotionCluster({ emotions, size }: { emotions: string[]; size: number }) {
+  const list = emotions.slice(0, 5);
+  // Strongest in the middle, the rest alternating outwards and a little lower.
+  const order = [0, 1, 2, 3, 4].filter(i => i < list.length);
+  const slots = [
+    { x: 0, y: 0, s: 1, r: 0 }, { x: -0.62, y: 0.16, s: 0.72, r: -12 }, { x: 0.62, y: 0.16, s: 0.72, r: 12 },
+    { x: -1.08, y: 0.34, s: 0.52, r: -20 }, { x: 1.08, y: 0.34, s: 0.52, r: 20 },
+  ];
+  const w = size * ICON_RATIO;
+  return (
+    <View style={{ width: w * 2.6, height: size * 1.15, alignItems: 'center' }}>
+      {[...order].reverse().map(i => {
+        const sl = slots[i];
+        const sz = size * sl.s;
+        return (
+          <View
+            key={list[i]}
+            style={{
+              position: 'absolute', top: sl.y * size, left: w * 1.3 + sl.x * w - (sz * ICON_RATIO) / 2,
+              transform: [{ rotate: `${sl.r}deg` }],
+            }}
+          >
+            <EmotionIcon emotion={list[i]} size={sz} />
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 // ─── Hour dial ────────────────────────────────────────────────────────────────
 
 /**
- * Twenty-four spokes, one per hour, long where the crying happened. Midnight
- * at the top like a clock face. Replaces a plain drop that stood in for the
- * time of day because the emotion artwork has nothing for "late night".
+ * Twenty-four spokes, one per hour, long where the crying happened, midnight
+ * at the top like a clock face. A single hand sweeps from midnight to the
+ * hour that mattered most, then that spoke lights up. The whole dial used to
+ * spin in, which moved every hour away from the fixed marks and meant nothing.
  */
 export function HourDial({ hourly, peakHour, color, active, reduceMotion, size = 250 }: {
   hourly: number[]; peakHour: number | null; color: string;
   active: boolean; reduceMotion: boolean; size?: number;
 }) {
-  const t = useArrival(active, reduceMotion, 1000);
+  const appear = useArrival(active, reduceMotion, 600, 100);
+  const hand = useArrival(active, reduceMotion, 1400, 500);
   const max = Math.max(...hourly, 1);
   const c = size / 2;
-  const r0 = size * 0.2;
-  const rMax = size * 0.46;
+  const r0 = size * 0.18;
+  const rMax = size * 0.42;
+  const peak = peakHour ?? 0;
 
   const spokes = hourly.map((v, h) => {
     const a = (h / 24) * Math.PI * 2 - Math.PI / 2;
-    const len = v > 0 ? 0.18 + 0.82 * (v / max) : 0.06;
+    const len = v > 0 ? 0.2 + 0.8 * (v / max) : 0.05;
     const r1 = r0 + (rMax - r0) * len;
-    return {
-      h, x0: c + Math.cos(a) * r0, y0: c + Math.sin(a) * r0,
-      x1: c + Math.cos(a) * r1, y1: c + Math.sin(a) * r1, has: v > 0,
-    };
+    return { h, x0: c + Math.cos(a) * r0, y0: c + Math.sin(a) * r0, x1: c + Math.cos(a) * r1, y1: c + Math.sin(a) * r1, has: v > 0 };
   });
+  const peakSpoke = spokes[peak];
 
-  const scale = t.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] });
-  const rotate = t.interpolate({ inputRange: [0, 1], outputRange: ['-90deg', '0deg'] });
+  const scale = appear.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] });
+  // Midnight is a full turn, not no turn: the hand should still travel.
+  const sweep = peak === 0 ? 360 : (peak / 24) * 360;
+  const rotate = hand.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${sweep}deg`] });
+  // The peak spoke brightens only once the hand has reached it.
+  const peakGlow = hand.interpolate({ inputRange: [0, 0.85, 1], outputRange: [0, 0, 1] });
+  const handLen = rMax - 6;
 
   return (
     <View style={{ width: size, height: size }}>
-      <Animated.View style={{ opacity: t, transform: [{ scale }, { rotate }] }}>
+      <Animated.View style={{ position: 'absolute', opacity: appear, transform: [{ scale }] }}>
         <Svg width={size} height={size}>
-          <Circle cx={c} cy={c} r={rMax + 6} stroke="#ffffff14" strokeWidth={1} fill="none" />
-          <Circle cx={c} cy={c} r={r0 - 6} stroke="#ffffff14" strokeWidth={1} fill="none" />
+          <Circle cx={c} cy={c} r={rMax + 8} stroke="#ffffff26" strokeWidth={1} fill="none" />
           {spokes.map(sp => (
             <Line
-              key={sp.h}
-              x1={sp.x0} y1={sp.y0} x2={sp.x1} y2={sp.y1}
-              stroke={sp.h === peakHour ? '#ffffff' : sp.has ? color : '#ffffff22'}
-              strokeWidth={sp.h === peakHour ? 7 : 5}
-              strokeLinecap="round"
+              key={sp.h} x1={sp.x0} y1={sp.y0} x2={sp.x1} y2={sp.y1}
+              stroke={sp.has ? color : '#ffffff22'} strokeWidth={5} strokeLinecap="round"
             />
           ))}
         </Svg>
       </Animated.View>
-      {/* Clock marks stay put while the dial turns in, so the reading is stable */}
-      {[['00', 0.5, 0.005], ['06', 0.965, 0.5], ['12', 0.5, 0.955], ['18', 0.035, 0.5]].map(([label, x, y]) => (
-        <Text
-          key={label as string}
-          style={[styles.dialMark, { left: (x as number) * size - 12, top: (y as number) * size - 8 }]}
-        >
-          {label as string}
-        </Text>
+      {peakHour !== null && (
+        <Animated.View style={{ position: 'absolute', opacity: peakGlow }} pointerEvents="none">
+          <Svg width={size} height={size}>
+            <Line
+              x1={peakSpoke.x0} y1={peakSpoke.y0} x2={peakSpoke.x1} y2={peakSpoke.y1}
+              stroke="#ffffff" strokeWidth={8} strokeLinecap="round"
+            />
+          </Svg>
+        </Animated.View>
+      )}
+      {peakHour !== null && !reduceMotion && (
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: 'absolute', left: c - 1.5, top: c - handLen, width: 3, height: handLen,
+            borderRadius: 2, backgroundColor: '#ffffffcc',
+            opacity: appear, transformOrigin: 'bottom', transform: [{ rotate }],
+          }}
+        />
+      )}
+      {/* Clock marks sit outside the ring so no spoke runs into them */}
+      {([['00', 0.5, -0.04], ['06', 1.03, 0.5], ['12', 0.5, 1.03], ['18', -0.03, 0.5]] as const).map(([label, x, y]) => (
+        <Text key={label} style={[styles.dialMark, { left: x * size - 12, top: y * size - 8 }]}>{label}</Text>
       ))}
     </View>
   );
@@ -92,105 +163,188 @@ export function HourDial({ hourly, peakHour, color, active, reduceMotion, size =
 
 const MONTH_INITIALS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 
+/** One day with tears, landing in its place with a ripple. */
+function GridDrop({ x, y, size, color, delay, active, reduceMotion }: {
+  x: number; y: number; size: number; color: string; delay: number; active: boolean; reduceMotion: boolean;
+}) {
+  const t = useArrival(active, reduceMotion, 520, delay);
+  const ring = useArrival(active, reduceMotion, 700, delay + 220);
+  const w = size * ICON_RATIO;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: x - size / 2, top: y - size / 2, width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {!reduceMotion && (
+        <Animated.View
+          style={{
+            position: 'absolute', width: size, height: size, borderRadius: size / 2,
+            borderWidth: 1.5, borderColor: color,
+            opacity: ring.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.55, 0] }),
+            transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1.7] }) }],
+          }}
+        />
+      )}
+      <Animated.View
+        style={{
+          width: w, height: size, opacity: t,
+          transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [reduceMotion ? 0 : -22, 0] }) }],
+        }}
+      >
+        <Drop size={size} color={color} />
+      </Animated.View>
+    </View>
+  );
+}
+
 /**
- * The whole year as a grid, one row per month and one cell per day. A day
- * with tears shows a drop in the colour of what was felt; the rest are faint
- * dots. Months fill in one after another.
+ * The whole year as a grid, one row per month and one cell per day. Empty
+ * days are faint dots, drawn at once; days with tears land one by one in the
+ * order they happened, each in the colour of what was felt.
  *
- * Shows when, never where, so it is safe to put on the share card too.
+ * Shows when, never where, so it is also used on the share card (compact).
  */
-export function YearGrid({ year, days, active, reduceMotion, width, compact = false }: {
+export function YearGrid({ year, days, active, reduceMotion, width, compact = false, showMonths = true }: {
   year: number;
   /** YYYY-MM-DD → colour of that day's feeling. */
   days: Map<string, string>;
   active: boolean; reduceMotion: boolean; width: number;
-  /** Shorter rows for the share card, which has a fixed height to fit in. */
+  /** Shorter rows and no animation, for the share card. */
   compact?: boolean;
+  showMonths?: boolean;
 }) {
-  const labelW = 16;
-  const cell = Math.floor((width - labelW) / 31);
+  const labelW = showMonths ? 16 : 0;
+  const cell = (width - labelW) / 31;
+  const rowH = cell * (compact ? 1.45 : 2.0);
+  const gap = cell * (compact ? 0.15 : 0.3);
   const dot = Math.max(1.6, cell * 0.17);
-  // A day with tears is drawn larger than its cell and allowed to spill over
-  // the rows around it; at cell size it was hard to tell from the empty dots.
-  const drop = cell * (compact ? 1.3 : 1.9);
+  const drop = cell * (compact ? 1.35 : 1.9);
+  const height = 12 * rowH + 11 * gap;
 
-  const rows = useRef(MONTH_INITIALS.map(() => new Animated.Value(0))).current;
-  useResetAfterLeave(active, () => rows.forEach(r => r.setValue(0)));
-  useEffect(() => {
-    if (!active) return;
-    if (reduceMotion) { rows.forEach(r => r.setValue(1)); return; }
-    const anim = Animated.stagger(
-      90,
-      rows.map(r => Animated.timing(r, { toValue: 1, duration: 320, useNativeDriver: true })),
-    );
-    const timer = setTimeout(() => anim.start(), 350);
-    return () => { clearTimeout(timer); anim.stop(); };
-  }, [active, reduceMotion, rows]);
+  const tears = useMemo(() => {
+    const out: { key: string; x: number; y: number; color: string }[] = [];
+    for (let mi = 0; mi < 12; mi++) {
+      const inMonth = new Date(year, mi + 1, 0).getDate();
+      for (let di = 0; di < inMonth; di++) {
+        const key = `${year}-${String(mi + 1).padStart(2, '0')}-${String(di + 1).padStart(2, '0')}`;
+        const color = days.get(key);
+        if (color) out.push({ key, x: labelW + di * cell + cell / 2, y: mi * (rowH + gap) + rowH / 2, color });
+      }
+    }
+    return out; // already in date order
+  }, [year, days, labelW, cell, rowH, gap]);
+
+  // Spread the landings over about 1.6 s however many days there are.
+  const step = Math.min(160, 1600 / Math.max(tears.length, 1));
 
   return (
-    <View style={{ width, gap: Math.max(2, cell * (compact ? 0.2 : 0.35)) }}>
-      {MONTH_INITIALS.map((m, mi) => {
-        const inMonth = new Date(year, mi + 1, 0).getDate();
-        return (
-          <Animated.View
-            key={mi}
-            style={{
-              flexDirection: 'row', alignItems: 'center', opacity: rows[mi],
-              transform: [{ translateX: rows[mi].interpolate({ inputRange: [0, 1], outputRange: [reduceMotion ? 0 : -8, 0] }) }],
-            }}
-          >
-            <Text style={[styles.gridMonth, { width: labelW }]}>{m}</Text>
-            <Svg width={cell * 31} height={drop}>
-              {Array.from({ length: inMonth }, (_, di) => {
-                const key = `${year}-${String(mi + 1).padStart(2, '0')}-${String(di + 1).padStart(2, '0')}`;
-                const col = days.get(key);
-                const cx = di * cell + cell / 2;
-                if (!col) return <Circle key={di} cx={cx} cy={drop / 2} r={dot} fill="#ffffff26" />;
-                const w = drop * ICON_RATIO;
-                const sc = drop / 1198.9;
-                return (
-                  <G key={di} transform={`translate(${cx - w / 2 - 92.7 * sc}, ${-100.9 * sc}) scale(${sc})`}>
-                    <Path d={TEAR_SILHOUETTE} fill={col} />
-                  </G>
-                );
-              })}
-            </Svg>
-          </Animated.View>
-        );
-      })}
+    <View style={{ width, height }}>
+      <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+        {Array.from({ length: 12 }, (_, mi) => {
+          const inMonth = new Date(year, mi + 1, 0).getDate();
+          const cy = mi * (rowH + gap) + rowH / 2;
+          return Array.from({ length: inMonth }, (_, di) => {
+            const key = `${year}-${String(mi + 1).padStart(2, '0')}-${String(di + 1).padStart(2, '0')}`;
+            if (days.has(key)) return null;
+            return <Circle key={key} cx={labelW + di * cell + cell / 2} cy={cy} r={dot} fill="#ffffff26" />;
+          });
+        })}
+      </Svg>
+      {showMonths && MONTH_INITIALS.map((m, mi) => (
+        <Text key={mi} style={[styles.gridMonth, { position: 'absolute', left: 0, top: mi * (rowH + gap) + rowH / 2 - 7 }]}>{m}</Text>
+      ))}
+      {tears.map((d, i) => (
+        <GridDrop
+          key={d.key} x={d.x} y={d.y} size={drop} color={d.color}
+          delay={250 + i * step} active={active} reduceMotion={reduceMotion || compact}
+        />
+      ))}
     </View>
+  );
+}
+
+/** How long the year grid takes to fill, so the caption can wait for it. */
+export function yearGridDuration(dayCount: number) {
+  return 250 + Math.min(160, 1600 / Math.max(dayCount, 1)) * dayCount + 520;
+}
+
+// ─── The crowd (rank) ────────────────────────────────────────────────────────
+
+/**
+ * A hundred drops, `filled` of them in colour: a percentile drawn as a crowd
+ * you are part of, rather than a trophy.
+ */
+export function Flock({ filled, color, active, reduceMotion, size = 230 }: {
+  filled: number; color: string; active: boolean; reduceMotion: boolean; size?: number;
+}) {
+  const t = useArrival(active, reduceMotion, 800, 300);
+  const cell = size / 10;
+  const d = cell * 0.78;
+  return (
+    <Animated.View style={{ width: size, height: size, opacity: t, transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] }}>
+      {Array.from({ length: 100 }, (_, i) => (
+        <View key={i} style={{ position: 'absolute', left: (i % 10) * cell + (cell - d * ICON_RATIO) / 2, top: Math.floor(i / 10) * cell + (cell - d) / 2 }}>
+          <Drop size={d} color={i < filled ? color : '#ffffff1f'} />
+        </View>
+      ))}
+    </Animated.View>
+  );
+}
+
+// ─── People who saw you ──────────────────────────────────────────────────────
+
+/** One outline drop per person who saw a cry (up to 12), appearing one by one. */
+export function ViewerDrops({ count, color, active, reduceMotion }: {
+  count: number; color: string; active: boolean; reduceMotion: boolean;
+}) {
+  const shown = Math.min(count, 12);
+  return (
+    <View style={styles.viewers}>
+      {Array.from({ length: shown }, (_, i) => (
+        <ViewerDrop key={i} delay={300 + i * 120} color={color} active={active} reduceMotion={reduceMotion} />
+      ))}
+    </View>
+  );
+}
+
+function ViewerDrop({ delay, color, active, reduceMotion }: { delay: number; color: string; active: boolean; reduceMotion: boolean }) {
+  const t = useArrival(active, reduceMotion, 500, delay);
+  return (
+    <Animated.View style={{ opacity: t, transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [reduceMotion ? 0 : 10, 0] }) }] }}>
+      <Drop size={30} color={color} outline strokeWidth={60} />
+    </Animated.View>
   );
 }
 
 // ─── Closing rain ─────────────────────────────────────────────────────────────
 
-interface DropSpec { key: string; emotion: string; size: number; x: number; sway: number; tilt: number; delay: number; duration: number }
+interface DropSpec {
+  key: string; emotion: string; size: number; x: number; sway: number; tilt: number;
+  delay: number; duration: number; opacity: number; passes: number;
+}
 
 function RainDrop({ spec, height, run }: { spec: DropSpec; height: number; run: boolean }) {
   const t = useRef(new Animated.Value(0)).current;
+  useResetAfterLeave(run, () => { t.stopAnimation(); t.setValue(0); });
   useEffect(() => {
-    if (!run) { t.stopAnimation(); t.setValue(0); return; }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.delay(spec.delay),
-        Animated.timing(t, { toValue: 1, duration: spec.duration, easing: Easing.in(Easing.quad), useNativeDriver: true }),
-        Animated.timing(t, { toValue: 0, duration: 0, useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [run, t, spec.delay, spec.duration]);
+    if (!run) return;
+    t.setValue(0);
+    const fall = Animated.sequence([
+      Animated.timing(t, { toValue: 1, duration: spec.duration, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+      Animated.timing(t, { toValue: 0, duration: 0, useNativeDriver: true }),
+    ]);
+    const anim = Animated.sequence([
+      Animated.delay(spec.delay),
+      Animated.loop(fall, { iterations: spec.passes }),
+    ]);
+    anim.start();
+    return () => anim.stop();
+  }, [run, t, spec.delay, spec.duration, spec.passes]);
 
   const translateY = t.interpolate({ inputRange: [0, 1], outputRange: [-spec.size * 1.6, height + spec.size] });
   const translateX = t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, spec.sway, 0] });
-  const opacity = t.interpolate({ inputRange: [0, 0.06, 0.85, 1], outputRange: [0, 0.9, 0.9, 0] });
+  const opacity = t.interpolate({ inputRange: [0, 0.06, 0.85, 1], outputRange: [0, spec.opacity, spec.opacity, 0] });
 
   return (
     <Animated.View
-      style={{
-        position: 'absolute', top: 0, left: spec.x, opacity,
-        transform: [{ translateY }, { translateX }, { rotate: `${spec.tilt}deg` }],
-      }}
+      style={{ position: 'absolute', top: 0, left: spec.x, opacity, transform: [{ translateY }, { translateX }, { rotate: `${spec.tilt}deg` }] }}
     >
       <EmotionIcon emotion={spec.emotion} size={spec.size} />
     </Animated.View>
@@ -198,42 +352,70 @@ function RainDrop({ spec, height, run }: { spec: DropSpec; height: number; run: 
 }
 
 /**
- * The user's own feelings falling over the last card: their drops, tip up the
- * way they are drawn everywhere else in the app, from the very top of the
- * screen. Replaces confetti that started in the middle of the screen (it lived
- * inside the centred block) and was too small to read as tears.
+ * The person's own feelings falling over the last card, in three depths
+ * (small, slow and faint at the back; large, quicker and bright in front),
+ * tip up the way they are drawn everywhere else. It falls for a few passes and
+ * then stops, with a soft pool of their colour gathered at the bottom: an end,
+ * rather than a loop that never lets the screen rest.
  */
-export function FinaleRain({ emotions, run, reduceMotion }: {
-  emotions: string[]; run: boolean; reduceMotion: boolean;
+export function FinaleRain({ emotions, color, run, reduceMotion }: {
+  emotions: string[]; color: string; run: boolean; reduceMotion: boolean;
 }) {
   const { width, height } = useWindowDimensions();
   const specs = useMemo<DropSpec[]>(() => {
     const pool = emotions.length > 0 ? emotions : ['mixed'];
+    const layers = [
+      { size: 16, opacity: 0.35, speed: 1.4 },
+      { size: 26, opacity: 0.6, speed: 1.15 },
+      { size: 42, opacity: 0.9, speed: 1 },
+    ];
     // Seeded by index, not Math.random, so a re-render never reshuffles the rain.
-    return Array.from({ length: 18 }, (_, i) => {
+    return Array.from({ length: 36 }, (_, i) => {
       const r = (n: number) => ((Math.sin((i + 1) * 12.9898 * n) * 43758.5453) % 1 + 1) % 1;
+      const layer = layers[i % 3];
       return {
         key: `d${i}`,
         emotion: pool[i % pool.length],
-        size: 26 + r(1) * 26,
-        x: r(2) * (width - 40),
-        sway: (r(3) - 0.5) * 50,
-        tilt: (r(4) - 0.5) * 16,
-        delay: r(5) * 4200,
-        duration: 3600 + r(6) * 2400,
+        size: layer.size * (0.85 + r(1) * 0.3),
+        x: r(2) * (width - 30),
+        sway: (r(3) - 0.5) * 40,
+        tilt: (r(4) - 0.5) * 14,
+        delay: r(5) * 1800,
+        duration: (2600 + r(6) * 1200) * layer.speed,
+        opacity: layer.opacity,
+        passes: 2,
       };
     });
   }, [emotions.join('|'), width]);
 
-  if (reduceMotion) return null;
+  const poolT = useArrival(run, reduceMotion, 6000, 600);
+
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {specs.map(sp => <RainDrop key={sp.key} spec={sp} height={height} run={run} />)}
+      {!reduceMotion && specs.map(sp => <RainDrop key={sp.key} spec={sp} height={height} run={run} />)}
+      <Animated.View
+        style={{
+          position: 'absolute', left: 0, right: 0, bottom: 0, height: height * 0.22,
+          opacity: poolT,
+          transform: [{ translateY: poolT.interpolate({ inputRange: [0, 1], outputRange: [reduceMotion ? 0 : 40, 0] }) }],
+        }}
+      >
+        <Svg width={width} height={height * 0.22}>
+          <Defs>
+            <LinearGradient id="pool" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={color} stopOpacity="0" />
+              <Stop offset="1" stopColor={color} stopOpacity="0.35" />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width={width} height={height * 0.22} fill="url(#pool)" />
+        </Svg>
+      </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  dialMark: { position: 'absolute', width: 24, textAlign: 'center', color: MUTED, fontSize: 11, fontFamily: 'monospace' },
-  gridMonth: { color: MUTED, fontSize: 10, fontFamily: 'monospace' },
+  dialMark: { position: 'absolute', width: 24, textAlign: 'center', color: MUTED, fontSize: 11, fontWeight: '600' },
+  gridMonth: { color: MUTED, fontSize: 10, fontFamily: 'monospace', width: 14 },
+  viewers: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, maxWidth: 300 },
 });

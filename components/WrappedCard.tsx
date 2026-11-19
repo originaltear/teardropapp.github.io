@@ -17,6 +17,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, useWindowDimensions } from 'react-native';
 import Svg, { Defs, RadialGradient, Stop, Circle, Rect } from 'react-native-svg';
+import { useResetAfterLeave } from '../lib/reduce-motion';
 
 const BG = '#070a14';
 
@@ -24,18 +25,23 @@ export type WrappedVariant = 'default' | 'center' | 'flood';
 
 // ─── Living background ────────────────────────────────────────────────────────
 
-function DriftBlob({ color, size, opacity, path, duration, delay }: {
+function DriftBlob({ color, size, opacity, path, duration, delay, run }: {
   color: string;
   size: number;
   opacity: number;
   path: { x: [number, number]; y: [number, number] };
   duration: number;
   delay: number;
+  /** Only the card on screen drifts. Every mounted card used to loop forever,
+   *  twenty endless animations for one visible screen, and the view never
+   *  settled long enough for the system to call it idle. */
+  run: boolean;
 }) {
   const t = useRef(new Animated.Value(0)).current;
   const gid = `blob-${useId()}`;
 
   useEffect(() => {
+    if (!run) return;
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(t, { toValue: 1, duration, delay, useNativeDriver: true }),
@@ -44,7 +50,7 @@ function DriftBlob({ color, size, opacity, path, duration, delay }: {
     );
     loop.start();
     return () => loop.stop();
-  }, [t, duration, delay]);
+  }, [t, duration, delay, run]);
 
   const translateX = t.interpolate({ inputRange: [0, 1], outputRange: path.x });
   const translateY = t.interpolate({ inputRange: [0, 1], outputRange: path.y });
@@ -70,27 +76,35 @@ function DriftBlob({ color, size, opacity, path, duration, delay }: {
 
 // ─── Entrance ─────────────────────────────────────────────────────────────────
 
-function useStagger(active: boolean, steps: number) {
+/**
+ * Plays the entrance each time the card becomes active.
+ *
+ * The reset waits until the card has left the screen (useResetAfterLeave).
+ * Resetting the instant a tap landed emptied the card while it was still
+ * sliding away, so every change of card showed a blank background going past.
+ */
+function useStagger(active: boolean, steps: number, reduceMotion: boolean) {
   const values = useRef(
     Array.from({ length: steps }, () => new Animated.Value(0)),
   ).current;
 
+  useResetAfterLeave(active, () => values.forEach(v => v.setValue(0)));
+
   useEffect(() => {
-    if (!active) {
-      values.forEach(v => v.setValue(0));
-      return;
-    }
+    if (!active) return;
     Animated.parallel(
       values.map((v, i) =>
         Animated.timing(v, {
           toValue: 1,
-          duration: 460,
-          delay: 120 + i * 150,
+          duration: reduceMotion ? 260 : 380,
+          // Starts as the card lands: a 120 ms wait before anything moved left
+          // an empty card on screen for about a quarter of a second.
+          delay: i * 110,
           useNativeDriver: true,
         }),
       ),
     ).start();
-  }, [active, values]);
+  }, [active, values, reduceMotion]);
 
   return values;
 }
@@ -102,21 +116,32 @@ export interface WrappedCardProps {
   accent: string;
   eyebrow: string;
   children: React.ReactNode;
-  caption?: string;
+  caption?: React.ReactNode;
   variant?: WrappedVariant;
+  /** The system "reduce motion" setting: entrances fade without moving and the
+   *  background holds still. */
+  reduceMotion?: boolean;
+  /** Full-screen layer between the background and the content. Children of the
+   *  card sit inside the centred block, so anything meant to cover the whole
+   *  screen (the closing rain) has to come in here instead. */
+  backdrop?: React.ReactNode;
 }
 
 export function WrappedCard({
   active, accent, eyebrow, children, caption, variant = 'default',
+  reduceMotion = false, backdrop,
 }: WrappedCardProps) {
   const { width, height } = useWindowDimensions();
-  const [aEyebrow, aHero, aCaption] = useStagger(active, 3);
+  const [aEyebrow, aHero, aCaption] = useStagger(active, 3, reduceMotion);
   const gid = `wash-${useId()}`;
 
   const rise = (v: Animated.Value, distance = 20) => ({
     opacity: v,
     transform: [{
-      translateY: v.interpolate({ inputRange: [0, 1], outputRange: [distance, 0] }),
+      translateY: v.interpolate({
+        inputRange: [0, 1],
+        outputRange: [reduceMotion ? 0 : distance, 0],
+      }),
     }],
   });
 
@@ -142,13 +167,17 @@ export function WrappedCard({
       <DriftBlob
         color={accent} size={width * 1.1} opacity={flood ? 0.3 : 0.18}
         path={{ x: [-width * 0.25, width * 0.15], y: [height * 0.05, height * 0.22] }}
-        duration={14000} delay={0}
+        duration={14000} delay={0} run={active && !reduceMotion}
       />
       <DriftBlob
         color="#6fe0e6" size={width * 0.9} opacity={0.12}
         path={{ x: [width * 0.45, width * 0.05], y: [height * 0.55, height * 0.34] }}
-        duration={18000} delay={1200}
+        duration={18000} delay={1200} run={active && !reduceMotion}
       />
+
+      {backdrop ? (
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">{backdrop}</View>
+      ) : null}
 
       <View style={[styles.content, centered && styles.contentCentered]}>
         <Animated.Text

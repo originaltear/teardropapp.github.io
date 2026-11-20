@@ -37,30 +37,46 @@ const PREF_KEY: Record<string, string> = {
 
 Deno.serve(async (req: Request) => {
   // ── Auth check ─────────────────────────────────────────────────────────────
+  // Closed by default: without a configured secret nothing gets through.
   const webhookSecret = Deno.env.get('WEBHOOK_SECRET');
-  if (webhookSecret) {
-    const incoming = req.headers.get('x-webhook-secret');
-    if (incoming !== webhookSecret) {
-      return new Response('Unauthorized', { status: 401 });
-    }
+  if (!webhookSecret) {
+    console.error('[send-push] WEBHOOK_SECRET is not set, refusing all requests');
+    return new Response('Not configured', { status: 503 });
+  }
+  if (req.headers.get('x-webhook-secret') !== webhookSecret) {
+    return new Response('Unauthorized', { status: 401 });
   }
 
-  let body: { record?: NotificationRow; new?: NotificationRow };
+  let body: { id?: string; record?: { id?: string }; new?: { id?: string } };
   try {
     body = await req.json();
   } catch {
     return new Response('Bad request', { status: 400 });
   }
 
-  // pg_net sends the raw row as JSON; Supabase DB webhooks wrap it in { record, ... }
-  const row: NotificationRow | undefined = body.record ?? body.new ?? (body as any);
-  if (!row?.user_id || !row?.type) {
+  // pg_net sends the raw row as JSON; Supabase DB webhooks wrap it in { record, ... }.
+  // Only the id is taken from the request. Everything else is read back from the
+  // table, so a request can only ever repeat a real, recent notification.
+  const id = body.record?.id ?? body.new?.id ?? body.id;
+  if (!id || typeof id !== 'string') {
     return new Response('Missing payload fields', { status: 400 });
   }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
   const serviceKey  = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
   const supabase    = createClient(supabaseUrl, serviceKey);
+
+  const { data: row } = await supabase
+    .from('notifications')
+    .select('id, user_id, type, actor_id, cry_id, reference_id, created_at')
+    .eq('id', id)
+    .maybeSingle<NotificationRow>();
+  if (!row?.user_id || !row?.type) {
+    return new Response('Unknown notification', { status: 404 });
+  }
+  if (Date.now() - new Date(row.created_at).getTime() > 10 * 60 * 1000) {
+    return new Response('Notification too old', { status: 410 });
+  }
 
   // ── Fetch recipient's push token + notification preferences ────────────────
   const { data: recipient } = await supabase

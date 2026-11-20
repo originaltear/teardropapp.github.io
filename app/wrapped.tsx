@@ -340,9 +340,13 @@ function PlacesCard({ active, accent, places, countries, small, reduceMotion }: 
   small: boolean; reduceMotion: boolean;
 }) {
   const [named, setNamed] = useState<Place[] | null>(null);
+  const [naming, setNaming] = useState(true);
   useEffect(() => {
     let alive = true;
-    namePlaces(places, 3).then(p => { if (alive) setNamed(p); }).catch(() => {});
+    namePlaces(places, 3)
+      .then(p => { if (alive) setNamed(p); })
+      .catch(() => {})
+      .finally(() => { if (alive) setNaming(false); });
     return () => { alive = false; };
   }, [places]);
 
@@ -358,7 +362,9 @@ function PlacesCard({ active, accent, places, countries, small, reduceMotion }: 
       caption={small ? 'The map remembers it.' : 'The map remembers where you were.'}
       variant="center" reduceMotion={reduceMotion} captionDelay={900}
     >
-      <Text style={s.placeName} numberOfLines={2}>{top.name ?? 'One place'}</Text>
+      {/* Blank while the name is on its way, so a placeholder never flips to
+          the real name under the reader; the fallback only if naming failed. */}
+      <Text style={s.placeName} numberOfLines={2}>{top.name ?? (naming ? ' ' : 'One place')}</Text>
       <Text style={s.heroUnit}>
         {top.count === 1 ? 'once' : `${top.count} times`}
       </Text>
@@ -464,7 +470,8 @@ export default function WrappedScreen() {
   const [paused, setPaused] = useState(false);
   // Only the timer and the tap zones need to know; the deck does not rebuild for it.
   const [noteRevealed, setNoteRevealed] = useState(false);
-  const reduceMotion = useReduceMotion();
+  const reduceMotionSetting = useReduceMotion();
+  const reduceMotion = reduceMotionSetting === true;
   const goToRef = useRef<(next: number, byUser?: boolean) => void>(() => {});
 
   /**
@@ -481,10 +488,15 @@ export default function WrappedScreen() {
   const progress = useRef(new Animated.Value(0)).current;
   const pausedAt = useRef(0);
 
+  // Coming back to this screen (say, after a notification pushed something on
+  // top) refreshes the data quietly. Showing the spinner again unmounted the
+  // list, which came back at the first card while the index still pointed at
+  // the card the person had reached, leaving them on a blank screen.
+  const loadedOnce = useRef(false);
   useFocusEffect(useCallback(() => {
     let cancelled = false;
     (async () => {
-      setLoading(true);
+      if (!loadedOnce.current) setLoading(true);
       try {
         const [c, e, r, on] = await Promise.all([
           loadCries(), getWrappedExtras(year), getWrappedRank(year), isWrappedEnabled(),
@@ -497,7 +509,7 @@ export default function WrappedScreen() {
       } catch (err) {
         console.warn('[wrapped] load failed:', err);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) { setLoading(false); loadedOnce.current = true; }
       }
     })();
     return () => { cancelled = true; };
@@ -721,7 +733,9 @@ export default function WrappedScreen() {
 
     // Where it happened. The card's existence is decided from the synchronous
     // clustering; only the names arrive later, inside the card.
-    if (rawPlaces.places.length > 0 && (rawPlaces.places[0].count > 1 || small)) {
+    // Also when no place repeats but the cries crossed borders: the countries
+    // live on this card now, and would otherwise not appear anywhere.
+    if (rawPlaces.places.length > 0 && (rawPlaces.places[0].count > 1 || small || data.countries.length > 1)) {
       add({
         key: 'places', accent: DEFAULT_ACCENT, ms: MS.card,
         render: (active, a) => (
@@ -847,6 +861,10 @@ export default function WrappedScreen() {
   const lastIndex = cards.length - 1;
   const current = cards[index];
   const currentKey = current?.key;
+  // The timer keys off which card is showing and how long it holds, not the
+  // deck object: the deck can be rebuilt while a card is on screen, and
+  // restarting the timer then stretched that card.
+  const currentMs = current?.ms ?? 0;
 
   /** Haptics only for what the person did; the timer moving on is not a tap. */
   const goTo = useCallback((next: number, byUser = true) => {
@@ -872,7 +890,7 @@ export default function WrappedScreen() {
   // last card never advances; it holds on the share button.
   const revealSeen = useRef(false);
   useEffect(() => {
-    if (loading || !enabled || !data.hasEnough || !current) return;
+    if (loading || !enabled || !data.hasEnough || !currentKey) return;
     if (index >= lastIndex) { progress.setValue(1); return; }
 
     // Revealing the note restarts its timer from the beginning, here rather
@@ -889,17 +907,17 @@ export default function WrappedScreen() {
 
     const anim = Animated.timing(progress, {
       toValue: 1,
-      duration: current.ms * (onRevealedNote ? 2.4 : 1) * (1 - pausedAt.current),
+      duration: currentMs * (onRevealedNote ? 2.4 : 1) * (1 - pausedAt.current),
       easing: Easing.linear,
       useNativeDriver: false,
     });
     anim.start(({ finished }) => { if (finished) goTo(index + 1, false); });
     return () => anim.stop();
-  }, [index, paused, loading, enabled, data.hasEnough, lastIndex, goTo, progress, current, currentKey, noteRevealed]);
+  }, [index, paused, loading, enabled, data.hasEnough, lastIndex, goTo, progress, currentKey, currentMs, noteRevealed]);
 
   // ── Render ──
 
-  if (loading) {
+  if (loading || reduceMotionSetting === null) {
     return (
       <View style={s.fill}>
         <ActivityIndicator size="large" color={DEFAULT_ACCENT} />
@@ -961,7 +979,16 @@ export default function WrappedScreen() {
         }}
         renderItem={({ item, index: i }) => (
           <View style={{ width }}>
-            <CardBody render={item.render} accent={item.accent} active={i === index} />
+            {item.edgeTaps ? (
+              // Buttons inside take their own presses; a long press anywhere
+              // else on the card still pauses, as the intro promises.
+              <Pressable style={s.fill} onLongPress={() => setPaused(true)} onPressOut={() => setPaused(false)}
+                delayLongPress={300} accessible={false}>
+                <CardBody render={item.render} accent={item.accent} active={i === index} />
+              </Pressable>
+            ) : (
+              <CardBody render={item.render} accent={item.accent} active={i === index} />
+            )}
             {/* Tap left/right to move, hold to pause. Inside the row so a drag
                 can still be taken by the horizontal scroll. Cards with buttons
                 of their own get narrow strips at the edges; the last card only

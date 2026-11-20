@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo } from 'react-native';
 
 /**
  * Runs `reset` once a story card has finished leaving the screen.
@@ -17,20 +18,21 @@ export function useResetAfterLeave(active: boolean, reset: () => void, delay = 5
     return () => clearTimeout(t);
   }, [active, delay]);
 }
-import { AccessibilityInfo } from 'react-native';
 
 /**
  * The system setting for less motion: "Reduce Motion" on iOS, "Remove
  * animations" on Android. Follows changes made while the app is open.
  */
-export function useReduceMotion(): boolean {
-  const [reduce, setReduce] = useState(false);
+export function useReduceMotion(): boolean | null {
+  // null until the setting is known, so nothing animates before we can tell
+  // whether it should.
+  const [reduce, setReduce] = useState<boolean | null>(null);
 
   useEffect(() => {
     let alive = true;
     AccessibilityInfo.isReduceMotionEnabled()
       .then(v => { if (alive) setReduce(v); })
-      .catch(() => {});
+      .catch(() => { if (alive) setReduce(false); });
     const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
     return () => { alive = false; sub.remove(); };
   }, []);

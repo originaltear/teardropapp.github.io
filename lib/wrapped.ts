@@ -416,7 +416,11 @@ export function wrappedOpensAt(year = currentWrappedYear()): Date {
 /** Whole calendar days from today until the recap opens; 0 once it has. */
 export function daysUntilWrapped(now = new Date()): number {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const days = Math.round((wrappedOpensAt().getTime() - today.getTime()) / 86_400_000);
+  // In January the recap year is the one just ended, whose December 1 has
+  // passed; if the recap is closed then, the next opening is this December.
+  let opens = wrappedOpensAt(currentWrappedYear(now));
+  if (opens.getTime() < today.getTime() && now.getMonth() === 0) opens = wrappedOpensAt(now.getFullYear());
+  const days = Math.round((opens.getTime() - today.getTime()) / 86_400_000);
   return Math.max(0, days);
 }
 

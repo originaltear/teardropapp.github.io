@@ -233,6 +233,12 @@ export function YearGrid({ year, days, active, reduceMotion, width, compact = fa
 
   // Spread the landings over about 1.6 s however many days there are.
   const step = Math.min(160, 1600 / Math.max(tears.length, 1));
+  // Each landing drop is its own view with two animations. Fine for a few
+  // dozen days; for the share card (never animated) and for very full years
+  // the drops are drawn straight into the one Svg instead.
+  const animate = !compact && !reduceMotion && tears.length <= 90;
+  const sc = drop / 1198.9;
+  const dw = drop * ICON_RATIO;
 
   return (
     <View style={{ width, height }}>
@@ -246,14 +252,20 @@ export function YearGrid({ year, days, active, reduceMotion, width, compact = fa
             return <Circle key={key} cx={labelW + di * cell + cell / 2} cy={cy} r={dot} fill="#ffffff26" />;
           });
         })}
+        {!animate && tears.map(d => (
+          <Path
+            key={d.key} d={TEAR_SILHOUETTE} fill={d.color}
+            transform={`translate(${d.x - dw / 2 - 92.7 * sc}, ${d.y - drop / 2 - 100.9 * sc}) scale(${sc})`}
+          />
+        ))}
       </Svg>
       {showMonths && MONTH_INITIALS.map((m, mi) => (
         <Text key={mi} style={[styles.gridMonth, { position: 'absolute', left: 0, top: mi * (rowH + gap) + rowH / 2 - 7 }]}>{m}</Text>
       ))}
-      {tears.map((d, i) => (
+      {animate && tears.map((d, i) => (
         <GridDrop
           key={d.key} x={d.x} y={d.y} size={drop} color={d.color}
-          delay={250 + i * step} active={active} reduceMotion={reduceMotion || compact}
+          delay={250 + i * step} active={active} reduceMotion={reduceMotion}
         />
       ))}
     </View>
@@ -262,6 +274,7 @@ export function YearGrid({ year, days, active, reduceMotion, width, compact = fa
 
 /** How long the year grid takes to fill, so the caption can wait for it. */
 export function yearGridDuration(dayCount: number) {
+  if (dayCount > 90) return 400;
   return 250 + Math.min(160, 1600 / Math.max(dayCount, 1)) * dayCount + 520;
 }
 

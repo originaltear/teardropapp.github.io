@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
-import { Stack, useRouter, useSegments, type ErrorBoundaryProps } from 'expo-router';
+import { Stack, useRouter, useSegments, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import * as Sentry from '@sentry/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Notifications from 'expo-notifications';
@@ -128,6 +128,9 @@ function RootNav() {
   // expo-notifications fires BOTH the listener and the last-response promise
   // for the same cold-start tap.
   const pendingRouteRef = useRef<string | null>(null);
+  const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
   const routerReadyRef = useRef(false);
   const lastHandledTapRef = useRef<string | null>(null);
 
@@ -190,7 +193,8 @@ function RootNav() {
       // Local reminder after a one-tap log (lib/quick-log.ts)
       navigateFromNotification(`/log-cry?editId=${cry_id}`);
     } else if (type === 'wrapped') {
-      navigateFromNotification('/wrapped');
+      // Already watching it: a second copy would stack on top and start over.
+      if (pathnameRef.current !== '/wrapped') navigateFromNotification('/wrapped');
     } else if (type === 'follow' || type === 'friend_request') {
       navigateFromNotification('/(tabs)/notifications');
     }

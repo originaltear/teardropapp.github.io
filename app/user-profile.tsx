@@ -71,7 +71,8 @@ export default function UserProfileScreen() {
     if (!id || loadingMore || !hasMore || cries.length === 0) return;
     setLoadingMore(true);
     try {
-      const next = await getUserCries(id, cries[cries.length - 1].created_at);
+      const last = cries[cries.length - 1];
+      const next = await getUserCries(id, { created_at: last.created_at, id: last.id });
       setCries(prev => {
         const seen = new Set(prev.map(c => c.id));
         return [...prev, ...next.filter(c => !seen.has(c.id))];
@@ -102,9 +103,11 @@ export default function UserProfileScreen() {
             setHasMore(criesRes.length === USER_CRIES_PAGE);
             return criesRes;
           }
+          // Keep the older pages: everything already loaded that is not in the
+          // fresh first page (a cry deleted meanwhile simply stays until the
+          // next full load, which is harmless).
           const seen = new Set(criesRes.map(c => c.id));
-          const oldest = criesRes[criesRes.length - 1]?.created_at ?? '';
-          return [...criesRes, ...prev.filter(c => !seen.has(c.id) && c.created_at < oldest)];
+          return [...criesRes, ...prev.filter(c => !seen.has(c.id))];
         });
 
         if (session) {

@@ -394,15 +394,27 @@ export async function getCry(cryId: string): Promise<SocialCry | null> {
 
 export const USER_CRIES_PAGE = 30;
 
-/** A page of someone's cries, newest first; pass the oldest one seen to get the next page. */
-export async function getUserCries(userId: string, before?: string): Promise<SocialCry[]> {
+/**
+ * A page of someone's cries, newest first; pass the oldest one seen to get the
+ * next page. Ordered by time and then id, so two cries logged for the same
+ * moment (a picked time has no seconds) never fall between two pages.
+ */
+export async function getUserCries(
+  userId: string,
+  before?: { created_at: string; id: string },
+): Promise<SocialCry[]> {
   const { data: { session } } = await supabase.auth.getSession();
   let query = supabase
     .from('cries').select(CRY_SELECT)
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .limit(USER_CRIES_PAGE);
-  if (before) query = query.lt('created_at', before);
+  if (before) {
+    query = query.or(
+      `created_at.lt."${before.created_at}",and(created_at.eq."${before.created_at}",id.lt.${before.id})`,
+    );
+  }
   const { data: cries, error } = await query;
   if (error || !cries) return [];
   return enrichCries(cries, session?.user.id ?? '');

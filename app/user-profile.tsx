@@ -19,7 +19,7 @@ import { Avatar } from '../components/Avatar';
 import { timeAgo } from '../lib/format';
 import {
   getProfileStats, followUser, unfollowUser,
-  getUserCries, blockUser, unblockUser, isUserBlocked, SocialCry,
+  getUserCries, USER_CRIES_PAGE, blockUser, unblockUser, isUserBlocked, SocialCry,
   isCryNotifyMuted, setCryNotifyMuted,
 } from '../lib/social';
 import { ReportSheet } from '../components/ReportSheet';
@@ -62,7 +62,25 @@ export default function UserProfileScreen() {
   // follow; this is the way out for the one friend who cries every day.
   const [criesMuted, setCriesMuted] = useState(false);
   const [cries, setCries] = useState<SocialCry[]>([]);
+  // The list loads a page at a time; it used to stop at 30 with no way on.
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  async function loadMoreCries() {
+    if (!id || loadingMore || !hasMore || cries.length === 0) return;
+    setLoadingMore(true);
+    try {
+      const next = await getUserCries(id, cries[cries.length - 1].created_at);
+      setCries(prev => {
+        const seen = new Set(prev.map(c => c.id));
+        return [...prev, ...next.filter(c => !seen.has(c.id))];
+      });
+      setHasMore(next.length === USER_CRIES_PAGE);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   useFocusEffect(useCallback(() => {
     if (!id) return;
@@ -77,7 +95,17 @@ export default function UserProfileScreen() {
         ]);
         setProfile(profileRes.data as PublicProfile);
         setStats(statsRes);
-        setCries(criesRes);
+        // Coming back from a cry refreshes the first page; keep any older pages
+        // already loaded so the list doesn't shrink under the reader.
+        setCries(prev => {
+          if (prev.length <= criesRes.length) {
+            setHasMore(criesRes.length === USER_CRIES_PAGE);
+            return criesRes;
+          }
+          const seen = new Set(criesRes.map(c => c.id));
+          const oldest = criesRes[criesRes.length - 1]?.created_at ?? '';
+          return [...criesRes, ...prev.filter(c => !seen.has(c.id) && c.created_at < oldest)];
+        });
 
         if (session) {
           // Both directions: 'followers' means mutual follows, so knowing that
@@ -310,7 +338,7 @@ export default function UserProfileScreen() {
           <>
             <View style={s.criesHeader}>
               <Text style={s.criesTitle}>CRIES</Text>
-              <Text style={s.criesCount}>{cries.length}</Text>
+              <Text style={s.criesCount}>{stats.cry_count}</Text>
             </View>
             {cries.map(cry => {
               const emotion = emotionById(cry.emotion);
@@ -335,6 +363,20 @@ export default function UserProfileScreen() {
                 </TouchableOpacity>
               );
             })}
+            {hasMore && (
+              <TouchableOpacity
+                style={s.moreBtn}
+                onPress={loadMoreCries}
+                disabled={loadingMore}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityLabel="Show more cries"
+              >
+                {loadingMore
+                  ? <ActivityIndicator size="small" color={accent} />
+                  : <Text style={[s.moreTxt, { color: accent }]}>Show more</Text>}
+              </TouchableOpacity>
+            )}
           </>
         )}
 
@@ -429,6 +471,8 @@ const s = StyleSheet.create({
   cryEmotion: { fontSize: 15, fontWeight: '600' },
   cryNote: { color: '#64748b', fontSize: 13 },
   cryTime: { color: '#4a5568', fontSize: 11, fontFamily: 'monospace' },
+  moreBtn: { alignItems: 'center', paddingVertical: 16, marginTop: 4 },
+  moreTxt: { fontSize: 15, fontWeight: '600' },
 
   privateBox: { alignItems: 'center', paddingVertical: 32, gap: 8, marginHorizontal: 20 },
   privateEmoji: { opacity: 0.4 },

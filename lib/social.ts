@@ -392,13 +392,18 @@ export async function getCry(cryId: string): Promise<SocialCry | null> {
   return enriched[0] ?? null;
 }
 
-export async function getUserCries(userId: string): Promise<SocialCry[]> {
+export const USER_CRIES_PAGE = 30;
+
+/** A page of someone's cries, newest first; pass the oldest one seen to get the next page. */
+export async function getUserCries(userId: string, before?: string): Promise<SocialCry[]> {
   const { data: { session } } = await supabase.auth.getSession();
-  const { data: cries, error } = await supabase
+  let query = supabase
     .from('cries').select(CRY_SELECT)
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
-    .limit(30);
+    .limit(USER_CRIES_PAGE);
+  if (before) query = query.lt('created_at', before);
+  const { data: cries, error } = await query;
   if (error || !cries) return [];
   return enrichCries(cries, session?.user.id ?? '');
 }

@@ -80,7 +80,9 @@ export function WrappedShareCard({ data, days, tearType, width }: ShareCardProps
             <Text style={[s.typeName, { textShadowColor: accent }]} numberOfLines={1} adjustsFontSizeToFit>
               {tearType?.name ?? data.topEmotion?.label}
             </Text>
-            {data.topEmotion && !data.topTied ? (
+            {/* "Mostly X" only under a tear type; when the feeling itself is the
+                headline (under three cries) it would just repeat it. */}
+            {tearType && data.topEmotion && !data.topTied ? (
               <Text style={s.sub}>
                 Mostly {data.topEmotion.label}{when ? ` · ${when}` : ''}
               </Text>

@@ -634,7 +634,7 @@ export default function WrappedScreen() {
     if (dayColors.size > 0) {
       const daysCaption = small
         ? `${data.daysLogged === 1 ? 'One day' : `${data.daysLogged} days`} in ${year}, you let it out.`
-        : `${data.total} cries across ${data.daysLogged} days.${data.quickLogs > 0 ? ` ${data.quickLogs} in one tap.` : ''} ${totalComment(data.total, seed)}`;
+        : `${data.total} cries across ${data.daysLogged} days.${data.quickLogs === data.total ? ' All of them in one tap.' : data.quickLogs > 0 ? ` ${data.quickLogs} in one tap.` : ''} ${totalComment(data.total, seed)}`;
       add({
         key: 'days', accent: DEFAULT_ACCENT, ms: MS.chart,
         render: (active, a) => (

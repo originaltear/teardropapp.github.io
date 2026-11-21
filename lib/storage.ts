@@ -474,15 +474,26 @@ export async function syncLocalToSupabase(userId: string, userEmail?: string): P
     rows.push(toRow({ ...cry, ...media }, userId));
   }
 
-  const { error } = await supabase
-    .from('cries')
-    .upsert(rows, { onConflict: 'id', ignoreDuplicates: true });
-
-  if (error) {
-    console.warn('[syncLocalToSupabase] upsert failed:', error.message);
-  } else {
+  // In small batches: the database allows 30 new cries an hour and rejects a
+  // whole statement when one row is over, so one big upsert of a long queue
+  // (a guest who logged 31+ before signing up) would fail on every launch,
+  // forever. Batches that get through are done; the rest wait for next launch.
+  const BATCH = 10;
+  let synced = 0;
+  for (let i = 0; i < rows.length; i += BATCH) {
+    const batch = rows.slice(i, i + BATCH);
+    const { error } = await supabase
+      .from('cries')
+      .upsert(batch, { onConflict: 'id', ignoreDuplicates: true });
+    if (error) {
+      console.warn('[syncLocalToSupabase] upsert failed:', error.message);
+      break;
+    }
     // Synced rows now live on the server — drop them from the local queue.
-    await localRemove(syncable.map(c => c.id));
-    console.log(`[syncLocalToSupabase] synced ${rows.length} cries (${local.length - syncable.length} legacy skipped)`);
+    await localRemove(batch.map(r => r.id));
+    synced += batch.length;
+  }
+  if (synced > 0) {
+    console.log(`[syncLocalToSupabase] synced ${synced} of ${rows.length} cries (${local.length - syncable.length} legacy skipped)`);
   }
 }

@@ -34,7 +34,9 @@ async function autoProvisionAppleProfile(user: User): Promise<boolean> {
       .from('profiles')
       .update({
         username: candidate,
-        display_name: rawName || candidate,
+        // The database caps names at 40 characters; a longer Apple name would
+        // fail the whole update and send the person to the setup screen.
+        display_name: Array.from(rawName).slice(0, 40).join('').trim() || candidate,
         profile_visibility: 'followers',
       })
       .eq('id', user.id);

@@ -29,9 +29,9 @@ const BG = '#070a14';
 const INK = '#ffffff';
 const SOFT = '#c8d3db';
 
-/** Share of the height Instagram keeps for its own chrome at the top and bottom. */
-const SAFE_TOP = 0.14;
-const SAFE_BOTTOM = 0.2;
+/** Share of the height Instagram keeps for its own chrome: Meta's 250 px top and 340 px bottom of 1920. */
+const SAFE_TOP = 0.13;
+const SAFE_BOTTOM = 0.18;
 
 export interface ShareCardProps {
   data: WrappedData;
@@ -50,6 +50,7 @@ export function WrappedShareCard({ data, days, tearType, width }: ShareCardProps
   const feelings = data.spectrum.length;
   const when = data.total >= 3 ? data.timeOfDay.dominant?.label.toLowerCase() : null;
   const emotion = tearType?.id === 'onion' ? 'cutting_onions' : data.topEmotion?.id;
+  const statsLine = `${feelings > 0 ? `${feelings} ${feelings === 1 ? 'feeling' : 'feelings'}  ·  ` : ''}${data.daysLogged} ${data.daysLogged === 1 ? 'day' : 'days'}`;
 
   return (
     <View style={[s.card, { width, height }]}>
@@ -74,8 +75,8 @@ export function WrappedShareCard({ data, days, tearType, width }: ShareCardProps
         {emotion ? (
           <View style={s.hero}>
             {tearType?.id === 'spectrum'
-              ? <EmotionCluster emotions={data.spectrum.map(e => e.id)} size={width * 0.26} />
-              : <EmotionIcon emotion={emotion} size={width * 0.3} />}
+              ? <EmotionCluster emotions={data.spectrum.map(e => e.id)} size={width * 0.19} />
+              : <EmotionIcon emotion={emotion} size={width * 0.22} />}
             <Text style={[s.typeName, { textShadowColor: accent }]} numberOfLines={1} adjustsFontSizeToFit>
               {tearType?.name ?? data.topEmotion?.label}
             </Text>
@@ -87,22 +88,26 @@ export function WrappedShareCard({ data, days, tearType, width }: ShareCardProps
               // A tie has no "mostly"; keep only the time of day.
               <Text style={s.sub}>{when.charAt(0).toUpperCase() + when.slice(1)}</Text>
             ) : null}
+            {/* The counts describe the year, so they sit with the rest of the
+                description instead of crowding the footer. */}
+            <Text style={s.stats}>{statsLine}</Text>
           </View>
-        ) : null}
+        ) : (
+          // Only one-tap logs: no feeling to show, but the counts still belong here.
+          <Text style={s.stats}>{statsLine}</Text>
+        )}
 
-        <YearGrid year={data.year} days={days} active reduceMotion compact showMonths={false} width={width - pad * 2} />
+        {/* A little narrower than the column, so the grid has room above and below. */}
+        <YearGrid year={data.year} days={days} active reduceMotion compact showMonths={false} width={Math.round((width - pad * 2) * 0.62)} />
 
-        <Text style={s.stats}>
-          {feelings > 0 ? `${feelings} ${feelings === 1 ? 'feeling' : 'feelings'}  ·  ` : ''}
-          {data.daysLogged} {data.daysLogged === 1 ? 'day' : 'days'}
-        </Text>
-
-        <View style={s.brand}>
-          <Drop size={26} color={accent} />
-          <View>
+        {/* The invitation: a question for whoever sees the story, then where to find the app. */}
+        <View style={s.footer}>
+          <Text style={s.hook}>What's your tear type?</Text>
+          <View style={s.brand}>
+            <Drop size={22} color={accent} />
             <Text style={s.brandName}>Teardrop</Text>
-            <Text style={s.brandTag}>What's your tear type? teardropapp.com</Text>
           </View>
+          <Text style={s.brandTag}>Free on iPhone and Android</Text>
         </View>
       </View>
     </View>
@@ -111,7 +116,8 @@ export function WrappedShareCard({ data, days, tearType, width }: ShareCardProps
 
 const s = StyleSheet.create({
   card: { backgroundColor: BG, overflow: 'hidden' },
-  zone: { position: 'absolute', left: 0, right: 0, justifyContent: 'space-between', alignItems: 'center' },
+  // Even, fixed spacing between the four blocks, centred in the story-safe zone.
+  zone: { position: 'absolute', left: 0, right: 0, justifyContent: 'center', alignItems: 'center', gap: 18 },
 
   head: { alignItems: 'center' },
   title: { color: INK, fontSize: 32, fontWeight: '800', letterSpacing: -0.8 },
@@ -123,10 +129,11 @@ const s = StyleSheet.create({
     textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 20,
   },
   sub: { color: SOFT, fontSize: 16, textAlign: 'center' },
+  stats: { color: SOFT, fontSize: 15, fontWeight: '600', letterSpacing: 0.2, textAlign: 'center' },
 
-  stats: { color: INK, fontSize: 17, fontWeight: '700', letterSpacing: 0.2 },
-
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  brandName: { color: INK, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 },
-  brandTag: { color: SOFT, fontSize: 14, fontWeight: '500' },
+  footer: { alignItems: 'center', gap: 6 },
+  hook: { color: INK, fontSize: 18, fontWeight: '700', marginBottom: 4 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  brandName: { color: INK, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
+  brandTag: { color: SOFT, fontSize: 13, fontWeight: '500' },
 });

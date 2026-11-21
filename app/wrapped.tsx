@@ -562,8 +562,10 @@ export default function WrappedScreen() {
     const mi = data.monthly.findIndex(m => m.label === data.busiestMonth!.label);
     const tally: Record<string, number> = {};
     for (const c of feltCries) if (new Date(c.createdAt).getMonth() === mi) tally[c.emotion] = (tally[c.emotion] ?? 0) + 1;
-    const top = Object.entries(tally).sort((a, b) => b[1] - a[1])[0]?.[0];
-    return top ? emotionById(top) ?? null : null;
+    const ranked = Object.entries(tally).sort((a, b) => b[1] - a[1]);
+    // A tie has no "mostly"; the card then just counts the month.
+    if (!ranked.length || (ranked[1] && ranked[1][1] === ranked[0][1])) return null;
+    return emotionById(ranked[0][0]) ?? null;
   }, [data, feltCries]);
 
   const rankCountry = useMemo(() => {
@@ -644,7 +646,10 @@ export default function WrappedScreen() {
       });
     }
 
-    if (data.topEmotion) {
+    // No "defining emotion" when feelings tie for first: it would crown one of
+    // them ("A lot of it was fury" for one cry in five). The spectrum card
+    // right after says it instead ("It was never just one thing").
+    if (data.topEmotion && !data.topTied) {
       const e = data.topEmotion;
       const unit = e.count === felt
         ? (felt === 1 ? 'Your one cry this year' : `All ${felt} of your cries`)

@@ -62,6 +62,8 @@ export interface WrappedData {
   hasEnough: boolean;
 
   topEmotion: EmotionSlice | null;
+  /** True when two or more feelings share the top count, so none of them led the year. */
+  topTied: boolean;
   /** Every emotion used this year, most-used first. */
   spectrum: EmotionSlice[];
   /** Cries logged in one tap without a feeling. Counted in total, not in spectrum. */
@@ -173,6 +175,7 @@ export function computeWrapped(allCries: Cry[], year: number): WrappedData {
     total,
     hasEnough: total >= MIN_CRIES_FOR_WRAPPED,
     topEmotion: null,
+    topTied: false,
     spectrum: [],
     quickLogs: 0,
     timeOfDay: {
@@ -269,11 +272,23 @@ export function computeWrapped(allCries: Cry[], year: number): WrappedData {
   // ── Misc ──
   const sorted = [...cries].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
+  // A tie goes to the feeling felt most recently, the rule the tear type uses
+  // too, so the recap and the poster never name different winners. The list
+  // order used to decide it, which made Rage win every tie it was part of.
+  const topCount = spectrum[0]?.count ?? 0;
+  const tiedIds = new Set(spectrum.filter(s => s.count === topCount).map(s => s.id));
+  let topEmotion = spectrum[0] ?? null;
+  if (tiedIds.size > 1) {
+    const latest = sorted.filter(c => tiedIds.has(c.emotion)).pop();
+    topEmotion = spectrum.find(s => s.id === latest?.emotion) ?? topEmotion;
+  }
+
   return {
     year,
     total,
     hasEnough: total >= MIN_CRIES_FOR_WRAPPED,
-    topEmotion: spectrum[0] ?? null,
+    topEmotion,
+    topTied: tiedIds.size > 1,
     spectrum,
     quickLogs,
     timeOfDay: { buckets, dominant, peakHour, hourly: byHour },

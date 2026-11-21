@@ -79,10 +79,13 @@ export function WrappedShareCard({ data, days, tearType, width }: ShareCardProps
             <Text style={[s.typeName, { textShadowColor: accent }]} numberOfLines={1} adjustsFontSizeToFit>
               {tearType?.name ?? data.topEmotion?.label}
             </Text>
-            {data.topEmotion ? (
+            {data.topEmotion && !data.topTied ? (
               <Text style={s.sub}>
                 Mostly {data.topEmotion.label}{when ? ` · ${when}` : ''}
               </Text>
+            ) : when ? (
+              // A tie has no "mostly"; keep only the time of day.
+              <Text style={s.sub}>{when.charAt(0).toUpperCase() + when.slice(1)}</Text>
             ) : null}
           </View>
         ) : null}

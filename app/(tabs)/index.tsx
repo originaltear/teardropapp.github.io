@@ -851,6 +851,8 @@ export default function MapScreen() {
                 style={styles.zoomBtn}
                 onPress={() => zoomToCluster(clusterView.clusterId, clusterView.lng, clusterView.lat)}
                 activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityLabel="Zoom in"
               >
                 <Text style={[styles.zoomTxt, { color: accent }]}>⊕ Zoom in</Text>
               </TouchableOpacity>

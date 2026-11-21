@@ -91,7 +91,7 @@ export default function PaywallScreen() {
     <SafeAreaView style={s.container} edges={['top', 'bottom']}>
 
       {/* Close */}
-      <TouchableOpacity style={s.closeBtn} onPress={() => router.back()} activeOpacity={0.7}>
+      <TouchableOpacity style={s.closeBtn} onPress={() => router.back()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Close">
         <UiIcon name="x" size={18} color="#94a3b8" />
       </TouchableOpacity>
 

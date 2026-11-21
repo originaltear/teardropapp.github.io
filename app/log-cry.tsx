@@ -490,6 +490,8 @@ export default function LogCryScreen() {
           <TouchableOpacity
             onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/')}
             style={styles.closeBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
           >
             <UiIcon name="x" size={18} color={accent} />
           </TouchableOpacity>
@@ -513,6 +515,8 @@ export default function LogCryScreen() {
           <TouchableOpacity
             onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/')}
             style={styles.closeBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
           >
             <UiIcon name="x" size={18} color={accent} />
           </TouchableOpacity>
@@ -759,7 +763,7 @@ export default function LogCryScreen() {
                   it had been. Thumbnails elsewhere stay on cover, since a grid
                   of mixed aspect ratios reads as a mess. */}
               <Image source={{ uri: photoUri }} style={styles.photoPreview} resizeMode="contain" />
-              <TouchableOpacity style={styles.photoRemove} onPress={() => setPhotoUri(null)}>
+              <TouchableOpacity style={styles.photoRemove} onPress={() => setPhotoUri(null)} accessibilityRole="button" accessibilityLabel="Remove photo">
                 <UiIcon name="x" size={16} color="#e2e8f0" />
               </TouchableOpacity>
             </View>

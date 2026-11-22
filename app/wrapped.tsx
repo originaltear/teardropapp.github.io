@@ -37,7 +37,7 @@ import {
   type WrappedData, type WrappedExtras, type WrappedRank,
 } from '../lib/wrapped';
 import { totalComment, emotionComment, timeComment, closingComment } from '../lib/wrapped-comments';
-import { tearTypeFor, type TearType } from '../lib/tear-types';
+import { tearTypeFor, timeTitleFor, type TearType } from '../lib/tear-types';
 import { WrappedCard } from '../components/WrappedCard';
 import { WrappedShareCard } from '../components/WrappedShareCard';
 import {
@@ -379,9 +379,9 @@ function PlacesCard({ active, accent, places, countries, small, reduceMotion }: 
 }
 
 /** Who you were this year, with a share of its own: the card people want to post. */
-function TearTypeCard({ active, accent, type, emotion, spectrum, reduceMotion, onShare }: {
-  active: boolean; accent: string; type: TearType; emotion: string; spectrum: string[]; reduceMotion: boolean;
-  onShare: () => Promise<void>;
+function TearTypeCard({ active, accent, type, timeTitle, emotion, spectrum, reduceMotion, onShare }: {
+  active: boolean; accent: string; type: TearType; timeTitle: string | null; emotion: string; spectrum: string[];
+  reduceMotion: boolean; onShare: () => Promise<void>;
 }) {
   const [busy, share] = useShareAction(onShare);
   return (
@@ -395,6 +395,7 @@ function TearTypeCard({ active, accent, type, emotion, spectrum, reduceMotion, o
           : <EmotionIcon emotion={emotion} size={170} />}
       </PopIn>
       <Text style={[s.typeName, { textShadowColor: accent }]}>{type.name}</Text>
+      {timeTitle && <Text style={s.typeTime}>{timeTitle}</Text>}
       <View style={{ marginTop: 6 }}>
         <PrimaryButton label="Share" onPress={share} busy={busy} />
       </View>
@@ -781,14 +782,15 @@ export default function WrappedScreen() {
     const pct = rank.countryTopPct ?? rank.globalTopPct;
     if (pct !== null && pct <= 50 && !heavy && !small) {
       const inCountry = rank.countryTopPct !== null;
-      const oneIn = Math.max(2, Math.round(100 / pct));
+      // The caption counts the lit drops, so both say the same number.
+      const filled = Math.min(100, Math.max(1, Math.round(pct)));
       add({
         key: 'rank', accent: DEFAULT_ACCENT, ms: MS.card,
         render: (active, a) => (
           <WrappedCard active={active} accent={a} eyebrow="You are not the only one" variant="center" reduceMotion={rm}
             captionDelay={1200}
-            caption={`About 1 in ${oneIn} people ${inCountry ? `in ${rankCountry}` : 'on Teardrop'} cried as often as you, or more.`}>
-            <Flock filled={pct} color={a} active={active} reduceMotion={rm} />
+            caption={`${filled} of every 100 people ${inCountry ? `in ${rankCountry}` : 'on Teardrop'} cried as often as you, or more.`}>
+            <Flock filled={filled} color={a} active={active} reduceMotion={rm} />
           </WrappedCard>
         ),
       });
@@ -819,8 +821,8 @@ export default function WrappedScreen() {
             <View style={s.receivedRow}>
               {[
                 { value: extras.hugsReceived, label: 'hugs', icon: 'heartHandshake' },
-                { value: extras.likesReceived, label: 'drops', icon: 'droplets' },
-                { value: extras.achievementsUnlocked, label: 'unlocked', icon: 'trophy' },
+                { value: extras.likesReceived, label: extras.likesReceived === 1 ? 'like' : 'likes', icon: 'droplets' },
+                { value: extras.achievementsUnlocked, label: extras.achievementsUnlocked === 1 ? 'achievement' : 'achievements', icon: 'trophy' },
               ].filter(st => st.value > 0).map(st => (
                 <ReceivedStat key={st.label} value={st.value} label={st.label} color={a}
                   active={active} icon={st.icon} reduceMotion={rm} />
@@ -836,7 +838,7 @@ export default function WrappedScreen() {
       add({
         key: 'type', accent, ms: MS.card, edgeTaps: true,
         render: (active, a) => (
-          <TearTypeCard active={active} accent={a} type={tearType} emotion={typeEmotion}
+          <TearTypeCard active={active} accent={a} type={tearType} timeTitle={timeTitleFor(data)} emotion={typeEmotion}
             spectrum={data.spectrum.map(e => e.id)} reduceMotion={rm} onShare={handleShare} />
         ),
       });
@@ -1110,6 +1112,8 @@ const s = StyleSheet.create({
     color: '#ffffff', fontSize: 40, fontWeight: '800', letterSpacing: -1, textAlign: 'center',
     textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 22,
   },
+
+  typeTime: { color: '#b8c6d0', fontSize: 18, fontWeight: '700', letterSpacing: 0.3, textAlign: 'center', marginTop: -4 },
 
   finaleLine: { color: '#ffffff', fontSize: 20, fontWeight: '700', textAlign: 'center', lineHeight: 27 },
   posterFrame: {

@@ -21,7 +21,7 @@
 import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Defs, RadialGradient, Stop, Rect } from 'react-native-svg';
 import type { WrappedData } from '../lib/wrapped';
-import type { TearType } from '../lib/tear-types';
+import { timeTitleFor, type TearType } from '../lib/tear-types';
 import { EmotionIcon } from './EmotionIcon';
 import { YearGrid, Drop, EmotionCluster } from './WrappedParts';
 
@@ -48,9 +48,11 @@ export function WrappedShareCard({ data, days, tearType, width }: ShareCardProps
   const top = Math.round(height * SAFE_TOP);
   const zone = Math.round(height * (1 - SAFE_TOP - SAFE_BOTTOM));
   const feelings = data.spectrum.length;
-  const when = data.total >= 3 ? data.timeOfDay.dominant?.label.toLowerCase() : null;
+  const timeTitle = tearType ? timeTitleFor(data) : null;
   const emotion = tearType?.id === 'onion' ? 'cutting_onions' : data.topEmotion?.id;
-  const statsLine = `${feelings > 0 ? `${feelings} ${feelings === 1 ? 'feeling' : 'feelings'}  ·  ` : ''}${data.daysLogged} ${data.daysLogged === 1 ? 'day' : 'days'}`;
+  const feelingsPart = feelings > 1 ? `${feelings} different feelings` : feelings === 1 ? '1 feeling' : null;
+  const daysPart = `${data.daysLogged} ${data.daysLogged === 1 ? 'day' : 'days'} of tears`;
+  const statsLine = feelingsPart ? `${feelingsPart}  ·  ${daysPart}` : daysPart;
 
   return (
     <View style={[s.card, { width, height }]}>
@@ -81,15 +83,13 @@ export function WrappedShareCard({ data, days, tearType, width }: ShareCardProps
               {tearType?.name ?? data.topEmotion?.label}
             </Text>
             {/* "Mostly X" only under a tear type; when the feeling itself is the
-                headline (under three cries) it would just repeat it. */}
-            {tearType && data.topEmotion && !data.topTied ? (
-              <Text style={s.sub}>
-                Mostly {data.topEmotion.label}{when ? ` · ${when}` : ''}
-              </Text>
-            ) : when ? (
-              // A tie has no "mostly"; keep only the time of day.
-              <Text style={s.sub}>{when.charAt(0).toUpperCase() + when.slice(1)}</Text>
-            ) : null}
+                headline (under three cries) it would just repeat it. A tie has
+                no "mostly", so only the time title is left. */}
+            {(() => {
+              const mostly = tearType && data.topEmotion && !data.topTied ? `Mostly ${data.topEmotion.label}` : null;
+              const sub = [timeTitle, mostly].filter(Boolean).join(' · ');
+              return sub ? <Text style={s.sub}>{sub}</Text> : null;
+            })()}
             {/* The counts describe the year, so they sit with the rest of the
                 description instead of crowding the footer. */}
             <Text style={s.stats}>{statsLine}</Text>

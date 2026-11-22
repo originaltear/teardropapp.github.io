@@ -20,6 +20,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { View, StyleSheet, Animated, useWindowDimensions } from 'react-native';
 import Svg, { Defs, RadialGradient, Stop, Circle, Rect } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useResetAfterLeave } from '../lib/reduce-motion';
 import { SETTLE } from './WrappedParts';
 
@@ -143,6 +144,10 @@ export function WrappedCard({
   reduceMotion = false, backdrop, captionDelay = 220, watermark = true,
 }: WrappedCardProps) {
   const { width, height } = useWindowDimensions();
+  // With three-button navigation the bar is about 48 high, and the fixed 34
+  // put the address half under it. Gesture bars are short and keep the 34.
+  const insets = useSafeAreaInsets();
+  const lift = Math.max(0, insets.bottom + 10 - 34);
   const flood = variant === 'flood';
   const poster = variant === 'poster';
   const centered = variant === 'center' || flood || poster;
@@ -201,7 +206,7 @@ export function WrappedCard({
             </Animated.View>
           </View>
           {caption ? (
-            <Animated.Text style={[styles.caption, styles.textCentered, styles.posterCaption, rise(aCaption, 16)]}>
+            <Animated.Text style={[styles.caption, styles.textCentered, styles.posterCaption, { bottom: 108 + lift }, rise(aCaption, 16)]}>
               {caption}
             </Animated.Text>
           ) : null}
@@ -230,7 +235,7 @@ export function WrappedCard({
 
       {watermark ? (
         <Animated.Text
-          style={[styles.watermark, { opacity: Animated.multiply(aEyebrow, 0.45) }]}
+          style={[styles.watermark, { bottom: 34 + lift, opacity: Animated.multiply(aEyebrow, 0.45) }]}
           pointerEvents="none"
         >
           Teardrop · teardropapp.com

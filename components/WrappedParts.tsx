@@ -164,9 +164,8 @@ export function HourDial({ hourly, peakHour, color, active, reduceMotion, size =
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** One day with tears, landing in its place with a ripple. */
-function GridDrop({ x, y, size, color, delay, active, reduceMotion, count, emotion }: {
+function GridDrop({ x, y, size, color, delay, active, reduceMotion, emotion }: {
   x: number; y: number; size: number; color: string; delay: number; active: boolean; reduceMotion: boolean;
-  count?: string;
   /** The day's feeling: drawn as its own icon instead of a plain drop. */
   emotion?: string;
 }) {
@@ -192,37 +191,41 @@ function GridDrop({ x, y, size, color, delay, active, reduceMotion, count, emoti
         }}
       >
         {emotion ? <EmotionIcon emotion={emotion} size={size} /> : <Drop size={size} color={color} />}
-        {count && <CountBadge label={count} size={size} />}
       </Animated.View>
     </View>
   );
 }
 
 /** A day's drop drawn at once: for full years, Reduce Motion, and the share card. */
-function StaticDrop({ x, y, size, emotion, count }: {
-  x: number; y: number; size: number; emotion: string; count?: string;
-}) {
+function StaticDrop({ x, y, size, emotion }: { x: number; y: number; size: number; emotion: string }) {
   const w = size * ICON_RATIO;
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: x - w / 2, top: y - size / 2, width: w, height: size }}>
       <EmotionIcon emotion={emotion} size={size} />
-      {count && <CountBadge label={count} size={size} />}
     </View>
   );
 }
 
 /**
- * How many cries a day held, in a small round badge on the drop's lower right,
- * so the feeling's own icon stays visible. Centred by its box, not by guessed
- * offsets, so the digit sits in the middle of the circle.
+ * How many cries a day held, in a small round badge by the drop's narrow tip,
+ * so the feeling's own icon stays visible. Drops on days in a row overlap a
+ * little, so the badges are drawn in a layer above every drop (a later day's
+ * drop would otherwise cover the badge), and by the tip, where the next day's
+ * drop is narrow too. Centred by its box, so the digit sits in the middle.
+ *
+ * `x`/`y` is the drop's centre; it fades in with its drop.
  */
-function CountBadge({ label, size }: { label: string; size: number }) {
-  const d = Math.round(size * 0.62);
+function CountBadge({ x, y, label, size, delay, active, reduceMotion }: {
+  x: number; y: number; label: string; size: number; delay: number; active: boolean; reduceMotion: boolean;
+}) {
+  const t = useArrival(active, reduceMotion, 520, delay + 200);
+  const d = Math.round(size * 0.58);
   const w = size * ICON_RATIO;
   return (
-    <View
+    <Animated.View
+      pointerEvents="none"
       style={{
-        position: 'absolute', left: w * 0.88 - d / 2, top: size * 0.8 - d / 2,
+        position: 'absolute', left: x + w * 0.36 - d / 2, top: y - size * 0.22 - d / 2, opacity: t,
         width: d, height: d, borderRadius: d / 2, backgroundColor: '#ffffff',
         borderWidth: 1.5, borderColor: '#0f1a22', alignItems: 'center', justifyContent: 'center',
       }}
@@ -234,7 +237,7 @@ function CountBadge({ label, size }: { label: string; size: number }) {
           includeFontPadding: false, textAlignVertical: 'center', textAlign: 'center',
         }}
       >{label}</Text>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -321,13 +324,18 @@ export function YearGrid({ year, days, counts, emotions, active, reduceMotion, w
         <Text key={mi} style={[styles.gridMonth, { position: 'absolute', left: 0, top: mi * (rowH + gap) + rowH / 2 - 7 }]}>{m}</Text>
       ))}
       {!animate && tears.map(d => d.emotion && (
-        <StaticDrop key={`s${d.key}`} x={d.x} y={d.y} size={drop} emotion={d.emotion} count={d.count} />
+        <StaticDrop key={`s${d.key}`} x={d.x} y={d.y} size={drop} emotion={d.emotion} />
       ))}
       {animate && tears.map((d, i) => (
         <GridDrop
-          key={d.key} x={d.x} y={d.y} size={drop} color={d.color} count={d.count} emotion={d.emotion}
+          key={d.key} x={d.x} y={d.y} size={drop} color={d.color} emotion={d.emotion}
           delay={250 + i * step} active={active} reduceMotion={reduceMotion}
         />
+      ))}
+      {/* Last, so no drop (a later day's especially) can cover a count. */}
+      {tears.map((d, i) => d.count && (
+        <CountBadge key={`n${d.key}`} x={d.x} y={d.y} label={d.count} size={drop}
+          delay={animate ? 250 + i * step : 0} active={active} reduceMotion={reduceMotion || !animate} />
       ))}
     </View>
   );

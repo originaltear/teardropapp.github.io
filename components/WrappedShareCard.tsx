@@ -99,8 +99,8 @@ export function WrappedShareCard({ data, days, tearType, width }: ShareCardProps
           <Text style={s.stats}>{statsLine}</Text>
         )}
 
-        {/* A little narrower than the column, so the grid has room above and below. */}
-        <YearGrid year={data.year} days={days} active reduceMotion compact showMonths={false} width={Math.round((width - pad * 2) * 0.62)} />
+        {/* A little narrower than the column, so the grid has room above and below; the month names take the extra width. */}
+        <YearGrid year={data.year} days={days} active reduceMotion compact width={Math.round((width - pad * 2) * 0.72)} />
 
         {/* The invitation: a question for whoever sees the story, then where to find the app. */}
         <View style={s.footer}>

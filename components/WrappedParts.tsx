@@ -229,7 +229,10 @@ function DropNumber({ label, size }: { label: string; size: number }) {
       <Text
         allowFontScaling={false}
         style={{
-          fontSize: w * (label.length > 1 ? 0.42 : 0.56), fontWeight: '800', color: '#0b1620',
+          fontSize: w * (label.length > 1 ? 0.42 : 0.56), fontWeight: '700', color: '#0b1620',
+          // Measured on the S23: digits render about a pixel right of their box's
+          // centre ("2", "3", "5" and "7" alike), so they are nudged back.
+          transform: [{ translateX: -w * 0.035 }],
           includeFontPadding: false, textAlignVertical: 'center', textAlign: 'center',
         }}
       >{label}</Text>

@@ -161,7 +161,7 @@ export function HourDial({ hourly, peakHour, color, active, reduceMotion, size =
 
 // ─── Year in drops ────────────────────────────────────────────────────────────
 
-const MONTH_INITIALS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** One day with tears, landing in its place with a ripple. */
 function GridDrop({ x, y, size, color, delay, active, reduceMotion }: {
@@ -210,7 +210,7 @@ export function YearGrid({ year, days, active, reduceMotion, width, compact = fa
   compact?: boolean;
   showMonths?: boolean;
 }) {
-  const labelW = showMonths ? 16 : 0;
+  const labelW = showMonths ? 26 : 0;
   const cell = (width - labelW) / 31;
   const rowH = cell * (compact ? 1.45 : 2.0);
   const gap = cell * (compact ? 0.15 : 0.3);
@@ -259,7 +259,7 @@ export function YearGrid({ year, days, active, reduceMotion, width, compact = fa
           />
         ))}
       </Svg>
-      {showMonths && MONTH_INITIALS.map((m, mi) => (
+      {showMonths && MONTH_SHORT.map((m, mi) => (
         <Text key={mi} style={[styles.gridMonth, { position: 'absolute', left: 0, top: mi * (rowH + gap) + rowH / 2 - 7 }]}>{m}</Text>
       ))}
       {animate && tears.map((d, i) => (
@@ -429,6 +429,6 @@ export function FinaleRain({ emotions, color, run, reduceMotion }: {
 
 const styles = StyleSheet.create({
   dialMark: { position: 'absolute', width: 24, textAlign: 'center', color: MUTED, fontSize: 11, fontWeight: '600' },
-  gridMonth: { color: MUTED, fontSize: 10, fontFamily: 'monospace', width: 14 },
+  gridMonth: { color: MUTED, fontSize: 10, fontFamily: 'monospace', width: 24 },
   viewers: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, maxWidth: 300 },
 });

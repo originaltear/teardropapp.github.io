@@ -557,6 +557,13 @@ export default function WrappedScreen() {
     return out;
   }, [yearCries]);
 
+  /** Cries per day, so a day with more than one can say how many. */
+  const dayCounts = useMemo(() => {
+    const out = new Map<string, number>();
+    for (const c of yearCries) { const key = dayKey(c.createdAt); out.set(key, (out.get(key) ?? 0) + 1); }
+    return out;
+  }, [yearCries]);
+
   /** The feeling that led the busiest month, so the month card can say which. */
   const monthFeeling = useMemo(() => {
     if (!data.busiestMonth) return null;
@@ -641,7 +648,7 @@ export default function WrappedScreen() {
         render: (active, a) => (
           <WrappedCard active={active} accent={a} eyebrow="Your year in drops" caption={daysCaption}
             reduceMotion={rm} captionDelay={yearGridDuration(dayColors.size)}>
-            <YearGrid year={year} days={dayColors} active={active} reduceMotion={rm} width={width - 60} />
+            <YearGrid year={year} days={dayColors} counts={dayCounts} active={active} reduceMotion={rm} width={width - 60} />
           </WrappedCard>
         ),
       });
@@ -861,7 +868,7 @@ export default function WrappedScreen() {
     });
 
     return list;
-  }, [data, extras, rank, accent, year, seed, rawPlaces, longestNote, dayColors, monthFeeling,
+  }, [data, extras, rank, accent, year, seed, rawPlaces, longestNote, dayColors, dayCounts, monthFeeling,
       rankCountry, tearType, small, felt, heavy, reduceMotion, width, handleShare, shareCard, posterW, posterH]);
 
   // ── Story playback ──

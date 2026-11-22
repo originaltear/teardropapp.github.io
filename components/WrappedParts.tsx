@@ -164,8 +164,9 @@ export function HourDial({ hourly, peakHour, color, active, reduceMotion, size =
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** One day with tears, landing in its place with a ripple. */
-function GridDrop({ x, y, size, color, delay, active, reduceMotion }: {
+function GridDrop({ x, y, size, color, delay, active, reduceMotion, count }: {
   x: number; y: number; size: number; color: string; delay: number; active: boolean; reduceMotion: boolean;
+  count?: string;
 }) {
   const t = useArrival(active, reduceMotion, 520, delay);
   const ring = useArrival(active, reduceMotion, 700, delay + 220);
@@ -189,9 +190,30 @@ function GridDrop({ x, y, size, color, delay, active, reduceMotion }: {
         }}
       >
         <Drop size={size} color={color} />
+        {count && <DropCount label={count} size={size} />}
       </Animated.View>
     </View>
   );
+}
+
+/** How many cries a day held, written in the round part of its drop. */
+function DropCount({ label, size }: { label: string; size: number }) {
+  const font = size * (label.length > 1 ? 0.34 : 0.44);
+  return (
+    <Text
+      allowFontScaling={false}
+      style={{
+        position: 'absolute', left: 0, right: 0, top: size * 0.64 - font * 0.62,
+        textAlign: 'center', fontSize: font, lineHeight: font * 1.2, fontWeight: '800', color: '#0b1620',
+      }}
+    >{label}</Text>
+  );
+}
+
+/** "2" to "9", then "9+": anything longer does not fit inside a drop. */
+function countLabel(n: number | undefined) {
+  if (!n || n < 2) return undefined;
+  return n > 9 ? '9+' : String(n);
 }
 
 /**
@@ -201,10 +223,12 @@ function GridDrop({ x, y, size, color, delay, active, reduceMotion }: {
  *
  * Shows when, never where, so it is also used on the share card (compact).
  */
-export function YearGrid({ year, days, active, reduceMotion, width, compact = false, showMonths = true }: {
+export function YearGrid({ year, days, counts, active, reduceMotion, width, compact = false, showMonths = true }: {
   year: number;
   /** YYYY-MM-DD → colour of that day's feeling. */
   days: Map<string, string>;
+  /** YYYY-MM-DD → cries that day. Days with two or more show the number in their drop (not when compact: too small). */
+  counts?: Map<string, number>;
   active: boolean; reduceMotion: boolean; width: number;
   /** Shorter rows and no animation, for the share card. */
   compact?: boolean;
@@ -219,17 +243,20 @@ export function YearGrid({ year, days, active, reduceMotion, width, compact = fa
   const height = 12 * rowH + 11 * gap;
 
   const tears = useMemo(() => {
-    const out: { key: string; x: number; y: number; color: string }[] = [];
+    const out: { key: string; x: number; y: number; color: string; count?: string }[] = [];
     for (let mi = 0; mi < 12; mi++) {
       const inMonth = new Date(year, mi + 1, 0).getDate();
       for (let di = 0; di < inMonth; di++) {
         const key = `${year}-${String(mi + 1).padStart(2, '0')}-${String(di + 1).padStart(2, '0')}`;
         const color = days.get(key);
-        if (color) out.push({ key, x: labelW + di * cell + cell / 2, y: mi * (rowH + gap) + rowH / 2, color });
+        if (color) out.push({
+          key, x: labelW + di * cell + cell / 2, y: mi * (rowH + gap) + rowH / 2, color,
+          count: compact ? undefined : countLabel(counts?.get(key)),
+        });
       }
     }
     return out; // already in date order
-  }, [year, days, labelW, cell, rowH, gap]);
+  }, [year, days, counts, compact, labelW, cell, rowH, gap]);
 
   // Spread the landings over about 1.6 s however many days there are.
   const step = Math.min(160, 1600 / Math.max(tears.length, 1));
@@ -262,9 +289,15 @@ export function YearGrid({ year, days, active, reduceMotion, width, compact = fa
       {showMonths && MONTH_SHORT.map((m, mi) => (
         <Text key={mi} style={[styles.gridMonth, { position: 'absolute', left: 0, top: mi * (rowH + gap) + rowH / 2 - 7 }]}>{m}</Text>
       ))}
+      {!animate && tears.map(d => d.count && (
+        <View key={`n${d.key}`} pointerEvents="none"
+          style={{ position: 'absolute', left: d.x - drop / 2, top: d.y - drop / 2, width: drop, height: drop }}>
+          <DropCount label={d.count} size={drop} />
+        </View>
+      ))}
       {animate && tears.map((d, i) => (
         <GridDrop
-          key={d.key} x={d.x} y={d.y} size={drop} color={d.color}
+          key={d.key} x={d.x} y={d.y} size={drop} color={d.color} count={d.count}
           delay={250 + i * step} active={active} reduceMotion={reduceMotion}
         />
       ))}

@@ -680,7 +680,9 @@ export default function WrappedScreen() {
     }
 
     if (data.spectrum.length > 1 && !small) {
-      const shown = data.spectrum.slice(0, 8);
+      // Eight rows fill a tall phone; on a short one (an iPhone SE is 667 high)
+      // they pushed the heading into the progress bar, so it shows the top six.
+      const shown = data.spectrum.slice(0, height < 720 ? 6 : 8);
       add({
         key: 'spectrum', accent: DEFAULT_ACCENT, ms: MS.chart,
         render: (active, a) => (
@@ -871,7 +873,7 @@ export default function WrappedScreen() {
 
     return list;
   }, [data, extras, rank, accent, year, seed, rawPlaces, longestNote, dayColors, dayCounts, dayEmotions, monthFeeling,
-      rankCountry, tearType, small, felt, heavy, reduceMotion, width, handleShare, shareCard, posterW, posterH]);
+      rankCountry, tearType, small, felt, heavy, reduceMotion, width, height, handleShare, shareCard, posterW, posterH]);
 
   // ── Story playback ──
   const lastIndex = cards.length - 1;

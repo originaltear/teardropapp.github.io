@@ -541,7 +541,7 @@ export default function WrappedScreen() {
   }, [yearCries]);
 
   /** Each day with tears, coloured by what was felt most that day. */
-  const dayColors = useMemo(() => {
+  const dayEmotions = useMemo(() => {
     const perDay = new Map<string, Record<string, number>>();
     for (const c of yearCries) {
       const key = dayKey(c.createdAt);
@@ -550,12 +550,14 @@ export default function WrappedScreen() {
       perDay.set(key, tally);
     }
     const out = new Map<string, string>();
-    for (const [key, tally] of perDay) {
-      const top = Object.entries(tally).sort((a, b) => b[1] - a[1])[0][0];
-      out.set(key, emotionById(top)?.color ?? DEFAULT_ACCENT);
-    }
+    for (const [key, tally] of perDay) out.set(key, Object.entries(tally).sort((a, b) => b[1] - a[1])[0][0]);
     return out;
   }, [yearCries]);
+  const dayColors = useMemo(() => {
+    const out = new Map<string, string>();
+    for (const [key, id] of dayEmotions) out.set(key, emotionById(id)?.color ?? DEFAULT_ACCENT);
+    return out;
+  }, [dayEmotions]);
 
   /** Cries per day, so a day with more than one can say how many. */
   const dayCounts = useMemo(() => {
@@ -648,7 +650,7 @@ export default function WrappedScreen() {
         render: (active, a) => (
           <WrappedCard active={active} accent={a} eyebrow="Your year in drops" caption={daysCaption}
             reduceMotion={rm} captionDelay={yearGridDuration(dayColors.size)}>
-            <YearGrid year={year} days={dayColors} counts={dayCounts} active={active} reduceMotion={rm} width={width - 60} />
+            <YearGrid year={year} days={dayColors} counts={dayCounts} emotions={dayEmotions} active={active} reduceMotion={rm} width={width - 60} />
           </WrappedCard>
         ),
       });
@@ -868,7 +870,7 @@ export default function WrappedScreen() {
     });
 
     return list;
-  }, [data, extras, rank, accent, year, seed, rawPlaces, longestNote, dayColors, dayCounts, monthFeeling,
+  }, [data, extras, rank, accent, year, seed, rawPlaces, longestNote, dayColors, dayCounts, dayEmotions, monthFeeling,
       rankCountry, tearType, small, felt, heavy, reduceMotion, width, handleShare, shareCard, posterW, posterH]);
 
   // ── Story playback ──

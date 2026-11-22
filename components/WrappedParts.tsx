@@ -164,9 +164,11 @@ export function HourDial({ hourly, peakHour, color, active, reduceMotion, size =
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** One day with tears, landing in its place with a ripple. */
-function GridDrop({ x, y, size, color, delay, active, reduceMotion, count }: {
+function GridDrop({ x, y, size, color, delay, active, reduceMotion, count, emotion }: {
   x: number; y: number; size: number; color: string; delay: number; active: boolean; reduceMotion: boolean;
   count?: string;
+  /** The day's feeling: drawn as its own icon instead of a plain drop. */
+  emotion?: string;
 }) {
   const t = useArrival(active, reduceMotion, 520, delay);
   const ring = useArrival(active, reduceMotion, 700, delay + 220);
@@ -189,28 +191,54 @@ function GridDrop({ x, y, size, color, delay, active, reduceMotion, count }: {
           transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [reduceMotion ? 0 : -22, 0] }) }],
         }}
       >
-        <Drop size={size} color={color} />
-        {count && <DropCount label={count} size={size} />}
+        {emotion ? <EmotionIcon emotion={emotion} size={size} /> : <Drop size={size} color={color} />}
+        {count && <CountBadge label={count} size={size} />}
       </Animated.View>
     </View>
   );
 }
 
-/** How many cries a day held, written in the round part of its drop. */
-function DropCount({ label, size }: { label: string; size: number }) {
-  const font = size * (label.length > 1 ? 0.34 : 0.44);
+/** A day's drop drawn at once: for full years, Reduce Motion, and the share card. */
+function StaticDrop({ x, y, size, emotion, count }: {
+  x: number; y: number; size: number; emotion: string; count?: string;
+}) {
+  const w = size * ICON_RATIO;
   return (
-    <Text
-      allowFontScaling={false}
-      style={{
-        position: 'absolute', left: 0, right: 0, top: size * 0.64 - font * 0.62,
-        textAlign: 'center', fontSize: font, lineHeight: font * 1.2, fontWeight: '800', color: '#0b1620',
-      }}
-    >{label}</Text>
+    <View pointerEvents="none" style={{ position: 'absolute', left: x - w / 2, top: y - size / 2, width: w, height: size }}>
+      <EmotionIcon emotion={emotion} size={size} />
+      {count && <CountBadge label={count} size={size} />}
+    </View>
   );
 }
 
-/** "2" to "9", then "9+": anything longer does not fit inside a drop. */
+/**
+ * How many cries a day held, in a small round badge on the drop's lower right,
+ * so the feeling's own icon stays visible. Centred by its box, not by guessed
+ * offsets, so the digit sits in the middle of the circle.
+ */
+function CountBadge({ label, size }: { label: string; size: number }) {
+  const d = Math.round(size * 0.62);
+  const w = size * ICON_RATIO;
+  return (
+    <View
+      style={{
+        position: 'absolute', left: w * 0.88 - d / 2, top: size * 0.8 - d / 2,
+        width: d, height: d, borderRadius: d / 2, backgroundColor: '#ffffff',
+        borderWidth: 1.5, borderColor: '#0f1a22', alignItems: 'center', justifyContent: 'center',
+      }}
+    >
+      <Text
+        allowFontScaling={false}
+        style={{
+          fontSize: d * (label.length > 1 ? 0.46 : 0.6), fontWeight: '800', color: '#0b1620',
+          includeFontPadding: false, textAlignVertical: 'center', textAlign: 'center',
+        }}
+      >{label}</Text>
+    </View>
+  );
+}
+
+/** "2" to "9", then "9+": anything longer does not fit in the badge. */
 function countLabel(n: number | undefined) {
   if (!n || n < 2) return undefined;
   return n > 9 ? '9+' : String(n);
@@ -223,12 +251,14 @@ function countLabel(n: number | undefined) {
  *
  * Shows when, never where, so it is also used on the share card (compact).
  */
-export function YearGrid({ year, days, counts, active, reduceMotion, width, compact = false, showMonths = true }: {
+export function YearGrid({ year, days, counts, emotions, active, reduceMotion, width, compact = false, showMonths = true }: {
   year: number;
   /** YYYY-MM-DD → colour of that day's feeling. */
   days: Map<string, string>;
   /** YYYY-MM-DD → cries that day. Days with two or more show the number in their drop (not when compact: too small). */
   counts?: Map<string, number>;
+  /** YYYY-MM-DD → that day's feeling, drawn as its icon (not when compact: too small to read). */
+  emotions?: Map<string, string>;
   active: boolean; reduceMotion: boolean; width: number;
   /** Shorter rows and no animation, for the share card. */
   compact?: boolean;
@@ -243,7 +273,7 @@ export function YearGrid({ year, days, counts, active, reduceMotion, width, comp
   const height = 12 * rowH + 11 * gap;
 
   const tears = useMemo(() => {
-    const out: { key: string; x: number; y: number; color: string; count?: string }[] = [];
+    const out: { key: string; x: number; y: number; color: string; count?: string; emotion?: string }[] = [];
     for (let mi = 0; mi < 12; mi++) {
       const inMonth = new Date(year, mi + 1, 0).getDate();
       for (let di = 0; di < inMonth; di++) {
@@ -252,11 +282,12 @@ export function YearGrid({ year, days, counts, active, reduceMotion, width, comp
         if (color) out.push({
           key, x: labelW + di * cell + cell / 2, y: mi * (rowH + gap) + rowH / 2, color,
           count: compact ? undefined : countLabel(counts?.get(key)),
+          emotion: compact ? undefined : emotions?.get(key),
         });
       }
     }
     return out; // already in date order
-  }, [year, days, counts, compact, labelW, cell, rowH, gap]);
+  }, [year, days, counts, emotions, compact, labelW, cell, rowH, gap]);
 
   // Spread the landings over about 1.6 s however many days there are.
   const step = Math.min(160, 1600 / Math.max(tears.length, 1));
@@ -279,7 +310,7 @@ export function YearGrid({ year, days, counts, active, reduceMotion, width, comp
             return <Circle key={key} cx={labelW + di * cell + cell / 2} cy={cy} r={dot} fill="#ffffff26" />;
           });
         })}
-        {!animate && tears.map(d => (
+        {!animate && tears.map(d => !d.emotion && (
           <Path
             key={d.key} d={TEAR_SILHOUETTE} fill={d.color}
             transform={`translate(${d.x - dw / 2 - 92.7 * sc}, ${d.y - drop / 2 - 100.9 * sc}) scale(${sc})`}
@@ -289,15 +320,12 @@ export function YearGrid({ year, days, counts, active, reduceMotion, width, comp
       {showMonths && MONTH_SHORT.map((m, mi) => (
         <Text key={mi} style={[styles.gridMonth, { position: 'absolute', left: 0, top: mi * (rowH + gap) + rowH / 2 - 7 }]}>{m}</Text>
       ))}
-      {!animate && tears.map(d => d.count && (
-        <View key={`n${d.key}`} pointerEvents="none"
-          style={{ position: 'absolute', left: d.x - drop / 2, top: d.y - drop / 2, width: drop, height: drop }}>
-          <DropCount label={d.count} size={drop} />
-        </View>
+      {!animate && tears.map(d => d.emotion && (
+        <StaticDrop key={`s${d.key}`} x={d.x} y={d.y} size={drop} emotion={d.emotion} count={d.count} />
       ))}
       {animate && tears.map((d, i) => (
         <GridDrop
-          key={d.key} x={d.x} y={d.y} size={drop} color={d.color} count={d.count}
+          key={d.key} x={d.x} y={d.y} size={drop} color={d.color} count={d.count} emotion={d.emotion}
           delay={250 + i * step} active={active} reduceMotion={reduceMotion}
         />
       ))}

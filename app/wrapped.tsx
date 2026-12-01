@@ -22,7 +22,7 @@ import {
   View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator,
   useWindowDimensions, Alert, Animated, Pressable, Easing,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
@@ -458,6 +458,10 @@ export default function WrappedScreen() {
   const router = useRouter();
   const { session } = useAuth();
   const { width, height } = useWindowDimensions();
+  // The progress bar and close button float over the deck. A SafeAreaView did
+  // not get the status bar's height inside this full-screen modal on iPhone, so
+  // both sat in the status bar; the inset is read directly instead.
+  const insets = useSafeAreaInsets();
 
   const [cries, setCries] = useState<Cry[]>([]);
   const [extras, setExtras] = useState<WrappedExtras>({
@@ -1036,7 +1040,7 @@ export default function WrappedScreen() {
       />
 
       {/* Progress segments, each in its own card's colour; dimmed while held */}
-      <SafeAreaView edges={['top']} style={s.progressWrap} pointerEvents="box-none">
+      <View style={[s.progressWrap, { paddingTop: insets.top }]} pointerEvents="box-none">
         <View style={[s.progressRow, paused && { opacity: 0.4 }]}>
           {cards.map((c, i) => (
             <View key={c.key} style={s.segment}>
@@ -1057,7 +1061,7 @@ export default function WrappedScreen() {
           accessibilityRole="button" accessibilityLabel="Close your year in tears">
           <UiIcon name="x" size={21} color={MUTED} />
         </TouchableOpacity>
-      </SafeAreaView>
+      </View>
 
       {/* Off-screen share card — laid out (so it can be captured) but never seen */}
       <View style={s.offscreen} pointerEvents="none">

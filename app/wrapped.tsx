@@ -1063,7 +1063,7 @@ export default function WrappedScreen() {
             </View>
           ))}
         </View>
-        <TouchableOpacity style={s.closeBtn} onPress={close}
+        <TouchableOpacity style={s.closeBtn} onPress={close} hitSlop={12}
           accessibilityRole="button" accessibilityLabel="Close your year in tears">
           <UiIcon name="x" size={21} color={MUTED} />
         </TouchableOpacity>

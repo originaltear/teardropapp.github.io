@@ -462,6 +462,12 @@ export default function WrappedScreen() {
   // not get the status bar's height inside this full-screen modal on iPhone, so
   // both sat in the status bar; the inset is read directly instead.
   const insets = useSafeAreaInsets();
+  // Opened from a notification on a cold start there can be nothing to go back
+  // to, and on iPhone there is no back button: always leave for the map then.
+  const close = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)/');
+  }, [router]);
 
   const [cries, setCries] = useState<Cry[]>([]);
   const [extras, setExtras] = useState<WrappedExtras>({
@@ -974,7 +980,7 @@ export default function WrappedScreen() {
                 : 'Your recap is built from the cries you log this year.'
               : 'Your recap is built from the cries you log this year. Nothing here yet, and that is fine too.'}
           </Text>
-          <TouchableOpacity style={s.emptyBtn} onPress={() => router.back()} activeOpacity={0.8}>
+          <TouchableOpacity style={s.emptyBtn} onPress={close} activeOpacity={0.8}>
             <Text style={s.emptyBtnTxt}>Close</Text>
           </TouchableOpacity>
         </View>
@@ -1057,7 +1063,7 @@ export default function WrappedScreen() {
             </View>
           ))}
         </View>
-        <TouchableOpacity style={s.closeBtn} onPress={() => router.back()}
+        <TouchableOpacity style={s.closeBtn} onPress={close}
           accessibilityRole="button" accessibilityLabel="Close your year in tears">
           <UiIcon name="x" size={21} color={MUTED} />
         </TouchableOpacity>

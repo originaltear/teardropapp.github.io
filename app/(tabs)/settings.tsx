@@ -1,7 +1,6 @@
 // Platform-specific: iOS + Android (subscription management differs per store)
 import { useCallback, useState, useEffect, useRef } from 'react';
-import {
-  StyleSheet, View, Text, TouchableOpacity, ScrollView,
+import { View, Text, TouchableOpacity, ScrollView,
   ActivityIndicator, Switch, TextInput, Modal, Share, Image,
   Platform, Linking,
 } from 'react-native';
@@ -20,14 +19,14 @@ import {
   ProfileSettings, BlockedUser,
 } from '../../lib/social';
 import { clearPushToken } from '../../lib/notifications';
-import { checkPremium } from '../../lib/purchases';
+import { usePro } from '../../lib/purchases';
 import {
   getLinkedIdentities, linkProvider, unlinkProvider, providerLabel,
   type LinkableProvider,
 } from '../../lib/account-linking';
 import type { UserIdentity } from '@supabase/supabase-js';
 import { validateUsername, isUsernameTaken, updateUsername } from '../../lib/username';
-import { useTheme, THEMES } from '../../lib/themes';
+import { useTheme, THEMES, themedStyles } from '../../lib/themes';
 import { loadHapticsPref, setHapticsEnabled, tapLight } from '../../lib/haptics';
 import { isPrivacyOptionsRequired, showPrivacyOptions } from '../../lib/ads';
 import { SUPPORT_EMAIL, openSupportEmail } from '../guidelines';
@@ -49,16 +48,19 @@ const TERMS_URL = 'https://teardropapp.com/terms.html';
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 function SectionLabel({ text }: { text: string }) {
+  const styles = useStyles();
   return <Text style={styles.section}>{text}</Text>;
 }
 
 function SettingsGroup({ children }: { children: React.ReactNode }) {
+  const styles = useStyles();
   return <View style={styles.group}>{children}</View>;
 }
 
 function SettingsRow({ label, value, danger, onPress, children }: {
   label: string; value?: string; danger?: boolean; onPress?: () => void; children?: React.ReactNode;
 }) {
+  const styles = useStyles();
   return (
     <TouchableOpacity
       style={styles.row}
@@ -86,13 +88,15 @@ function SettingsRow({ label, value, danger, onPress, children }: {
 function ToggleRow({ label, value, onChange }: {
   label: string; value: boolean; onChange: (v: boolean) => void;
 }) {
+  const styles = useStyles();
+  const { theme: { accent } } = useTheme();
   return (
     <View style={styles.row}>
       <Text style={styles.rowLabel}>{label}</Text>
       <Switch
         value={value}
         onValueChange={onChange}
-        trackColor={{ false: '#1f2937', true: '#6fe0e6' }}
+        trackColor={{ false: '#1f2937', true: accent }}
         thumbColor="#e2e8f0"
       />
     </View>
@@ -115,6 +119,8 @@ const DEFAULT_NOTIF_PREFS: ProfileSettings['notification_preferences'] = {
 };
 
 export default function SettingsScreen() {
+  const styles = useStyles();
+  const { theme: { accent } } = useTheme();
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
   const router = useRouter();
@@ -124,7 +130,7 @@ export default function SettingsScreen() {
   const [loading, setLoading] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [isPremium, setIsPremium] = useState(false);
+  const isPro = usePro() === true;
   const [showThemePicker, setShowThemePicker] = useState(false);
   const [hapticsOn, setHapticsOn] = useState(true);
   const [adPrivacyAvailable, setAdPrivacyAvailable] = useState(false);
@@ -156,12 +162,10 @@ export default function SettingsScreen() {
       try {
         // Visibility and notification preferences now load on their own pages,
         // so this screen no longer fetches them.
-        const [premium, ids, profileRow] = await Promise.all([
-          checkPremium(),
+        const [ids, profileRow] = await Promise.all([
           getLinkedIdentities(),
           supabase.from('profiles').select('username').eq('id', session.user.id).single(),
         ]);
-        setIsPremium(premium);
         setIdentities(ids);
         setUsername(profileRow.data?.username ?? null);
       } catch (e) {
@@ -407,7 +411,7 @@ export default function SettingsScreen() {
 
       {loading ? (
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <ActivityIndicator color="#6fe0e6" />
+          <ActivityIndicator color={accent} />
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
@@ -449,7 +453,7 @@ export default function SettingsScreen() {
                     <View key={provider} style={styles.row}>
                       <Text style={styles.rowLabel}>{providerLabel(provider)}</Text>
                       {busy ? (
-                        <ActivityIndicator color="#6fe0e6" />
+                        <ActivityIndicator color={accent} />
                       ) : linked ? (
                         <TouchableOpacity
                           onPress={() => handleUnlink(identity!)}
@@ -503,7 +507,7 @@ export default function SettingsScreen() {
           <SectionLabel text="Appearance" />
           <SettingsGroup>
             <ToggleRow label="Vibration" value={hapticsOn} onChange={toggleHaptics} />
-            {isPremium ? (
+            {isPro ? (
               <SettingsRow
                 label={`Theme: ${theme.emoji} ${theme.name}`}
                 onPress={() => setShowThemePicker(true)}
@@ -511,24 +515,24 @@ export default function SettingsScreen() {
             ) : (
               <SettingsRow
                 label="Custom themes"
-                value="Premium only"
+                value="Teardrop Pro ›"
                 onPress={() => router.push('/paywall')}
               />
             )}
           </SettingsGroup>
 
-          {/* Premium — needs an account to attach the purchase to */}
+          {/* Teardrop Pro: needs an account to attach the purchase to */}
           {session ? (
           <>
-          <SectionLabel text="Premium" />
+          <SectionLabel text="Teardrop Pro" />
           <SettingsGroup>
-            {isPremium ? (
+            {isPro ? (
               <>
                 <View style={[styles.row, { gap: 8 }]}>
                   <Text style={styles.rowLabel}>Teardrop Pro</Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                    <UiIcon name="gem" size={13} color="#6fe0e6" />
-                    <Text style={{ color: '#6fe0e6', fontSize: 13, fontWeight: '700' }}>Active</Text>
+                    <UiIcon name="gem" size={13} color={accent} />
+                    <Text style={{ color: accent, fontSize: 13, fontWeight: '700' }}>Active</Text>
                   </View>
                 </View>
                 <SettingsRow
@@ -549,8 +553,8 @@ export default function SettingsScreen() {
               </>
             ) : (
               <SettingsRow
-                label="Upgrade to Pro"
-                value="Unlock features ›"
+                label="Get Teardrop Pro"
+                value="See what you get ›"
                 onPress={() => router.push('/paywall')}
               />
             )}
@@ -668,7 +672,6 @@ export default function SettingsScreen() {
               <View style={[styles.themeCircle, { backgroundColor: t.accent }]} />
               <Text style={[styles.pickerOptionTxt, theme.id === t.id && { color: t.accent }]}>
                 {t.emoji}  {t.name}
-                {t.premium && !isPremium ? '  🔒' : ''}
               </Text>
               {theme.id === t.id && <UiIcon name="check" size={18} color={t.accent} />}
             </TouchableOpacity>
@@ -756,7 +759,7 @@ export default function SettingsScreen() {
                 autoFocus
                 maxLength={20}
               />
-              {checkingUsername && <ActivityIndicator size="small" color="#6fe0e6" />}
+              {checkingUsername && <ActivityIndicator size="small" color={accent} />}
             </View>
             {usernameErr
               ? <View style={styles.usernameStatusRow}>
@@ -800,7 +803,7 @@ export default function SettingsScreen() {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(accent => ({
   container: { flex: 1, backgroundColor: '#0d1117' },
   header: {
     paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16,
@@ -826,7 +829,7 @@ const styles = StyleSheet.create({
   rowLabel: { color: '#e2e8f0', fontSize: 15, flex: 1, flexWrap: 'wrap' },
   rowValue: { color: TEXT_TERTIARY, fontSize: 15, maxWidth: '70%', flexShrink: 1, textAlign: 'right' },
   rowChevron: { color: TEXT_TERTIARY, fontSize: 20 },
-  linkTxt: { color: '#6fe0e6', fontSize: 15, fontWeight: '700' },
+  linkTxt: { color: accent, fontSize: 15, fontWeight: '700' },
   linkedTxt: { color: '#4ade80', fontSize: 13, fontWeight: '600' },
   linkedRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   usernameInputRow: {
@@ -834,7 +837,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#111827', borderWidth: 1, borderColor: '#1f2937',
     borderRadius: 12, paddingHorizontal: 14, marginBottom: 8,
   },
-  usernameAt: { color: '#6fe0e6', fontSize: 17, fontWeight: '700' },
+  usernameAt: { color: accent, fontSize: 17, fontWeight: '700' },
   usernameInput: { flex: 1, paddingVertical: 14, color: '#e2e8f0', fontSize: 17 },
   usernameStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
   usernameStatusOk: { color: '#4ade80', fontSize: 13 },
@@ -866,9 +869,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20, paddingVertical: 16,
     borderTopWidth: 1, borderTopColor: '#1f2937',
   },
-  pickerOptionActive: { backgroundColor: '#6fe0e610' },
+  pickerOptionActive: { backgroundColor: accent + '10' },
   pickerOptionTxt: { color: '#94a3b8', fontSize: 17 },
-  pickerOptionTxtActive: { color: '#6fe0e6' },
+  pickerOptionTxtActive: { color: accent },
   themeCircle: { width: 18, height: 18, borderRadius: 9, marginRight: 4 },
 
   // Bottom sheet
@@ -905,9 +908,9 @@ const styles = StyleSheet.create({
   blockedHandle: { color: TEXT_TERTIARY, fontSize: 13 },
   unblockBtn: {
     paddingHorizontal: 14, paddingVertical: 7,
-    borderRadius: 14, borderWidth: 1, borderColor: '#6fe0e6',
+    borderRadius: 14, borderWidth: 1, borderColor: accent,
   },
-  unblockTxt: { color: '#6fe0e6', fontSize: 13, fontWeight: '600' },
+  unblockTxt: { color: accent, fontSize: 13, fontWeight: '600' },
 
   // Report problem
   reportHint: { color: TEXT_TERTIARY, fontSize: 13, marginBottom: 12, lineHeight: 18 },
@@ -918,8 +921,8 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   reportSubmit: {
-    backgroundColor: '#6fe0e6', borderRadius: 12,
+    backgroundColor: accent, borderRadius: 12,
     paddingVertical: 14, alignItems: 'center',
   },
   reportSubmitTxt: { color: '#0d1117', fontSize: 15, fontWeight: '700' },
-});
+}));

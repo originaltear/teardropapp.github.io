@@ -22,7 +22,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform, View, StyleSheet } from 'react-native';
 import { BannerAd, BannerAdSize } from 'react-native-google-mobile-ads';
 import { BANNER_UNIT_ID } from '../lib/ads';
-import { checkPremium } from '../lib/purchases';
+import { usePro } from '../lib/purchases';
 
 /** How long a slot that failed to fill waits before asking again. */
 const RETRY_AFTER_MS = 60_000;
@@ -52,21 +52,13 @@ interface Props {
 }
 
 export function FeedBanner({ enabled = true, onLoaded }: Props) {
-  const [show, setShow] = useState(false);
+  const pro = usePro();   // hidden until known, gone the moment someone buys Pro
   const [failed, setFailed] = useState(false);
   // Changing this remounts the BannerAd, which is how this library asks for a
   // new ad: "each render of the component loads a single advert".
   const [adKey, setAdKey] = useState(0);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const lastRefreshAt = useRef(Date.now());
-
-  useEffect(() => {
-    let mounted = true;
-    checkPremium()
-      .then(isPremium => { if (mounted) setShow(!isPremium); })
-      .catch(() => { /* leave hidden on error */ });
-    return () => { mounted = false; };
-  }, []);
 
   useEffect(() => () => clearTimeout(retryTimer.current), []);
 
@@ -88,7 +80,7 @@ export function FeedBanner({ enabled = true, onLoaded }: Props) {
     return () => sub.remove();
   }, []);
 
-  if (!show || failed || !enabled) return null;
+  if (pro !== false || failed || !enabled) return null;
 
   return (
     <View style={styles.wrap}>

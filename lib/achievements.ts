@@ -41,11 +41,17 @@ export interface TearDef {
   color: string;
 }
 
+/** Comes with Teardrop Pro. The others are earned, and can never be bought. */
+export const CRYSTAL_TEAR = '💎';
+
+/** How many earned tears fit beside a name. The Crystal Tear has its own place. */
+export const MAX_SHOWN_TEARS = 3;
+
 export const TEARS: TearDef[] = [
   {
     icon: 'gem', color: '#6fe0e6',
-    emoji: '💎', name: 'Crystal Tear', description: 'Premium member',
-    howObtained: 'Obtained by subscribing to Teardrop Pro 💎',
+    emoji: CRYSTAL_TEAR, name: 'Crystal Tear', description: 'Teardrop Pro',
+    howObtained: 'This person supports Teardrop with Teardrop Pro.',
   },
   {
     icon: 'crown', color: '#f2cf6b',
@@ -436,12 +442,28 @@ export async function getEarnedTears(userId: string): Promise<string[] | null> {
   return error ? null : data?.earned_tears ?? [];
 }
 
+/** What to draw beside a name: the Crystal Tear first, then up to three earned. */
+export function shownTears(selected: string[] | null | undefined): string[] {
+  const all = selected ?? [];
+  const earned = all.filter(t => t !== CRYSTAL_TEAR).slice(0, MAX_SHOWN_TEARS);
+  return all.includes(CRYSTAL_TEAR) ? [CRYSTAL_TEAR, ...earned] : earned;
+}
+
 /**
- * Update which tears the user displays (max 3).
+ * Update which tears the user displays. The Crystal Tear is saved last, since
+ * versions before 1.2.0 only draw the first three: there the earned ones stay.
+ * False when it was not saved.
  */
-export async function setSelectedTears(userId: string, tears: string[]): Promise<void> {
-  await supabase
+export async function setSelectedTears(userId: string, tears: string[]): Promise<boolean> {
+  const shown = shownTears(tears);
+  const { error } = await supabase
     .from('profiles')
-    .update({ selected_tears: tears.slice(0, 3) })
+    .update({
+      selected_tears: [
+        ...shown.filter(t => t !== CRYSTAL_TEAR),
+        ...shown.filter(t => t === CRYSTAL_TEAR),
+      ],
+    })
     .eq('id', userId);
+  return !error;
 }

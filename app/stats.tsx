@@ -1,7 +1,7 @@
 /**
  * Statistics screen — /stats
  * Free: summary cards, cries per month, #1 emotion
- * Premium: emotion breakdown, day of week, countries, top likers, active hour, emotion trends
+ * Teardrop Pro: emotion breakdown, day of week, countries, top likers, active hour, emotion trends
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -15,11 +15,12 @@ import { useFocusEffect } from 'expo-router';
 import { loadCries, Cry } from '../lib/storage';
 import { EMOTIONS, emotionById, isQuickEmotion, QUICK_EMOTION } from '../lib/emotions';
 import { useAuth } from '../lib/auth';
-import { checkPremium } from '../lib/purchases';
+import { usePro } from '../lib/purchases';
 import { StatsSkeleton } from '../components/Skeleton';
+import { countriesOf } from '../lib/countries';
 import { computePlaces, namePlaces, Place } from '../lib/places';
 import { supabase } from '../lib/supabase';
-import { useTheme } from '../lib/themes';
+import { useTheme, themedStyles } from '../lib/themes';
 import { EmotionIcon } from '../components/EmotionIcon';
 import { Tear } from '../components/EmotionIcon';
 import { UiIcon } from '../components/UiIcon';
@@ -63,6 +64,7 @@ function shortMonthLabel(ym: string) {
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 function StatCard({ value, label }: { value: string | number; label: string }) {
+  const s = useS();
   return (
     <View style={s.statCard}>
       <Text style={s.statVal}>{value}</Text>
@@ -71,11 +73,13 @@ function StatCard({ value, label }: { value: string | number; label: string }) {
   );
 }
 
-function SectionHeader({ title, premium }: { title: string; premium?: boolean }) {
+function SectionHeader({ title, pro }: { title: string; pro?: boolean }) {
+  const s = useS();
+  const { theme: { accent } } = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 }}>
       <Text style={s.sectionTitle}>{title}</Text>
-      {premium && <UiIcon name="gem" size={13} color="#6fe0e6" />}
+      {pro && <UiIcon name="gem" size={13} color={accent} />}
     </View>
   );
 }
@@ -112,6 +116,7 @@ const hb = StyleSheet.create({
 
 /** Vertical bar chart for 24 hours */
 function HourChart({ buckets }: { buckets: { hour: number; count: number }[] }) {
+  const s = useS();
   const { theme: { accent } } = useTheme();
   const max = Math.max(...buckets.map(b => b.count), 1);
   const peak = buckets.reduce((best, b) => (b.count > best.count ? b : best), { hour: 0, count: 0 });
@@ -146,66 +151,51 @@ function HourChart({ buckets }: { buckets: { hour: number; count: number }[] }) 
   );
 }
 
-/** Locked overlay — renders over premium content for free users */
-function LockedOverlay({ onPress }: { onPress: () => void }) {
+/** What Pro adds here, named without giving any of it away. */
+const LOCKED = [
+  { icon: 'clock', label: 'The hour you cry most' },
+  { icon: 'mapPin', label: 'The place you cry most' },
+  { icon: 'calendar', label: 'Your hardest weekday' },
+  { icon: 'heartHandshake', label: 'Who likes your cries most' },
+];
+
+/**
+ * Everything Pro has on this screen, in one card. There used to be one locked
+ * panel for each section, eight in a row, which read as an advert.
+ *
+ * The answers are not drawn at all, not even blurred: dimmed numbers could be
+ * read straight through. Every grey bar is the same width, so it says nothing
+ * about what it stands for.
+ */
+function PatternsCard({ onPress }: { onPress: () => void }) {
+  const s = useS();
   const { theme: { accent } } = useTheme();
   return (
-    <TouchableOpacity
-      style={s.lockOverlay}
-      onPress={onPress}
-      activeOpacity={0.9}
-    >
-      <View style={{ marginBottom: 8 }}><UiIcon name="gem" size={32} color="#6fe0e6" strokeWidth={1.5} /></View>
-      <Text style={[s.lockTitle, { color: accent }]}>Unlock with Crystal Tear</Text>
-      <Text style={s.lockSub}>Tap to upgrade</Text>
-    </TouchableOpacity>
-  );
-}
-
-/** Section wrapper that dims + locks content for free users */
-/**
- * The shape of a locked section, drawn from nothing.
- *
- * Dimming the real charts did not work and could not: lowering opacity and
- * laying a scrim over it makes text darker without removing the difference
- * between a letter and its background, and on a black screen the eye finds
- * that difference anyway. Ishaq could read his own locked numbers straight
- * through it.
- *
- * So the real numbers are not drawn at all. These are plain grey blocks: they
- * carry the rhythm of a chart, which is what makes a locked panel look like
- * something withheld rather than an empty box, without pretending to be data.
- * Deliberately not plausible-looking fake statistics, which would be a dark
- * pattern rather than a teaser.
- */
-const PREVIEW_WIDTHS = ['92%', '64%', '78%', '45%', '58%'] as const;
-
-function LockedPreview() {
-  return (
-    <View style={s.preview} pointerEvents="none">
-      {PREVIEW_WIDTHS.map((w, i) => (
-        <View key={i} style={s.previewRow}>
-          <View style={s.previewLabel} />
-          <View style={[s.previewBar, { width: w }]} />
-        </View>
-      ))}
+    <View style={s.section}>
+      <Text style={s.lockTitle}>Your patterns</Text>
+      <Text style={s.lockSub}>Up to 8 insights from your own cries</Text>
+      <View style={s.lockList}>
+        {LOCKED.map(l => (
+          <View key={l.label} style={s.lockRow}>
+            <UiIcon name={l.icon} size={17} color={accent} />
+            <Text style={s.lockLabel}>{l.label}</Text>
+            <View style={s.lockPill} />
+          </View>
+        ))}
+      </View>
+      <TouchableOpacity style={s.lockBtn} onPress={onPress} activeOpacity={0.85} accessibilityRole="button">
+        <Text style={s.lockBtnTxt}>See all with Teardrop Pro</Text>
+      </TouchableOpacity>
     </View>
   );
 }
 
-function PremiumSection({
-  isPremium, title, onLockPress, children,
-}: {
-  isPremium: boolean;
-  title: string;
-  onLockPress: () => void;
-  children: React.ReactNode;
-}) {
+function ProSection({ title, children }: { title: string; children: React.ReactNode }) {
+  const s = useS();
   return (
-    <View style={[s.section, { overflow: 'hidden' }]}>
-      <SectionHeader title={title} premium />
-      {isPremium ? children : <LockedPreview />}
-      {!isPremium && <LockedOverlay onPress={onLockPress} />}
+    <View style={s.section}>
+      <SectionHeader title={title} pro />
+      {children}
     </View>
   );
 }
@@ -213,13 +203,14 @@ function PremiumSection({
 // ─── Main screen ──────────────────────────────────────────────────────────────
 
 export default function StatsScreen() {
+  const s = useS();
   const router = useRouter();
   const { session } = useAuth();
   const { theme: { accent } } = useTheme();
 
   const [cries, setCries] = useState<Cry[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isPremium, setIsPremium] = useState(false);
+  const pro = usePro();
   const [topLikers, setTopLikers] = useState<TopLiker[]>([]);
   // Place names arrive after the numbers: the maths is instant, the geocoder
   // isn't. The section renders with "Place 1" and fills in the real names when
@@ -238,34 +229,7 @@ export default function StatsScreen() {
   async function loadAll() {
     if (!loadedOnce.current) setLoading(true);
     try {
-      const [c, premium] = await Promise.all([loadCries(), checkPremium()]);
-      setCries(c);
-      setIsPremium(premium);
-
-      if (session) {
-        const { data } = await supabase
-          .from('notifications')
-          .select('actor_id, profile:profiles!notifications_actor_id_fkey(username, display_name, avatar_uri)')
-          .eq('user_id', session.user.id)
-          .eq('type', 'like');
-
-        if (data) {
-          const counts: Record<string, { count: number; username: string; display_name: string; avatar_uri: string | null }> = {};
-          for (const row of data) {
-            const p = row.profile as any;
-            if (!p) continue;
-            if (!counts[row.actor_id]) {
-              counts[row.actor_id] = { count: 0, username: p.username ?? '', display_name: p.display_name ?? '', avatar_uri: p.avatar_uri ?? null };
-            }
-            counts[row.actor_id].count++;
-          }
-          const sorted: TopLiker[] = Object.entries(counts)
-            .map(([actor_id, v]) => ({ actor_id, ...v }))
-            .sort((a, b) => b.count - a.count)
-            .slice(0, 5);
-          setTopLikers(sorted);
-        }
-      }
+      setCries(await loadCries());
     } catch (e) {
       console.warn('[stats] loadAll failed:', e);
     } finally {
@@ -274,6 +238,36 @@ export default function StatsScreen() {
     }
   }
 
+  useEffect(() => {
+    if (!pro || !session) return;
+    let alive = true;
+    (async () => {
+      const { data } = await supabase
+        .from('notifications')
+        .select('actor_id, profile:profiles!notifications_actor_id_fkey(username, display_name, avatar_uri)')
+        .eq('user_id', session.user.id)
+        .eq('type', 'like');
+
+      if (data) {
+        const counts: Record<string, { count: number; username: string; display_name: string; avatar_uri: string | null }> = {};
+        for (const row of data) {
+          const p = row.profile as any;
+          if (!p) continue;
+          if (!counts[row.actor_id]) {
+            counts[row.actor_id] = { count: 0, username: p.username ?? '', display_name: p.display_name ?? '', avatar_uri: p.avatar_uri ?? null };
+          }
+          counts[row.actor_id].count++;
+        }
+        const sorted: TopLiker[] = Object.entries(counts)
+          .map(([actor_id, v]) => ({ actor_id, ...v }))
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 5);
+        if (alive) setTopLikers(sorted);
+      }
+    })().catch(e => console.warn('[stats] likes failed:', e));
+    return () => { alive = false; };
+  }, [pro, session]);
+
   const goPaywall = () => router.push('/paywall');
   const n = cries.length;
 
@@ -281,15 +275,15 @@ export default function StatsScreen() {
   // permission, works offline.
   const rawPlaces = useMemo(() => computePlaces(cries), [cries]);
 
-  // Naming is the only part that talks to the geocoder, and only for premium
+  // Naming is the only part that talks to the geocoder, and only for Pro
   // users who can actually see the section. Cached per place, so this is a
   // handful of lookups once, not on every visit.
   useEffect(() => {
-    if (!isPremium || rawPlaces.places.length === 0) { setNamedPlaces(null); return; }
+    if (!pro || rawPlaces.places.length === 0) { setNamedPlaces(null); return; }
     let alive = true;
     namePlaces(rawPlaces.places).then(p => { if (alive) setNamedPlaces(p); }).catch(() => {});
     return () => { alive = false; };
-  }, [isPremium, rawPlaces]);
+  }, [pro, rawPlaces]);
 
   const placeInsight = useMemo(() => {
     if (!namedPlaces) return rawPlaces;
@@ -298,7 +292,7 @@ export default function StatsScreen() {
   }, [rawPlaces, namedPlaces]);
 
   // ── Compute all stats (memoized — these are ~15 O(n) passes over `cries`
-  //    that would otherwise re-run on every render, e.g. loading/premium state) ──
+  //    that would otherwise re-run on every render, e.g. loading/Pro state) ──
   const stats = useMemo(() => {
     const now = new Date();
 
@@ -328,17 +322,7 @@ export default function StatsScreen() {
     const withPhoto = cries.filter(c => c.photoUri).length;
     const withNote  = cries.filter(c => c.note && c.note.trim().length > 0).length;
 
-    // Country counts, grouped by ISO code and labelled by name — the name is
-    // whatever the phone's language called it, so it identifies nothing.
-    const countryMap = new Map<string, { name: string; count: number }>();
-    for (const c of cries) {
-      const key = c.countryCode?.trim().toUpperCase() || c.country?.trim();
-      if (!key) continue;
-      const hit = countryMap.get(key);
-      if (hit) hit.count += 1;
-      else countryMap.set(key, { name: c.country?.trim() || key, count: 1 });
-    }
-    const countryList = [...countryMap.values()].sort((a, b) => b.count - a.count);
+    const countryList = countriesOf(cries);
     const countryCount = countryList.length;
 
     // Twelve months back, then trimmed at the front.
@@ -513,13 +497,13 @@ export default function StatsScreen() {
           </View>
         )}
 
-        {/* Ad sits after the free content but before the premium wall, so
-            non-premium users (who stop scrolling at the wall) actually see it. */}
+        {pro === false && <PatternsCard onPress={goPaywall} />}
 
-        {/* ══════ PREMIUM SECTIONS ══════ */}
+        {/* ══════ TEARDROP PRO ══════ */}
+        {pro && (<>
 
-        {/* ── EMOTION BREAKDOWN 💎 ── */}
-        <PremiumSection isPremium={isPremium} title="EMOTION BREAKDOWN" onLockPress={goPaywall}>
+        {/* ── EMOTION BREAKDOWN ── */}
+        <ProSection title="EMOTION BREAKDOWN">
           <View style={{ gap: 0 }}>
             {emotionList.map(e => (
               <HBar
@@ -533,19 +517,19 @@ export default function StatsScreen() {
               />
             ))}
           </View>
-        </PremiumSection>
+        </ProSection>
 
-        {/* ── DAY OF WEEK 💎 ── */}
-        <PremiumSection isPremium={isPremium} title="DAY OF WEEK" onLockPress={goPaywall}>
+        {/* ── DAY OF WEEK ── */}
+        <ProSection title="DAY OF WEEK">
           <View style={{ gap: 0 }}>
             {weekdayData.map((d, i) => (
               <HBar key={i} label={d.label} value={d.value} max={maxDay} labelWidth={32} />
             ))}
           </View>
-        </PremiumSection>
+        </ProSection>
 
-        {/* ── COUNTRIES 💎 ── */}
-        <PremiumSection isPremium={isPremium} title="COUNTRIES" onLockPress={goPaywall}>
+        {/* ── COUNTRIES ── */}
+        <ProSection title="COUNTRIES">
           {countryList.length === 0 ? (
             <Text style={s.emptyInner}>No country data yet</Text>
           ) : (
@@ -555,13 +539,13 @@ export default function StatsScreen() {
               ))}
             </View>
           )}
-        </PremiumSection>
+        </ProSection>
 
-        {/* ── YOUR PLACES 💎 ──
+        {/* ── YOUR PLACES ──
             The one section no other journal can copy. Daylio and Stoic know
             what you felt and when; only this app knows where, and until now it
             used that for nothing but drawing a pin. */}
-        <PremiumSection isPremium={isPremium} title="YOUR PLACES" onLockPress={goPaywall}>
+        <ProSection title="YOUR PLACES">
           {placeInsight.places.length === 0 ? (
             <Text style={s.emptyInner}>No places yet</Text>
           ) : (
@@ -582,14 +566,14 @@ export default function StatsScreen() {
               })}
             </View>
           )}
-        </PremiumSection>
+        </ProSection>
 
-        {/* ── HOME AND AWAY 💎 ──
+        {/* ── HOME AND AWAY ──
             A "why" rather than another "what". Daylio sells correlations
             between mood and activities; this is the same shape of answer built
             on the one column nobody else has. */}
         {placeInsight.awayCount > 0 && (
-          <PremiumSection isPremium={isPremium} title="HERE AND ELSEWHERE" onLockPress={goPaywall}>
+          <ProSection title="HERE AND ELSEWHERE">
             <Text style={s.placeLede}>
               {placeInsight.home?.name
                 ? `Most of your cries happen around ${placeInsight.home.name}.`
@@ -641,28 +625,19 @@ export default function StatsScreen() {
                 )}
               </View>
             </View>
-          </PremiumSection>
+          </ProSection>
         )}
 
         {/*
-          ── WHO LIKED YOUR CRIES THE MOST 💎 ──
+          ── WHO LIKED YOUR CRIES THE MOST ──
 
-          Skipped entirely once someone has paid and there is still nothing to
-          show. A whole panel saying "no likes yet" is a section spending real
+          Skipped entirely when there is still nothing to show. A whole panel saying "no likes yet" is a section spending real
           height to report its own absence, and on a screen that already has
           eleven of them that is the difference between a page and a scroll.
-
-          Free users still see it locked, because for them it is part of what is
-          on offer rather than an empty result.
         */}
-        {(!isPremium || topLikers.length > 0) && (
-        <PremiumSection isPremium={isPremium} title="WHO LIKED YOUR CRIES THE MOST" onLockPress={goPaywall}>
-          {topLikers.length === 0 ? (
-            <View style={s.emptyInnerRow}>
-              <Text style={s.emptyInner}>No likes yet</Text>
-              <Tear size={13} filled={false} color={TEXT_TERTIARY} />
-            </View>
-          ) : (
+        {topLikers.length > 0 && (
+        <ProSection title="WHO LIKED YOUR CRIES THE MOST">
+          {
             topLikers.map((liker, i) => (
               <View key={liker.actor_id} style={[s.likerRow, i > 0 && { borderTopWidth: 1, borderTopColor: '#1a2233' }]}>
                 <Text style={s.likerRank}>#{i + 1}</Text>
@@ -677,28 +652,28 @@ export default function StatsScreen() {
                 </View>
               </View>
             ))
-          )}
-        </PremiumSection>
+          }
+        </ProSection>
         )}
 
-        {/* ── YOUR MOST ACTIVE CRYING HOUR 💎 ── */}
-        <PremiumSection isPremium={isPremium} title="YOUR MOST ACTIVE CRYING HOUR" onLockPress={goPaywall}>
+        {/* ── YOUR MOST ACTIVE CRYING HOUR ── */}
+        <ProSection title="YOUR MOST ACTIVE CRYING HOUR">
           <HourChart buckets={hourBuckets} />
-        </PremiumSection>
+        </ProSection>
 
-        {/* ── EMOTION TRENDS (LAST 6 MONTHS) 💎 ── */}
+        {/* ── EMOTION TRENDS (LAST 6 MONTHS) ── */}
         {/*
           The heading used to say "LAST 6 MONTHS" while the body showed however
           many months actually had a cry in them, which on this account was
           three. A title that promises more than the section holds makes the
           section look broken rather than young.
         */}
-        <PremiumSection
-          isPremium={isPremium}
+        <ProSection
+         
           title={trendData.length > 0
             ? `EMOTION TRENDS (${trendData.length} ${trendData.length === 1 ? 'MONTH' : 'MONTHS'})`
             : 'EMOTION TRENDS'}
-          onLockPress={goPaywall}
+         
         >
           {trendData.length === 0 ? (
             <Text style={s.emptyInner}>Not enough data yet</Text>
@@ -718,7 +693,9 @@ export default function StatsScreen() {
               </View>
             ))
           )}
-        </PremiumSection>
+        </ProSection>
+
+        </>)}
 
         <View style={{ height: 32 }} />
       </ScrollView>
@@ -729,6 +706,7 @@ export default function StatsScreen() {
 // ─── Small sub-components used only in this file ──────────────────────────────
 
 function Header({ onBack }: { onBack: () => void }) {
+  const s = useS();
   const { theme: { accent } } = useTheme();
   return (
     <View style={s.header}>
@@ -742,17 +720,19 @@ function Header({ onBack }: { onBack: () => void }) {
 }
 
 function LikerAvatar({ uri }: { uri: string | null }) {
+  const s = useS();
+  const { theme: { accent } } = useTheme();
   if (uri) return <Image source={{ uri }} style={s.likerAvatar} />;
   return (
     <View style={[s.likerAvatar, { backgroundColor: '#1f2937', alignItems: 'center', justifyContent: 'center' }]}>
-      <Tear size={17} filled color="#6fe0e6" />
+      <Tear size={17} filled color={accent} />
     </View>
   );
 }
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const s = StyleSheet.create({
+const useS = themedStyles(accent => ({
   container: { flex: 1, backgroundColor: '#0d1117' },
 
   header: {
@@ -761,7 +741,7 @@ const s = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: '#1f2937',
   },
   backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  backTxt: { color: '#6fe0e6', fontSize: 20 },
+  backTxt: { color: accent, fontSize: 20 },
   title: { color: '#e2e8f0', fontSize: 17, fontWeight: '700' },
 
   scroll: { padding: 16, gap: 12, paddingBottom: 40 },
@@ -795,25 +775,18 @@ const s = StyleSheet.create({
   emotionTopCount: { color: TEXT_SECONDARY, fontSize: 13, marginTop: 2 },
   emotionTopPct: { fontSize: 20, fontWeight: '800' },
 
-  // Lock overlay
-  lockOverlay: {
-    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-    // There is nothing readable underneath any more, so this no longer has to
-    // hide anything. It only has to give the call to action a surface to sit
-    // on, which a lighter scrim does better.
-    backgroundColor: 'rgba(13, 17, 23, 0.55)',
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-  },
-  preview: { gap: 10, paddingVertical: 6 },
-  previewRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  previewLabel: { width: 56, height: 10, borderRadius: 5, backgroundColor: '#1b2432' },
-  previewBar: { height: 18, borderRadius: 5, backgroundColor: '#1b2432' },
-
-  lockTitle: { color: '#6fe0e6', fontSize: 15, fontWeight: '700' },
+  // Locked card
+  lockTitle: { color: '#e2e8f0', fontSize: 17, fontWeight: '700' },
   lockSub: { color: TEXT_SECONDARY, fontSize: 13, marginTop: 2 },
+  lockList: { marginTop: 14, gap: 14 },
+  lockRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  lockLabel: { flex: 1, color: '#e2e8f0', fontSize: 15 },
+  lockPill: { width: 64, height: 14, borderRadius: 7, backgroundColor: '#263244' },
+  lockBtn: {
+    marginTop: 18, paddingVertical: 14, paddingHorizontal: 16,
+    borderRadius: 14, backgroundColor: accent, alignItems: 'center',
+  },
+  lockBtnTxt: { color: '#0d1117', fontSize: 15, fontWeight: '700', textAlign: 'center' },
 
   // Peak hour label
   peakLabel: { color: TEXT_SECONDARY, fontSize: 13 },
@@ -824,11 +797,10 @@ const s = StyleSheet.create({
   likerAvatar: { width: 36, height: 36, borderRadius: 18 },
   likerName: { color: '#e2e8f0', fontSize: 15, fontWeight: '600' },
   likerHandle: { color: TEXT_TERTIARY, fontSize: 13 },
-  likerCount: { color: '#6fe0e6', fontSize: 15, fontWeight: '700' },
+  likerCount: { color: accent, fontSize: 15, fontWeight: '700' },
 
   // Countries
   emptyInner: { color: TEXT_SECONDARY, fontSize: 13 },
-  emptyInnerRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   likerCountRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   placeLede: { color: '#94a3b8', fontSize: 13, lineHeight: 19, marginBottom: 16 },
   awayRow: { flexDirection: 'row', alignItems: 'stretch' },
@@ -860,4 +832,4 @@ const s = StyleSheet.create({
     borderRadius: 14, alignItems: 'center',
   },
   emptyBtnTxt: { color: '#0d1117', fontSize: 15, fontWeight: '700' },
-});
+}));

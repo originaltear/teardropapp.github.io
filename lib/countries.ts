@@ -35,9 +35,24 @@ export function countryName(code: string | null | undefined, fallback?: string |
   return fallback?.trim() || c || '';
 }
 
-/** How many countries the cries are from. Counts codes, as names vary with the phone's language. */
-export function countCountries(cries: { country?: string; countryCode?: string }[]): number {
-  return new Set(
-    cries.map(c => c.countryCode?.trim().toUpperCase() || c.country?.trim()).filter(Boolean),
-  ).size;
+type Located = { country?: string; countryCode?: string };
+
+/**
+ * The countries cries are from, most cries first. Grouped by code, since the
+ * stored name varies with the phone's language: grouping on it listed Denmark twice.
+ */
+export function countriesOf(cries: Located[]): { code?: string; name: string; count: number }[] {
+  const found = new Map<string, { code?: string; name: string; count: number }>();
+  for (const c of cries) {
+    const code = c.countryCode?.trim().toUpperCase() || undefined;
+    const key = code || c.country?.trim();
+    if (!key) continue;
+    const hit = found.get(key);
+    if (hit) hit.count += 1;
+    else found.set(key, { code, name: countryName(code, c.country), count: 1 });
+  }
+  return [...found.values()].sort((a, b) => b.count - a.count);
 }
+
+/** How many countries the cries are from. */
+export const countCountries = (cries: Located[]): number => countriesOf(cries).length;

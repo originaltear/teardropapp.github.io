@@ -15,12 +15,18 @@
  * Entitlement: teardrop_pro
  */
 
+import { useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Sentry from '@sentry/react-native';
 import Purchases, {
   LOG_LEVEL,
+  PURCHASES_ERROR_CODE,
+  type PurchasesError,
   type PurchasesPackage,
   type CustomerInfo,
 } from 'react-native-purchases';
 import { Platform } from 'react-native';
+import { CRYSTAL_TEAR } from './achievements';
 import { supabase } from './supabase';
 
 const RC_API_KEY_ANDROID = process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY ?? '';
@@ -45,12 +51,10 @@ export const PRODUCT_IDS = Platform.select({
   },
 });
 
-// Active key for the current platform. iOS ships a live Apple key (appl_…);
-// Android currently ships a Test Store key until the live Play key is ready.
+// Active key for the current platform.
 const RC_API_KEY = Platform.OS === 'ios' ? RC_API_KEY_IOS : RC_API_KEY_ANDROID;
 
 export const ENTITLEMENT_ID = 'teardrop_pro';
-const CRYSTAL_TEAR = '💎';
 
 /**
  * RevenueCat's SDK *deliberately crashes the app* if a `test_` (Test Store) API key
@@ -64,91 +68,191 @@ const CRYSTAL_TEAR = '💎';
 const IS_TEST_KEY = RC_API_KEY.startsWith('test_');
 const RC_DISABLED = (IS_TEST_KEY && !__DEV__) || !RC_API_KEY;
 
-// ─── Initialise (call once at app start, after auth resolves) ─────────────────
+// ─── Whose purchases ──────────────────────────────────────────────────────────
 
-let _rcConfigured = false;
-
-export function initPurchases(userId?: string) {
-  try {
-    if (RC_DISABLED) {
-      console.warn('[purchases] RevenueCat disabled (no live key for this platform in release build). Premium falls back to DB flag.');
-      return;
-    }
-    Purchases.setLogLevel(LOG_LEVEL.WARN);
-    if (!_rcConfigured) {
-      Purchases.configure({ apiKey: RC_API_KEY, appUserID: userId ?? null });
-      _rcConfigured = true;
-    } else if (userId) {
-      // Already configured — just switch user ID without re-configuring
-      Purchases.logIn(userId).catch(() => {});
-    }
-  } catch (e) {
-    console.warn('[purchases] init error:', e);
-  }
-}
-
-// ─── Entitlement check ────────────────────────────────────────────────────────
+let _configured = false;
+/** The account being switched to, and the one RevenueCat has settled on. */
+let _wanted: string | null | undefined;
+let _settled: string | null | undefined;
+let _identity: Promise<void> = Promise.resolve();
 
 /**
- * Module-level cache so checkPremium() only hits the network once per session.
- * Invalidated on sign-in / sign-out via invalidatePremiumCache().
+ * Tells RevenueCat whose purchases to look at, or nobody's (null) for a guest.
+ *
+ * Switches run one after another and every question about Pro waits for them.
+ * Asking before the sign-in had landed got the answer for an anonymous user,
+ * which is "no", and signing out has to be said too, or Pro follows along to
+ * the next account on the same phone.
  */
-let _premiumCache: boolean | null = null;
+export function initPurchases(userId: string | null): Promise<void> {
+  if (RC_DISABLED) return Promise.resolve();
+  if (_wanted === userId) return _identity;
+  _wanted = userId;
+  _identity = _identity.catch(() => {}).then(async () => {
+    if (!_configured) {
+      Purchases.setLogLevel(LOG_LEVEL.WARN);
+      Purchases.configure({ apiKey: RC_API_KEY, appUserID: userId });
+      _configured = true;
+      // Renewals and purchases that finish later, such as one a parent approves.
+      Purchases.addCustomerInfoUpdateListener(info => {
+        if (_settled && isActive(info)) setPro(_settled, true);
+      });
+    } else if (userId) {
+      await Purchases.logIn(userId);
+    } else {
+      await Purchases.logOut();
+    }
+    _settled = userId;
+  });
+  _identity.catch(e => {
+    console.warn('[purchases] could not switch account:', e?.message);
+    if (_wanted === userId) _wanted = undefined;   // so the next question tries again
+  });
+  return _identity;
+}
+
+// ─── Is this person Pro? ──────────────────────────────────────────────────────
+
+const isActive = (info: CustomerInfo) => ENTITLEMENT_ID in info.entitlements.active;
+
+const proKey = (userId: string) => `teardrop_pro_${userId}`;
+
+/** The answer for this session. Only ever a sure one. */
+let _known: { userId: string; pro: boolean } | null = null;
+let _asking: { userId: string; answer: Promise<boolean | null> } | null = null;
+let _askAgainAt = 0;
+
+const RC_TIMEOUT_MS = 4000;
+/** After a question nobody could answer, how long the last known answer stands. */
+const ASK_AGAIN_MS = 30_000;
+/** A "no" older than this may have missed a renewal. */
+const STALE_NO_MS = 60 * 60_000;
+
+const _listeners = new Set<() => void>();
+const tellEveryone = () => _listeners.forEach(l => l());
+
+/** Hears when Pro starts or ends, and when someone else signs in: ask again. */
+export function onProChange(listener: () => void): () => void {
+  _listeners.add(listener);
+  return () => { _listeners.delete(listener); };
+}
+
+function setPro(userId: string, pro: boolean): void {
+  const changed = _known?.userId !== userId || _known.pro !== pro;
+  _known = { userId, pro };
+  if (!changed) return;
+  AsyncStorage.setItem(proKey(userId), pro ? 'yes' : 'no').catch(() => {});
+  tellEveryone();
+}
 
 /** Call on SIGNED_IN / SIGNED_OUT to force a fresh check next time. */
 export function invalidatePremiumCache(): void {
-  _premiumCache = null;
+  _known = null;
+  _asking = null;
+  _askAgainAt = 0;
+  tellEveryone();
 }
 
-const RC_TIMEOUT_MS = 4000;
+/** What was last known for sure, at once and without the network. */
+export async function lastKnownPro(userId: string): Promise<boolean> {
+  if (_known?.userId === userId) return _known.pro;
+  return (await AsyncStorage.getItem(proKey(userId)).catch(() => null)) === 'yes';
+}
+
+async function askStore(userId: string): Promise<boolean> {
+  await initPurchases(userId);
+  let info = await Purchases.getCustomerInfo();
+  // Offline the SDK answers from its own copy. A "yes" there is good enough; a
+  // "no" could be an old copy from before a renewal, so it has to be fetched.
+  if (!isActive(info) && Date.now() - Date.parse(info.requestDate) > STALE_NO_MS) {
+    await Purchases.invalidateCustomerInfoCache();
+    info = await Purchases.getCustomerInfo();
+  }
+  return isActive(info);
+}
+
+/** Pro given by hand (creators, our own accounts) lives here, not in a store. */
+async function askDatabase(userId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('profiles').select('is_premium').eq('id', userId).single();
+  if (error) throw error;
+  return data?.is_premium === true;
+}
+
+function inTime<T>(work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  return Promise.race([
+    work,
+    new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), RC_TIMEOUT_MS); }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+/** true or false only when that is certain, null when it could not be found out. */
+async function askEveryone(userId: string): Promise<boolean | null> {
+  const [store, given] = await Promise.allSettled([
+    RC_DISABLED ? Promise.resolve(false) : inTime(askStore(userId)),
+    inTime(askDatabase(userId)),
+  ]);
+  if (store.status === 'fulfilled' && store.value) return true;
+  if (given.status === 'fulfilled' && given.value) return true;
+  return store.status === 'fulfilled' && given.status === 'fulfilled' ? false : null;
+}
 
 /**
- * Returns true if user has active premium.
- * Returns cached result immediately on subsequent calls (no network).
- * Checks RevenueCat first (with 4s timeout); falls back to DB is_premium flag.
+ * Whether Pro is active, null if nobody could say (no connection, too slow).
+ *
+ * Never treat null as "no": someone who paid would get ads, locks and the
+ * standard colour back every time the network was poor.
  */
+export async function proStatus(): Promise<boolean | null> {
+  const { data: { session } } = await supabase.auth.getSession();
+  const userId = session?.user.id;
+  if (!userId) return false;
+  if (_known?.userId === userId) return _known.pro;
+  if (_asking?.userId === userId) return _asking.answer;
+  if (Date.now() < _askAgainAt) return null;
+
+  const answer = askEveryone(userId).then(pro => {
+    if (pro === null) _askAgainAt = Date.now() + ASK_AGAIN_MS;
+    // A purchase may have gone through while this was being asked.
+    else if (_known?.userId === userId) return _known.pro;
+    // Signed out meanwhile: true for them, but no longer who is here.
+    else if (_asking?.answer === answer) setPro(userId, pro);
+    return pro;
+  }).finally(() => { if (_asking?.answer === answer) _asking = null; });
+  _asking = { userId, answer };
+  return answer;
+}
+
+/** Whether to treat this person as Pro. Falls back to what was last known. */
 export async function checkPremium(): Promise<boolean> {
-  // Return cached value instantly — avoids blocking UI on repeated calls
-  if (_premiumCache !== null) return _premiumCache;
-
-  // 1. Try RevenueCat with a timeout so a slow/dead network doesn't block the UI.
-  //    Skipped entirely when RC is disabled (test key in release) — go straight to DB.
-  if (!RC_DISABLED) {
-    try {
-      const timeout = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('RC timeout')), RC_TIMEOUT_MS)
-      );
-      const info = await Promise.race([Purchases.getCustomerInfo(), timeout]) as CustomerInfo;
-      if (ENTITLEMENT_ID in info.entitlements.active) {
-        _premiumCache = true;
-        return true;
-      }
-    } catch {
-      // RC not configured, unavailable, or timed out — fall through to DB check
-    }
-  }
-
-  // 2. Fallback: check DB is_premium flag (dev / sandbox mode)
   try {
+    const pro = await proStatus();
+    if (pro !== null) return pro;
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session) { _premiumCache = false; return false; }
-    const { data } = await supabase
-      .from('profiles')
-      .select('is_premium')
-      .eq('id', session.user.id)
-      .single();
-    _premiumCache = data?.is_premium === true;
-    return _premiumCache;
+    return session ? await lastKnownPro(session.user.id) : false;
   } catch {
-    _premiumCache = false;
     return false;
   }
+}
+
+/** Pro for a screen, updated the moment it changes. Null until it is known. */
+export function usePro(): boolean | null {
+  const [pro, setProState] = useState<boolean | null>(null);
+  useEffect(() => {
+    let here = true;
+    const ask = () => { checkPremium().then(p => { if (here) setProState(p); }); };
+    const stop = onProChange(ask);
+    ask();
+    return () => { here = false; stop(); };
+  }, []);
+  return pro;
 }
 
 // ─── Offerings ────────────────────────────────────────────────────────────────
 
 export interface PlanOption {
-  pkg: PurchasesPackage | null;   // null = use placeholder price
+  pkg: PurchasesPackage;
   identifier: string;
   title: string;
   price: string;
@@ -156,152 +260,135 @@ export interface PlanOption {
   badge?: string;
 }
 
-/** Hardcoded fallback plans shown when RevenueCat offerings aren't available. */
-export const FALLBACK_PLANS: PlanOption[] = [
-  {
-    pkg: null,
-    identifier: PRODUCT_IDS.monthly,
-    title: 'Monthly',
-    price: '$2.99',
-    period: 'per month',
-  },
-  {
-    pkg: null,
-    identifier: PRODUCT_IDS.yearly,
-    title: 'Yearly',
-    price: '$19.99',
-    period: 'per year',
-    badge: 'Best Value',
-  },
-  {
-    pkg: null,
-    identifier: PRODUCT_IDS.lifetime,
-    title: 'Lifetime',
-    price: '$49.99',
-    period: 'one-time',
-    badge: 'Early Supporter',
-  },
-];
+const PLAN_TEXT: Record<string, { title: string; period: string; badge?: string }> = {
+  [PRODUCT_IDS.monthly]: { title: 'Monthly', period: 'per month' },
+  [PRODUCT_IDS.yearly]: { title: 'Yearly', period: 'per year', badge: 'Best value' },
+  [PRODUCT_IDS.lifetime]: { title: 'Lifetime', period: 'one-time' },
+};
 
+/**
+ * What can be bought, with the store's own prices. Empty when the store could
+ * not be asked: a price in the app has to match the one in the store, so there
+ * are no made-up ones to fall back on.
+ */
 export async function getPlans(): Promise<PlanOption[]> {
+  if (RC_DISABLED) return [];
   try {
-    const offerings = await Purchases.getOfferings();
-    const current = offerings.current;
-    if (!current?.availablePackages?.length) return FALLBACK_PLANS;
-
-    return current.availablePackages.map(pkg => {
+    const { data: { session } } = await supabase.auth.getSession();
+    await initPurchases(session?.user.id ?? null);
+    const { current } = await Purchases.getOfferings();
+    return (current?.availablePackages ?? []).map(pkg => {
       const id = pkg.product.identifier;
-      const fallback = FALLBACK_PLANS.find(p => p.identifier === id);
+      const text = PLAN_TEXT[id];
       return {
         pkg,
         identifier: id,
-        title: fallback?.title ?? pkg.product.title,
+        title: text?.title ?? pkg.product.title,
         price: pkg.product.priceString,
-        period: fallback?.period ?? '',
-        badge: fallback?.badge,
+        period: text?.period ?? '',
+        badge: text?.badge,
       };
     });
-  } catch {
-    return FALLBACK_PLANS;
+  } catch (e) {
+    report('offerings', e);
+    return [];
   }
+}
+
+/** The store's own error code goes to Sentry. Nothing about the person does. */
+function report(where: string, e: unknown): void {
+  const err = e as Partial<PurchasesError> | undefined;
+  console.warn(`[purchases] ${where} failed:`, err?.code, err?.message);
+  Sentry.captureMessage(`Purchases: ${where} failed`, {
+    level: 'warning',
+    tags: { purchases_code: String(err?.code ?? 'unknown') },
+    extra: { message: err?.message, underlying: err?.underlyingErrorMessage },
+  });
 }
 
 // ─── Purchase ─────────────────────────────────────────────────────────────────
 
-export type PurchaseResult = 'success' | 'cancelled' | 'error';
+/** 'pending': paid or being approved, but the store has not confirmed it yet. */
+export type PurchaseResult = 'success' | 'pending' | 'cancelled' | 'error';
+
+/** Everything Pro gives is there right away, not from the next start. */
+async function unlock(info: CustomerInfo): Promise<boolean> {
+  if (!isActive(info)) return false;
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session) {
+    setPro(session.user.id, true);
+    await syncCrystalTear(session.user.id);
+  }
+  return true;
+}
 
 export async function purchasePlan(plan: PlanOption): Promise<PurchaseResult> {
-  if (!plan.pkg) {
-    // Dev-only sandbox: grant premium via DB flag — blocked in production builds
-    if (!__DEV__) {
-      console.warn('[purchases] No live RevenueCat products configured');
-      return 'error';
-    }
-    console.log('[purchases] DEV: No live package — granting premium via DB flag');
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session) {
-        await supabase
-          .from('profiles')
-          .update({ is_premium: true })
-          .eq('id', session.user.id);
-        _premiumCache = true;   // ads/premium gates react immediately
-        await syncCrystalTear(session.user.id);
-      }
-    } catch (e) {
-      console.warn('[purchases] sandbox grant error:', e);
-    }
-    return 'success';
-  }
   try {
-    await Purchases.purchasePackage(plan.pkg);
-    // Update the session cache right away — without this, a user who just
-    // bought Pro would keep seeing ads (and locked features) until restart.
-    _premiumCache = true;
-    return 'success';
-  } catch (e: any) {
-    if (e.userCancelled) return 'cancelled';
-    console.warn('[purchases] purchase error:', e.message);
+    // Never buy on behalf of whoever was here before.
+    const { data: { session } } = await supabase.auth.getSession();
+    await initPurchases(session?.user.id ?? null);
+    const { customerInfo } = await Purchases.purchasePackage(plan.pkg);
+    return (await unlock(customerInfo)) ? 'success' : 'pending';
+  } catch (e) {
+    const code = (e as Partial<PurchasesError>)?.code;
+    if (code === PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR) return 'cancelled';
+    if (code === PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR) return 'pending';
+    // Bought before, on this store account: that is a restore, not a failure.
+    if (code === PURCHASES_ERROR_CODE.PRODUCT_ALREADY_PURCHASED_ERROR
+      && await restorePurchases() === 'restored') return 'success';
+    report('purchase', e);
     return 'error';
   }
 }
 
-export async function restorePurchases(): Promise<boolean> {
+export type RestoreResult = 'restored' | 'nothing' | 'error';
+
+export async function restorePurchases(): Promise<RestoreResult> {
+  if (RC_DISABLED) return 'error';
   try {
-    const info = await Purchases.restorePurchases();
-    const hasPro = ENTITLEMENT_ID in info.entitlements.active;
-    if (hasPro) _premiumCache = true;   // same immediate-effect rule as purchase
-    return hasPro;
-  } catch {
-    return false;
+    const { data: { session } } = await supabase.auth.getSession();
+    await initPurchases(session?.user.id ?? null);
+    return (await unlock(await Purchases.restorePurchases())) ? 'restored' : 'nothing';
+  } catch (e) {
+    report('restore', e);
+    return 'error';
   }
 }
 
 // ─── Crystal Tear sync ────────────────────────────────────────────────────────
 
 /**
- * Called at login and on app focus.
- * Adds 💎 to earned_tears if premium, removes it if not.
+ * Gives the Crystal Tear to someone with Pro and takes it back when Pro has
+ * ended for certain. Not knowing changes nothing.
  *
- * It is only put on display automatically when the user has a free slot. It
- * used to overwrite the third one when all three were taken, which silently
- * threw away an achievement the user had chosen to show — and nothing put it
- * back when premium lapsed, so they ended up displaying two where they had
- * three. Buying something should never cost you something you earned.
+ * It has a place of its own beside the three earned tears, so buying something
+ * never costs anyone something they earned. It goes on display once, when it is
+ * given: after that it is theirs to hide.
  */
 export async function syncCrystalTear(userId: string): Promise<void> {
   try {
-    const isPremium = await checkPremium();
-    const { data: profile } = await supabase
+    const pro = await proStatus();
+    if (pro === null) return;
+    const { data: profile, error } = await supabase
       .from('profiles')
       .select('earned_tears, selected_tears')
       .eq('id', userId)
       .single();
-    if (!profile) return;
+    if (error || !profile) return;
 
-    let earned: string[]   = profile.earned_tears   ?? [];
-    let selected: string[] = profile.selected_tears ?? [];
+    const earned: string[] = profile.earned_tears ?? [];
+    const selected: string[] = profile.selected_tears ?? [];
+    const has = earned.includes(CRYSTAL_TEAR);
+    if (pro === has && (pro || !selected.includes(CRYSTAL_TEAR))) return;
 
-    if (isPremium) {
-      // Ensure 💎 is in earned_tears
-      if (!earned.includes(CRYSTAL_TEAR)) earned = [CRYSTAL_TEAR, ...earned];
-
-      // Put it on display only when there's room — never at the cost of one
-      // the user earned. With all three slots taken they can swap it in
-      // themselves from the tear picker.
-      if (!selected.includes(CRYSTAL_TEAR) && selected.length < 3) {
-        selected = [CRYSTAL_TEAR, ...selected];
-      }
-    } else {
-      // Not premium — remove Crystal Tear
-      earned   = earned.filter(t => t !== CRYSTAL_TEAR);
-      selected = selected.filter(t => t !== CRYSTAL_TEAR);
-    }
-
-    await supabase
+    const without = (tears: string[]) => tears.filter(t => t !== CRYSTAL_TEAR);
+    const { error: saveError } = await supabase
       .from('profiles')
-      .update({ earned_tears: earned, selected_tears: selected })
+      .update(pro
+        ? { earned_tears: [CRYSTAL_TEAR, ...earned], selected_tears: [...without(selected), CRYSTAL_TEAR] }
+        : { earned_tears: without(earned), selected_tears: without(selected) })
       .eq('id', userId);
+    if (saveError) console.warn('[purchases] Crystal Tear not saved:', saveError.message);
   } catch (e) {
     console.warn('[purchases] syncCrystalTear error:', e);
   }

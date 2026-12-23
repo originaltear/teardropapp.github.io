@@ -4,39 +4,29 @@
  */
 import { useCallback, useState } from 'react';
 import {
-  View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator,
+  View, Text, FlatList, TouchableOpacity, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { useTheme } from '../lib/themes';
+import { useTheme, themedStyles } from '../lib/themes';
 import { ListSkeleton } from '../components/Skeleton';
 import { useFocusEffect } from 'expo-router';
 import { loadCries } from '../lib/storage';
 import { countryFlag } from '../lib/geo';
+import { countriesOf } from '../lib/countries';
 import { UiIcon } from '../components/UiIcon';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 
 export default function CountriesScreen() {
+  const s = useS();
   const router = useRouter();
   const { theme: { accent } } = useTheme();
-  const [rows, setRows] = useState<{ code?: string; country: string; count: number }[]>([]);
+  const [rows, setRows] = useState<ReturnType<typeof countriesOf>>([]);
   const [loading, setLoading] = useState(true);
 
   useFocusEffect(useCallback(() => {
     loadCries().then(cries => {
-      // Keyed by ISO code, labelled by name. The name arrives from the device
-      // geocoder in the phone's language, so it is a label and never an
-      // identity: grouping on it listed Denmark twice.
-      const counts = new Map<string, { code?: string; country: string; count: number }>();
-      for (const c of cries) {
-        const code = c.countryCode?.trim().toUpperCase();
-        const key = code || c.country?.trim();
-        if (!key) continue;
-        const hit = counts.get(key);
-        if (hit) hit.count += 1;
-        else counts.set(key, { code, country: c.country?.trim() || key, count: 1 });
-      }
-      setRows([...counts.values()].sort((a, b) => b.count - a.count));
+      setRows(countriesOf(cries));
       setLoading(false);
     });
   }, []));
@@ -67,7 +57,7 @@ export default function CountriesScreen() {
       ) : (
         <FlatList
           data={rows}
-          keyExtractor={r => r.code ?? r.country}
+          keyExtractor={r => r.code ?? r.name}
           contentContainerStyle={s.list}
           ItemSeparatorComponent={() => <View style={s.sep} />}
           renderItem={({ item, index }) => (
@@ -77,7 +67,7 @@ export default function CountriesScreen() {
 
               {/* Flag + name */}
               <Text style={s.flag}>{countryFlag(item.code)}</Text>
-              <Text style={s.countryName}>{item.country}</Text>
+              <Text style={s.countryName}>{item.name}</Text>
 
               {/* Count + bar */}
               <View style={s.right}>
@@ -95,7 +85,7 @@ export default function CountriesScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const useS = themedStyles(accent => ({
   container: { flex: 1, backgroundColor: '#0d1117' },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -103,7 +93,7 @@ const s = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: '#1f2937',
   },
   backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  backTxt: { color: '#6fe0e6', fontSize: 20 },
+  backTxt: { color: accent, fontSize: 20 },
   title: { color: '#e2e8f0', fontSize: 17, fontWeight: '700' },
   subtitle: { color: TEXT_TERTIARY, fontSize: 13 },
 
@@ -117,12 +107,12 @@ const s = StyleSheet.create({
   flag: { fontSize: 28 },
   countryName: { color: '#e2e8f0', fontSize: 15, fontWeight: '600', flex: 1 },
   right: { alignItems: 'flex-end', gap: 4, width: 90 },
-  count: { color: '#6fe0e6', fontSize: 13, fontVariant: ['tabular-nums'] },
+  count: { color: accent, fontSize: 13, fontVariant: ['tabular-nums'] },
   barBg: { width: 80, height: 4, backgroundColor: '#1f2937', borderRadius: 2, overflow: 'hidden' },
-  bar: { height: 4, backgroundColor: '#6fe0e6', borderRadius: 2 },
+  bar: { height: 4, backgroundColor: accent, borderRadius: 2 },
 
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 40 },
   emptyEmoji: { opacity: 0.3 },
   emptyTitle: { color: TEXT_SECONDARY, fontSize: 17, fontWeight: '600' },
   emptySub: { color: TEXT_SECONDARY, fontSize: 13, textAlign: 'center', lineHeight: 20 },
-});
+}));

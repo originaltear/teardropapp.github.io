@@ -1,7 +1,6 @@
 import { useCallback, useState } from 'react';
-import {
-  StyleSheet, View, Text, ScrollView, TouchableOpacity,
-  TextInput, Platform, Image, Modal,
+import { View, Text, ScrollView, TouchableOpacity,
+  TextInput, Platform, Image, Modal, Switch,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,7 +14,7 @@ import { useAuth } from '../../lib/auth';
 import { getProfileStats } from '../../lib/social';
 import {
   checkAndSaveAchievements, getUnlockedAchievements,
-  getEarnedTears, setSelectedTears, ACHIEVEMENTS, getTearInfo,
+  getEarnedTears, setSelectedTears, ACHIEVEMENTS, getTearInfo, CRYSTAL_TEAR, MAX_SHOWN_TEARS,
 } from '../../lib/achievements';
 import { TearsBadge } from '../../components/TearsBadge';
 import { useAchievementToast } from '../../components/AchievementToastProvider';
@@ -30,10 +29,12 @@ import { ActionSheet } from '../../components/ActionSheet';
 import { Tear } from '../../components/EmotionIcon';
 import { AchievementIcon } from '../../components/AchievementIcon';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../../lib/colors';
+import { themedStyles, useTheme } from '../../lib/themes';
 
 // ─── Avatar ───────────────────────────────────────────────────────────────────
 
 function Avatar({ uri, size = 88 }: { uri?: string; size?: number }) {
+  const { theme: { accent } } = useTheme();
   if (uri) {
     return (
       <Image
@@ -46,7 +47,7 @@ function Avatar({ uri, size = 88 }: { uri?: string; size?: number }) {
   return (
     <View style={{
       width: size, height: size, borderRadius: size / 2,
-      backgroundColor: '#6fe0e6', alignItems: 'center', justifyContent: 'center',
+      backgroundColor: accent, alignItems: 'center', justifyContent: 'center',
     }}>
       <Tear size={size * 0.5} filled color="#0d1117" />
     </View>
@@ -62,10 +63,16 @@ function EditModal({ profile, earnedTears, selectedTears: initTears, onSave, onC
   onSave: (p: Profile, tears: string[]) => void;
   onClose: () => void;
 }) {
+  const ls = useLs();
+  const { theme: { accent } } = useTheme();
   const [name, setName] = useState(profile.displayName);
   const [bio, setBio] = useState(profile.bio);
   const [avatarUri, setAvatarUri] = useState(profile.avatarUri);
   const [chosenTears, setChosenTears] = useState<string[]>(initTears);
+  const hasCrystal = earnedTears.includes(CRYSTAL_TEAR);
+  const showsCrystal = chosenTears.includes(CRYSTAL_TEAR);
+  const earned = earnedTears.filter(t => t !== CRYSTAL_TEAR);
+  const chosenEarned = chosenTears.filter(t => t !== CRYSTAL_TEAR);
   const [saving, setSaving] = useState(false);
   const [photoMenu, setPhotoMenu] = useState(false);
 
@@ -145,11 +152,11 @@ function EditModal({ profile, earnedTears, selectedTears: initTears, onSave, onC
             />
 
             {/* Tears selector */}
-            {earnedTears.length > 0 && (
+            {earned.length > 0 && (
               <>
-                <Text style={ls.label}>My Tears <Text style={{ color: TEXT_TERTIARY }}>(choose up to 3 to display)</Text></Text>
+                <Text style={ls.label}>My Tears <Text style={{ color: TEXT_TERTIARY }}>(choose up to {MAX_SHOWN_TEARS} to display)</Text></Text>
                 <View style={ls.tearsGrid}>
-                  {earnedTears.map(tear => {
+                  {earned.map(tear => {
                     const chosen = chosenTears.includes(tear);
                     const info = getTearInfo(tear);
                     return (
@@ -158,7 +165,7 @@ function EditModal({ profile, earnedTears, selectedTears: initTears, onSave, onC
                         style={[ls.tearChip, chosen && ls.tearChipActive]}
                         onPress={() =>
                           setChosenTears(prev =>
-                            chosen ? prev.filter(t => t !== tear) : prev.length < 3 ? [...prev, tear] : prev
+                            chosen ? prev.filter(t => t !== tear) : chosenEarned.length < MAX_SHOWN_TEARS ? [...prev, tear] : prev
                           )
                         }
                         onLongPress={() => {
@@ -182,10 +189,31 @@ function EditModal({ profile, earnedTears, selectedTears: initTears, onSave, onC
                   })}
                 </View>
                 <Text style={ls.tearsHint}>Tap to select · Hold to see how you earned it</Text>
-                {chosenTears.length > 0 && (
-                  <Text style={ls.tearsPreview}>Preview: @username {chosenTears.join(' ')}</Text>
-                )}
               </>
+            )}
+
+            {/* Pro's own mark, beside the earned ones and never instead of one */}
+            {hasCrystal && (
+              <View style={ls.crystalRow}>
+                <UiIcon name="gem" size={22} color={getTearInfo(CRYSTAL_TEAR)!.color} />
+                <View style={{ flex: 1 }}>
+                  <Text style={ls.crystalTitle}>Crystal Tear</Text>
+                  <Text style={ls.crystalSub}>From Teardrop Pro. It has its own place.</Text>
+                </View>
+                <Switch
+                  value={showsCrystal}
+                  onValueChange={on => setChosenTears(prev => (on ? [...prev, CRYSTAL_TEAR] : prev.filter(t => t !== CRYSTAL_TEAR)))}
+                  trackColor={{ false: '#1f2937', true: accent }}
+                  thumbColor="#e2e8f0"
+                  accessibilityLabel="Show the Crystal Tear next to your name"
+                />
+              </View>
+            )}
+            {chosenTears.length > 0 && (
+              <View style={ls.previewRow}>
+                <Text style={ls.tearsPreview}>Next to your name:</Text>
+                <TearsBadge tears={chosenTears} />
+              </View>
             )}
           </ScrollView>
         </SafeAreaView>
@@ -208,6 +236,8 @@ function EditModal({ profile, earnedTears, selectedTears: initTears, onSave, onC
 // ─── Profile screen ────────────────────────────────────────────────────────────
 
 export default function ProfileScreen() {
+  const styles = useStyles();
+  const { theme: { accent } } = useTheme();
   const { session } = useAuth();
   const router = useRouter();
   const [profile, setProfile] = useState<Profile>(DEFAULT_PROFILE);
@@ -315,8 +345,8 @@ export default function ProfileScreen() {
     await saveProfile(updated);
     setProfile(updated);
     if (session) {
-      await setSelectedTears(session.user.id, newTears);
-      setSelectedTearsState(newTears);
+      if (await setSelectedTears(session.user.id, newTears)) setSelectedTearsState(newTears);
+      else notice('Tears not saved', 'Check your connection and try again.');
     }
     setEditOpen(false);
   }
@@ -337,10 +367,10 @@ export default function ProfileScreen() {
         <Text style={styles.headerTitle}>Profile</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <TouchableOpacity onPress={() => router.push('/stats')} style={styles.editBtn} accessibilityRole="button" accessibilityLabel="Statistics">
-            <UiIcon name="chartColumn" size={19} color="#6fe0e6" />
+            <UiIcon name="chartColumn" size={19} color={accent} />
           </TouchableOpacity>
           <TouchableOpacity onPress={() => router.push('/calendar')} style={styles.editBtn} accessibilityRole="button" accessibilityLabel="Calendar">
-            <UiIcon name="calendar" size={19} color="#6fe0e6" />
+            <UiIcon name="calendar" size={19} color={accent} />
           </TouchableOpacity>
           <TouchableOpacity onPress={openEdit} style={styles.editBtn}>
             <Text style={styles.editTxt}>Edit</Text>
@@ -407,7 +437,7 @@ export default function ProfileScreen() {
             accessibilityRole="button"
             accessibilityLabel={`Open your ${currentWrappedYear()} year in tears`}
           >
-            <UiIcon name="gift" size={26} color="#6fe0e6" />
+            <UiIcon name="gift" size={26} color={accent} />
             <View style={{ flex: 1 }}>
               <Text style={styles.wrappedTitle}>Your {currentWrappedYear()} in Tears</Text>
               <Text style={styles.wrappedSub}>Your year, wrapped up. Tap to open.</Text>
@@ -436,7 +466,7 @@ export default function ProfileScreen() {
                   : 'Opens December 1'}
               </Text>
             </View>
-            <TearProgress count={yearCount} color="#6fe0e6" size={20} />
+            <TearProgress count={yearCount} color={accent} size={20} />
           </TouchableOpacity>
         )}
 
@@ -499,7 +529,7 @@ export default function ProfileScreen() {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(accent => ({
   container: { flex: 1, backgroundColor: '#0d1117' },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -508,7 +538,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: { color: '#e2e8f0', fontSize: 26, fontWeight: '700' },
   editBtn: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: '#1f2937' },
-  editTxt: { color: '#6fe0e6', fontSize: 15, fontWeight: '600' },
+  editTxt: { color: accent, fontSize: 15, fontWeight: '600' },
   content: { paddingBottom: 48 },
   avatarSection: { alignItems: 'center', paddingVertical: 28, gap: 8 },
   displayName: { color: '#e2e8f0', fontSize: 20, fontWeight: '700' },
@@ -524,23 +554,23 @@ const styles = StyleSheet.create({
   statCell: { flex: 1, alignItems: 'center', gap: 2 },
   statValue: { color: '#e2e8f0', fontSize: 20, fontWeight: '700' },
   statLabel: { color: TEXT_TERTIARY, fontSize: 11 },
-  statTappable: { color: '#6fe0e6' },
+  statTappable: { color: accent },
   statDivider: { width: 1, height: 30, backgroundColor: '#1f2937' },
   wrappedBanner: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     marginHorizontal: 20, marginBottom: 18,
     paddingHorizontal: 16, paddingVertical: 14,
     borderRadius: 16, borderWidth: 1,
-    borderColor: '#6fe0e655', backgroundColor: '#6fe0e614',
+    borderColor: accent + '55', backgroundColor: accent + '14',
   },
   wrappedTitle: { color: '#e2e8f0', fontSize: 17, fontWeight: '700' },
   wrappedSub: { color: '#94a3b8', fontSize: 13, marginTop: 2 },
-  wrappedChevron: { color: '#6fe0e6', fontSize: 20, fontWeight: '600' },
+  wrappedChevron: { color: accent, fontSize: 20, fontWeight: '600' },
 
   section: { marginHorizontal: 20 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   sectionTitle: { color: '#94a3b8', fontSize: 13, letterSpacing: 1, textTransform: 'uppercase' },
-  sectionAction: { color: '#6fe0e6', fontSize: 13, fontWeight: '600' },
+  sectionAction: { color: accent, fontSize: 13, fontWeight: '600' },
   emptyAch: { padding: 20, alignItems: 'center' },
   emptyAchTxt: { color: TEXT_TERTIARY, fontSize: 13, textAlign: 'center' },
   badgeList: { backgroundColor: '#111827', borderRadius: 16, borderWidth: 1, borderColor: '#1f2937', overflow: 'hidden' },
@@ -548,9 +578,9 @@ const styles = StyleSheet.create({
   badgeEmoji: { width: 36, alignItems: 'center' },
   badgeName: { color: '#e2e8f0', fontSize: 15, fontWeight: '600' },
   badgeDesc: { color: TEXT_TERTIARY, fontSize: 13, marginTop: 1, fontStyle: 'italic' },
-});
+}));
 
-const ls = StyleSheet.create({
+const useLs = themedStyles(accent => ({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' },
   // The cap belongs here and not on the sheet. On the sheet it was measured
   // against this wrapper's height, so the ten per cent it gave back stayed
@@ -571,16 +601,24 @@ const ls = StyleSheet.create({
   },
   sheetTitle: { color: '#e2e8f0', fontSize: 17, fontWeight: '700' },
   cancel: { color: TEXT_TERTIARY, fontSize: 15 },
-  saveBtn: { color: '#6fe0e6', fontSize: 15, fontWeight: '700' },
+  saveBtn: { color: accent, fontSize: 15, fontWeight: '700' },
   label: { color: '#94a3b8', fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', marginTop: 8 },
   input: { backgroundColor: '#0d1117', borderWidth: 1, borderColor: '#1f2937', borderRadius: 12, padding: 12, color: '#e2e8f0', fontSize: 15, marginTop: 6 },
-  changePhotoBtn: { paddingHorizontal: 18, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: '#6fe0e6' },
-  changePhotoTxt: { color: '#6fe0e6', fontSize: 15, fontWeight: '600' },
+  changePhotoBtn: { paddingHorizontal: 18, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: accent },
+  changePhotoTxt: { color: accent, fontSize: 15, fontWeight: '600' },
   tearsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 6 },
   tearChip: { width: 52, height: 52, borderRadius: 14, borderWidth: 1, borderColor: '#1f2937', backgroundColor: '#0d1117', alignItems: 'center', justifyContent: 'center' },
   tearChipActive: { borderColor: '#f2cf6b', backgroundColor: '#f2cf6b15' },
   tearEmoji: { fontSize: 24 },
   tearCheck: { position: 'absolute', bottom: 2, right: 4 },
   tearsHint: { color: TEXT_TERTIARY, fontSize: 11, marginTop: 6 },
-  tearsPreview: { color: TEXT_TERTIARY, fontSize: 13, marginTop: 4, fontStyle: 'italic' },
-});
+  tearsPreview: { color: TEXT_TERTIARY, fontSize: 13 },
+  previewRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  crystalRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12,
+    paddingHorizontal: 14, paddingVertical: 12,
+    borderRadius: 14, borderWidth: 1, borderColor: '#1f2937', backgroundColor: '#0d1117',
+  },
+  crystalTitle: { color: '#e2e8f0', fontSize: 15, fontWeight: '600' },
+  crystalSub: { color: TEXT_TERTIARY, fontSize: 13, marginTop: 1 },
+}));

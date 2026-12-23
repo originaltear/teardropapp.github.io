@@ -7,6 +7,7 @@
  */
 
 import { createContext, useContext } from 'react';
+import { StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // ─── Theme definitions ────────────────────────────────────────────────────────
@@ -96,4 +97,23 @@ export const ThemeContext = createContext<ThemeContextValue>({
 
 export function useTheme(): ThemeContextValue {
   return useContext(ThemeContext);
+}
+
+/**
+ * A stylesheet that follows the theme: `const useS = themedStyles(accent => ({ ... }))`
+ * and then `const s = useS()` in the component. One sheet is made per colour.
+ */
+export function themedStyles<T extends StyleSheet.NamedStyles<T>>(
+  make: (accent: string) => T & StyleSheet.NamedStyles<any>,
+): () => T {
+  const made = new Map<string, T>();
+  return () => {
+    const { theme: { accent } } = useTheme();
+    let sheet = made.get(accent);
+    if (!sheet) {
+      sheet = StyleSheet.create(make(accent)) as T;
+      made.set(accent, sheet);
+    }
+    return sheet;
+  };
 }

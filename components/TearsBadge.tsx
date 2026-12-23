@@ -10,7 +10,7 @@
  * and not the teardrop artwork — a motif inside a drop is unreadable that small.
  */
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
-import { getTearInfo } from '../lib/achievements';
+import { getTearInfo, shownTears } from '../lib/achievements';
 import { UiIcon } from './UiIcon';
 import { notice } from '../lib/dialogs';
 
@@ -19,7 +19,8 @@ interface Props {
 }
 
 export function TearsBadge({ tears }: Props) {
-  if (!tears || tears.length === 0) return null;
+  const shown = shownTears(tears);
+  if (shown.length === 0) return null;
 
   function handlePress(tear: string) {
     const info = getTearInfo(tear);
@@ -30,7 +31,7 @@ export function TearsBadge({ tears }: Props) {
 
   return (
     <View style={s.row}>
-      {tears.slice(0, 3).map((tear, i) => {
+      {shown.map((tear, i) => {
         const info = getTearInfo(tear);
         return (
           <TouchableOpacity

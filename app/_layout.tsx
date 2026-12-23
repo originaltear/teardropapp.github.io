@@ -13,7 +13,9 @@ import { checkForUpdate } from '../lib/update-check';
 import { loadFeatures } from '../lib/flags';
 import { setAudioModeAsync } from 'expo-audio';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
-import { initPurchases, syncCrystalTear, invalidatePremiumCache } from '../lib/purchases';
+import {
+  initPurchases, syncCrystalTear, invalidatePremiumCache, lastKnownPro, proStatus, onProChange,
+} from '../lib/purchases';
 import { initAds } from '../lib/ads';
 import { ThemeContext, loadSavedTheme, saveTheme, DEFAULT_THEME, type ThemeDef } from '../lib/themes';
 import { AchievementToastProvider } from '../components/AchievementToastProvider';
@@ -77,15 +79,14 @@ function RootNav() {
 
   // ── RevenueCat init + Crystal Tear sync ──────────────────────────────────
   useEffect(() => {
+    if (loading) return;   // not known yet who this is
+    initPurchases(session?.user.id ?? null).catch(() => {});
     if (session?.user.id) {
-      initPurchases(session.user.id);
       // Defer Crystal Tear sync — not critical for startup, runs in background
       const t = setTimeout(() => syncCrystalTear(session!.user.id), 3000);
       return () => clearTimeout(t);
-    } else {
-      initPurchases();
     }
-  }, [session?.user.id]);
+  }, [session?.user.id, loading]);
 
   // ── Backfill missing countries ────────────────────────────────────────────
   // Deferred well past startup: this is repair work on old rows, it competes
@@ -262,55 +263,42 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
 function ThemedApp() {
   const [theme, setThemeState] = useState<ThemeDef>(DEFAULT_THEME);
   const currentUserIdRef = useRef<string | null>(null);
+  // Counts up on every change, so a slow answer never undoes a newer one.
+  const turnRef = useRef(0);
+
+  // A Pro colour is put back at once if this person had Pro when we last knew
+  // for sure, and is only taken away when Pro is certain to have ended.
+  async function showSavedTheme(uid: string | null) {
+    const turn = ++turnRef.current;
+    const show = (t: ThemeDef) => { if (turnRef.current === turn) setThemeState(t); };
+    if (!uid) { show(DEFAULT_THEME); return; }
+    const saved = await loadSavedTheme(uid);
+    if (!saved.premium) { show(saved); return; }
+    if (await lastKnownPro(uid)) show(saved);
+    const pro = await proStatus();
+    if (pro !== null) show(pro ? saved : DEFAULT_THEME);
+  }
 
   useEffect(() => {
-    // Parallelise session + default theme load — both are fast local/cached reads
-    Promise.all([
-      supabase.auth.getSession(),
-      loadSavedTheme(), // load global key first for instant default
-    ]).then(async ([{ data: { session } }, globalTheme]) => {
-      const uid = session?.user.id ?? null;
-      currentUserIdRef.current = uid;
-      if (uid) {
-        const saved = await loadSavedTheme(uid);
-        if (saved.premium) {
-          // Verify premium before applying a premium theme
-          const { data } = await supabase.from('profiles').select('is_premium').eq('id', uid).single();
-          setThemeState(data?.is_premium === true ? saved : DEFAULT_THEME);
-        } else {
-          setThemeState(saved);
-        }
-      } else {
-        setThemeState(globalTheme);
-      }
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      currentUserIdRef.current = session?.user.id ?? null;
+      showSavedTheme(currentUserIdRef.current);
     });
 
-    // Reset / reload theme when account switches
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        const uid = session?.user.id ?? null;
-        currentUserIdRef.current = uid;
+    // Reset / reload theme when account switches. Never awaited in here:
+    // Supabase holds its lock while this runs.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      currentUserIdRef.current = session?.user.id ?? null;
+      if (event === 'SIGNED_OUT' || event === 'SIGNED_IN') setTimeout(invalidatePremiumCache, 0);
+    });
+    // Also when Pro starts or ends.
+    const stop = onProChange(() => { showSavedTheme(currentUserIdRef.current); });
 
-        if (event === 'SIGNED_OUT') {
-          invalidatePremiumCache();
-          setThemeState(DEFAULT_THEME);
-        } else if (event === 'SIGNED_IN' && uid) {
-          invalidatePremiumCache();
-          const saved = await loadSavedTheme(uid);
-          if (saved.premium) {
-            const { data } = await supabase.from('profiles').select('is_premium').eq('id', uid).single();
-            setThemeState(data?.is_premium === true ? saved : DEFAULT_THEME);
-          } else {
-            setThemeState(saved);
-          }
-        }
-      }
-    );
-
-    return () => subscription.unsubscribe();
+    return () => { subscription.unsubscribe(); stop(); };
   }, []);
 
   function setTheme(t: ThemeDef) {
+    turnRef.current += 1;
     setThemeState(t);
     saveTheme(t, currentUserIdRef.current ?? undefined);
   }

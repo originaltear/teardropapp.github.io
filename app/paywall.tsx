@@ -1,14 +1,14 @@
 /**
- * Paywall screen — /paywall
- * Opens as a modal from Settings or when a premium feature is tapped.
+ * Teardrop Pro: /paywall
+ * Opens as a modal from Settings, Statistics or when something in Pro is tapped.
  *
- * Platform-specific: iOS + Android — billing copy and store wording adapt to
- * the active platform (App Store on iOS, Google Play on Android).
+ * Billing copy and store wording adapt to the platform (App Store on iOS,
+ * Google Play on Android).
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView,
+  View, Text, TouchableOpacity, ScrollView,
   ActivityIndicator, Platform, Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,10 +17,11 @@ import {
   getPlans, purchasePlan, restorePurchases,
   PRODUCT_IDS, type PlanOption,
 } from '../lib/purchases';
-import { useTheme } from '../lib/themes';
+import { useAuth } from '../lib/auth';
+import { THEMES, themedStyles, useTheme } from '../lib/themes';
 import { PressableScale } from '../components/PressableScale';
 import { UiIcon } from '../components/UiIcon';
-import { TEXT_TERTIARY } from '../lib/colors';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 import { done, notice } from '../lib/dialogs';
 
 // Store name shown in the billing disclosure — must match the platform the
@@ -38,157 +39,200 @@ const TERMS_URL = 'https://teardropapp.com/terms.html';
 const PRIVACY_URL = 'https://teardropapp.com/privacy-policy.html';
 
 const PERKS = [
-  { icon: 'ban', label: 'Ad-free experience' },
-  { icon: 'gem', label: 'Crystal Tear emblem' },
-  { icon: 'chartColumn', label: 'Pro Analytics' },
-  { icon: 'palette', label: 'Themes: Crimson, Forest, Dusk' },
-  { icon: 'mic', label: 'Voice notes up to 5 minutes' },
+  { icon: 'ban', label: 'No ads', detail: 'Anywhere in the app' },
+  { icon: 'chartColumn', label: 'Deeper statistics', detail: 'Your places, hours, weekdays, trends and more' },
+  { icon: 'mic', label: 'Longer voice notes', detail: 'Up to 5 minutes instead of 1' },
+  { icon: 'palette', label: 'Themes', detail: 'Crimson, Forest and Dusk' },
+  { icon: 'gem', label: 'Crystal Tear', detail: "A supporter's mark next to your name" },
 ];
 
+const PRO_THEMES = THEMES.filter(t => t.premium);
+
 export default function PaywallScreen() {
+  const s = useS();
   const router = useRouter();
+  const { session } = useAuth();
   const { theme: { accent } } = useTheme();
   const [plans, setPlans]         = useState<PlanOption[]>([]);
   const [selected, setSelected]   = useState<string>(PRODUCT_IDS.yearly);
   const [loading, setLoading]     = useState(true);
   const [purchasing, setPurchasing] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const busy = useRef(false);   // a second tap can land before the button is disabled
 
-  useEffect(() => {
-    getPlans()
-      .then(p => { setPlans(p); })
-      .catch(() => { setPlans([]); })
-      .finally(() => { setLoading(false); });
+  const loadPlans = useCallback(async () => {
+    setLoading(true);
+    const found = await getPlans();
+    setPlans(found);
+    setSelected(now => (found.some(p => p.identifier === now) ? now : found[0]?.identifier ?? now));
+    setLoading(false);
   }, []);
+
+  useEffect(() => { loadPlans(); }, [loadPlans]);
+
+  function close() {
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)/');
+  }
 
   async function handlePurchase() {
     const plan = plans.find(p => p.identifier === selected);
-    if (!plan) return;
+    if (!plan || busy.current) return;
+    busy.current = true;
     setPurchasing(true);
     const result = await purchasePlan(plan);
     setPurchasing(false);
+    busy.current = false;
     if (result === 'success') {
-      await notice('Welcome to Teardrop Pro!', 'Your Crystal Tear has been unlocked.', { icon: 'gem', button: 'Nice!' });
-      router.back();
+      await notice('Thank you!', 'You have Teardrop Pro now. Your Crystal Tear is next to your name, and the themes are in Settings.', { icon: 'gem', button: 'Nice!' });
+      close();
+    } else if (result === 'pending') {
+      await notice('Almost there', 'The store is still confirming your purchase. Pro turns on by itself when that is done.', { icon: 'clock' });
+      close();
     } else if (result === 'error') {
       notice('Purchase failed', 'Something went wrong. Please try again.');
     }
-    // 'cancelled' — do nothing
+    // 'cancelled': do nothing
   }
 
   async function handleRestore() {
+    if (busy.current) return;
+    busy.current = true;
     setRestoring(true);
-    const hasPro = await restorePurchases();
+    const result = await restorePurchases();
     setRestoring(false);
-    if (hasPro) {
-      router.back();
-      done('Your Pro subscription is restored');
+    busy.current = false;
+    if (result === 'restored') {
+      close();
+      done('Teardrop Pro is restored');
+    } else if (result === 'nothing') {
+      notice('Nothing to restore', 'No purchases were found for this account.');
     } else {
-      notice('Nothing to restore', 'No active purchases found for this account.');
+      notice('Could not restore', "The store can't be reached right now. Check your connection and try again.", { icon: 'wifiOff' });
     }
   }
 
   return (
     <SafeAreaView style={s.container} edges={['top', 'bottom']}>
 
-      {/* Close */}
-      <TouchableOpacity style={s.closeBtn} onPress={() => router.back()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Close">
+      <TouchableOpacity style={s.closeBtn} onPress={close} activeOpacity={0.7} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close">
         <UiIcon name="x" size={18} color="#94a3b8" />
       </TouchableOpacity>
 
       <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
 
-        {/* Hero */}
-        <View style={s.crown}><UiIcon name="gem" size={64} color="#6fe0e6" strokeWidth={1.5} /></View>
+        <View style={s.gem}><UiIcon name="gem" size={48} color={accent} strokeWidth={1.5} /></View>
         <Text style={s.heroTitle}>Teardrop Pro</Text>
-        <Text style={s.heroSub}>Everything you need to go deeper.</Text>
+        <Text style={s.heroSub}>
+          Teardrop is made by one person. Pro helps keep it going, and you get a few extras as a thank you.
+        </Text>
 
-        {/* Perks */}
         <View style={s.perksCard}>
           {PERKS.map(p => (
             <View key={p.label} style={s.perkRow}>
-              <UiIcon name={p.icon} size={19} color="#6fe0e6" />
-              <Text style={s.perkLabel}>{p.label}</Text>
+              <UiIcon name={p.icon} size={20} color={accent} />
+              <View style={{ flex: 1 }}>
+                <Text style={s.perkLabel}>{p.label}</Text>
+                <Text style={s.perkDetail}>{p.detail}</Text>
+              </View>
+              {p.icon === 'palette' && (
+                <View style={s.dots}>
+                  {PRO_THEMES.map(t => <View key={t.id} style={[s.dot, { backgroundColor: t.accent }]} />)}
+                </View>
+              )}
             </View>
           ))}
         </View>
+        <Text style={s.freeNote}>Logging, the map, friends and Year in Tears are free for everyone.</Text>
 
-        {/* Plans */}
         {loading ? (
           <ActivityIndicator color={accent} style={{ marginVertical: 32 }} />
-        ) : (
-          <View style={s.plans}>
-            {plans.map(plan => {
-              const sel = selected === plan.identifier;
-              return (
-                <TouchableOpacity
-                  key={plan.identifier}
-                  style={[s.planCard, sel && { borderColor: accent, backgroundColor: accent + '08' }]}
-                  onPress={() => setSelected(plan.identifier)}
-                  activeOpacity={0.8}
-                >
-                  {plan.badge && (
-                    <View style={s.badge}>
-                      <Text style={s.badgeTxt}>{plan.badge}</Text>
-                    </View>
-                  )}
-                  <View style={s.planLeft}>
-                    <View style={[s.radio, sel && { borderColor: accent }]}>
-                      {sel && <View style={[s.radioDot, { backgroundColor: accent }]} />}
-                    </View>
-                    <Text style={[s.planTitle, sel && s.planTitleActive]}>{plan.title}</Text>
-                  </View>
-                  <View style={s.planRight}>
-                    <Text style={[s.planPrice, sel && { color: accent }]}>{plan.price}</Text>
-                    <Text style={s.planPeriod}>{plan.period}</Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
+        ) : plans.length === 0 ? (
+          <View style={s.unavailable}>
+            <Text style={s.unavailableTitle}>Pro isn't available right now</Text>
+            <Text style={s.unavailableTxt}>The prices couldn't be loaded from {STORE_NAME}. Check your connection and try again.</Text>
+            <TouchableOpacity style={s.retry} onPress={loadPlans} activeOpacity={0.8} accessibilityRole="button">
+              <Text style={s.retryTxt}>Try again</Text>
+            </TouchableOpacity>
           </View>
+        ) : (
+          <>
+            <View style={s.plans}>
+              {plans.map(plan => {
+                const sel = selected === plan.identifier;
+                return (
+                  <TouchableOpacity
+                    key={plan.identifier}
+                    style={[s.planCard, sel && s.planCardActive]}
+                    onPress={() => setSelected(plan.identifier)}
+                    activeOpacity={0.8}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: sel }}
+                    accessibilityLabel={`${plan.title}, ${plan.price} ${plan.period}`}
+                  >
+                    {plan.badge && (
+                      <View style={s.badge}>
+                        <Text style={s.badgeTxt}>{plan.badge}</Text>
+                      </View>
+                    )}
+                    <View style={s.planLeft}>
+                      <View style={[s.radio, sel && { borderColor: accent }]}>
+                        {sel && <View style={s.radioDot} />}
+                      </View>
+                      <Text style={[s.planTitle, sel && s.planTitleActive]}>{plan.title}</Text>
+                    </View>
+                    <View style={s.planRight}>
+                      <Text style={[s.planPrice, sel && { color: accent }]}>{plan.price}</Text>
+                      <Text style={s.planPeriod}>{plan.period}</Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {session ? (
+              <PressableScale
+                style={[s.cta, purchasing && { opacity: 0.6 }]}
+                onPress={handlePurchase}
+                disabled={purchasing}
+              >
+                {purchasing
+                  ? <ActivityIndicator color="#0d1117" />
+                  : <Text style={s.ctaTxt}>Get Pro</Text>}
+              </PressableScale>
+            ) : (
+              // Pro belongs to an account. Bought as a guest, it would belong to nobody.
+              <PressableScale style={s.cta} onPress={() => router.push('/(auth)/login')}>
+                <Text style={s.ctaTxt}>Sign in to get Pro</Text>
+              </PressableScale>
+            )}
+
+            <Text style={s.legalNote}>
+              Prices are shown in your local currency. Payment is charged to your {STORE_NAME} account at confirmation
+              of purchase. Subscriptions auto-renew unless cancelled at least 24 hours before the
+              end of the current period. Manage or cancel anytime in your account settings.
+            </Text>
+
+            {/* Legal links — required by App Store Review Guideline 3.1.2 */}
+            <View style={s.legalLinks}>
+              <TouchableOpacity onPress={() => Linking.openURL(TERMS_URL)} activeOpacity={0.7}>
+                <Text style={s.legalLink}>Terms of Use</Text>
+              </TouchableOpacity>
+              <Text style={s.legalDot}>·</Text>
+              <TouchableOpacity onPress={() => Linking.openURL(PRIVACY_URL)} activeOpacity={0.7}>
+                <Text style={s.legalLink}>Privacy Policy</Text>
+              </TouchableOpacity>
+            </View>
+          </>
         )}
 
-        {/* CTA */}
-        <PressableScale
-          style={[s.cta, { backgroundColor: accent }, purchasing && { opacity: 0.6 }]}
-          onPress={handlePurchase}
-          disabled={purchasing || loading}
-        >
-          {purchasing
-            ? <ActivityIndicator color="#0d1117" />
-            : <Text style={s.ctaTxt}>Get Pro</Text>}
-        </PressableScale>
-
-        {/* Platform-specific store line */}
-        <Text style={s.storeLine}>
-          {Platform.OS === 'ios'
-            ? 'Billed securely through the App Store'
-            : 'Billed securely through Google Play'}
-        </Text>
-
-        <Text style={s.legalNote}>
-          Prices are shown in your local currency. Payment is charged to your {STORE_NAME} account at confirmation
-          of purchase. Subscriptions auto-renew unless cancelled at least 24 hours before the
-          end of the current period. Manage or cancel anytime in your account settings.
-        </Text>
-
-        {/* Legal links — required by App Store Review Guideline 3.1.2 */}
-        <View style={s.legalLinks}>
-          <TouchableOpacity onPress={() => Linking.openURL(TERMS_URL)} activeOpacity={0.7}>
-            <Text style={s.legalLink}>Terms of Use</Text>
+        {session && (
+          <TouchableOpacity onPress={handleRestore} disabled={restoring} activeOpacity={0.7} accessibilityRole="button">
+            {restoring
+              ? <ActivityIndicator color={TEXT_TERTIARY} />
+              : <Text style={s.restoreTxt}>Restore purchases</Text>}
           </TouchableOpacity>
-          <Text style={s.legalDot}>·</Text>
-          <TouchableOpacity onPress={() => Linking.openURL(PRIVACY_URL)} activeOpacity={0.7}>
-            <Text style={s.legalLink}>Privacy Policy</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Restore */}
-        <TouchableOpacity onPress={handleRestore} disabled={restoring} activeOpacity={0.7}>
-          {restoring
-            ? <ActivityIndicator color="#4a5568" />
-            : <Text style={s.restoreTxt}>Restore purchases</Text>}
-        </TouchableOpacity>
+        )}
 
       </ScrollView>
     </SafeAreaView>
@@ -197,7 +241,7 @@ export default function PaywallScreen() {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const s = StyleSheet.create({
+const useS = themedStyles(accent => ({
   container: { flex: 1, backgroundColor: '#0d1117' },
   scroll: { paddingHorizontal: 24, paddingBottom: 40, alignItems: 'center' },
 
@@ -208,32 +252,44 @@ const s = StyleSheet.create({
     backgroundColor: '#1f2937', alignItems: 'center', justifyContent: 'center',
   },
 
-  crown: { marginTop: 4, marginBottom: 12 },
-  heroTitle: { color: '#e2e8f0', fontSize: 30, fontWeight: '800', marginBottom: 6 },
-  heroSub: { color: TEXT_TERTIARY, fontSize: 15, marginBottom: 28, textAlign: 'center' },
+  gem: { marginBottom: 8 },
+  heroTitle: { color: '#e2e8f0', fontSize: 26, fontWeight: '800', marginBottom: 8 },
+  heroSub: { color: TEXT_SECONDARY, fontSize: 15, lineHeight: 22, marginBottom: 20, textAlign: 'center' },
 
   perksCard: {
     width: '100%',
     backgroundColor: '#111827',
     borderRadius: 16, borderWidth: 1, borderColor: '#1f2937',
-    paddingVertical: 8, paddingHorizontal: 20, marginBottom: 24,
-    gap: 4,
+    paddingVertical: 6, paddingHorizontal: 18, marginBottom: 12,
   },
-  perkRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
-  perkLabel: { flex: 1, color: '#94a3b8', fontSize: 15 },
+  perkRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 9 },
+  perkLabel: { color: '#e2e8f0', fontSize: 15, fontWeight: '600' },
+  perkDetail: { color: TEXT_SECONDARY, fontSize: 13, marginTop: 1 },
+  dots: { flexDirection: 'row', gap: 6 },
+  dot: { width: 14, height: 14, borderRadius: 7 },
+  freeNote: { color: TEXT_TERTIARY, fontSize: 13, lineHeight: 18, textAlign: 'center', marginBottom: 24 },
 
-  plans: { width: '100%', gap: 10, marginBottom: 24 },
+  unavailable: { alignItems: 'center', gap: 6, marginBottom: 24, paddingHorizontal: 8 },
+  unavailableTitle: { color: '#e2e8f0', fontSize: 15, fontWeight: '700' },
+  unavailableTxt: { color: TEXT_SECONDARY, fontSize: 13, lineHeight: 19, textAlign: 'center' },
+  retry: {
+    marginTop: 10, paddingHorizontal: 22, paddingVertical: 11,
+    borderRadius: 14, borderWidth: 1, borderColor: accent,
+  },
+  retryTxt: { color: accent, fontSize: 15, fontWeight: '700' },
+
+  plans: { width: '100%', gap: 10, marginBottom: 20 },
   planCard: {
     width: '100%', flexDirection: 'row', alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#111827', borderRadius: 14,
     borderWidth: 1.5, borderColor: '#1f2937',
-    paddingHorizontal: 18, paddingVertical: 16,
+    paddingHorizontal: 18, paddingVertical: 14,
   },
-  planCardActive: { borderColor: '#6fe0e6', backgroundColor: '#6fe0e608' },
+  planCardActive: { borderColor: accent, backgroundColor: accent + '08' },
   badge: {
     position: 'absolute', top: -10, right: 16,
-    backgroundColor: '#6fe0e6', borderRadius: 8,
+    backgroundColor: accent, borderRadius: 8,
     paddingHorizontal: 8, paddingVertical: 3,
   },
   badgeTxt: { color: '#0d1117', fontSize: 11, fontWeight: '800' },
@@ -243,26 +299,20 @@ const s = StyleSheet.create({
     borderWidth: 2, borderColor: '#374151',
     alignItems: 'center', justifyContent: 'center',
   },
-  radioActive: { borderColor: '#6fe0e6' },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#6fe0e6' },
+  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: accent },
   planTitle: { color: '#94a3b8', fontSize: 17, fontWeight: '600' },
   planTitleActive: { color: '#e2e8f0' },
   planRight: { alignItems: 'flex-end' },
   planPrice: { color: '#94a3b8', fontSize: 17, fontWeight: '700' },
-  planPriceActive: { color: '#6fe0e6' },
   planPeriod: { color: TEXT_TERTIARY, fontSize: 11, fontVariant: ['tabular-nums'] },
 
   cta: {
-    width: '100%', backgroundColor: '#6fe0e6',
-    borderRadius: 16, paddingVertical: 18,
-    alignItems: 'center', marginBottom: 16,
+    width: '100%', backgroundColor: accent,
+    borderRadius: 16, paddingVertical: 17,
+    alignItems: 'center', marginBottom: 14,
   },
   ctaTxt: { color: '#0d1117', fontSize: 17, fontWeight: '800' },
 
-  storeLine: {
-    color: TEXT_TERTIARY, fontSize: 13, textAlign: 'center',
-    fontWeight: '500', marginBottom: 12,
-  },
   legalNote: {
     color: TEXT_TERTIARY, fontSize: 11, textAlign: 'center',
     lineHeight: 16, marginBottom: 12, paddingHorizontal: 8,
@@ -271,7 +321,7 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     gap: 8, marginBottom: 16,
   },
-  legalLink: { color: '#6fe0e6', fontSize: 13, fontWeight: '600' },
+  legalLink: { color: accent, fontSize: 13, fontWeight: '600' },
   legalDot: { color: TEXT_TERTIARY, fontSize: 13 },
   restoreTxt: { color: TEXT_TERTIARY, fontSize: 15, fontWeight: '500', paddingVertical: 8 },
-});
+}));

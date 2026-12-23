@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, TextInput,
+  View, Text, TouchableOpacity, TextInput,
   ScrollView, ActivityIndicator,
   Image, Keyboard, Platform,
 } from 'react-native';
@@ -30,8 +30,8 @@ import { getDefaultCryVisibility, rememberedCryVisibility, getCloseFriends } fro
 import { checkAndSaveAchievements } from '../lib/achievements';
 import { useAchievementToast } from '../components/AchievementToastProvider';
 import { useAuth } from '../lib/auth';
-import { useTheme } from '../lib/themes';
-import { checkPremium } from '../lib/purchases';
+import { useTheme, themedStyles } from '../lib/themes';
+import { usePro } from '../lib/purchases';
 import { PressableScale } from '../components/PressableScale';
 import { tapLight, tapMedium, selection, success, warning } from '../lib/haptics';
 import { pushMoment } from '../lib/push-ask';
@@ -77,6 +77,7 @@ const VOICE_SECONDS = { free: 60, pro: 5 * 60 };
 // ─── Log Cry screen ───────────────────────────────────────────────────────────
 
 export default function LogCryScreen() {
+  const styles = useStyles();
   const router = useRouter();
   const { session } = useAuth();
   const { theme: { accent } } = useTheme();
@@ -263,8 +264,7 @@ export default function LogCryScreen() {
     const hide = Keyboard.addListener('keyboardDidHide', () => setTyping(false));
     return () => { show.remove(); hide.remove(); };
   }, []);
-  const [pro, setPro] = useState(false);
-  useEffect(() => { checkPremium().then(setPro).catch(() => {}); }, []);
+  const pro = usePro() === true;
   const maxSecs = pro ? VOICE_SECONDS.pro : VOICE_SECONDS.free;
   const [ranOut, setRanOut] = useState(false);
   const tooLong = isRecording && (recorderState.durationMillis ?? 0) >= maxSecs * 1000;
@@ -880,7 +880,7 @@ export default function LogCryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(accent => ({
   container: { flex: 1, backgroundColor: '#0d1117' },
 
   header: {
@@ -1027,9 +1027,9 @@ const styles = StyleSheet.create({
 
   footer: { padding: 20, paddingTop: 12, gap: 12, borderTopWidth: 1, borderTopColor: '#1f2937' },
   saveBtn: {
-    backgroundColor: '#6fe0e6', borderRadius: 14,
+    backgroundColor: accent, borderRadius: 14,
     paddingVertical: 16, alignItems: 'center',
   },
   saveBtnDisabled: { opacity: 0.4 },
   saveTxt: { color: '#0d1117', fontSize: 17, fontWeight: '700' },
-});
+}));

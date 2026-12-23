@@ -10,6 +10,7 @@
 import { useRef } from 'react';
 import { Text, View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { selection } from '../lib/haptics';
+import { useTheme } from '../lib/themes';
 import { type } from '../lib/type';
 import { Sheet } from './Sheet';
 import { UiIcon } from './UiIcon';
@@ -30,6 +31,7 @@ export function ActionSheet({ visible, onClose, title, subtitle, actions }: {
   subtitle?: string;
   actions: SheetAction[];
 }) {
+  const { theme: { accent } } = useTheme();
   const picked = useRef<(() => void) | null>(null);
 
   // The choice waits until the menu is gone, so it can open something itself.
@@ -58,7 +60,7 @@ export function ActionSheet({ visible, onClose, title, subtitle, actions }: {
               key={a.label} style={s.row} onPress={() => choose(a)} activeOpacity={0.7}
               accessibilityRole="button" accessibilityLabel={a.hint ? `${a.label}, ${a.hint}` : a.label}
             >
-              <UiIcon name={a.icon} size={21} color={a.destructive ? color : '#6fe0e6'} />
+              <UiIcon name={a.icon} size={21} color={a.destructive ? color : accent} />
               <View style={s.rowText}>
                 <Text style={[s.label, { color }]}>{a.label}</Text>
                 {a.hint ? <Text style={s.hint}>{a.hint}</Text> : null}

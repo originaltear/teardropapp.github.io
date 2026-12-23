@@ -11,6 +11,7 @@ import {
   subscribeDialogs, currentDialog, currentDone, closeDialog, clearDone, type Dialog, type Done,
 } from '../lib/dialogs';
 import { useReduceMotion } from '../lib/reduce-motion';
+import { useTheme } from '../lib/themes';
 import { TEXT_PRIMARY, TEXT_SECONDARY } from '../lib/colors';
 import { type } from '../lib/type';
 import { Sheet } from './Sheet';
@@ -30,6 +31,7 @@ export function DialogHost() {
 }
 
 function DialogSheet({ dialog }: { dialog: Dialog }) {
+  const { theme: { accent } } = useTheme();
   const [open, setOpen] = useState(true);
   // Leaving any other way than the button is a no.
   const answer = useRef(false);
@@ -41,14 +43,14 @@ function DialogSheet({ dialog }: { dialog: Dialog }) {
       onClosed={() => closeDialog(dialog.id, answer.current)}
     >
       <ScrollView style={s.scroll} contentContainerStyle={s.body} bounces={false}>
-        <View style={[s.circle, dialog.destructive && s.circleRed]}>
-          <UiIcon name={dialog.icon} size={26} color={dialog.destructive ? '#ef4444' : '#6fe0e6'} />
+        <View style={[s.circle, { backgroundColor: accent + '24' }, dialog.destructive && s.circleRed]}>
+          <UiIcon name={dialog.icon} size={26} color={dialog.destructive ? '#ef4444' : accent} />
         </View>
         <Text style={s.title} accessibilityRole="header">{dialog.title}</Text>
         {dialog.message ? <Text style={s.message}>{dialog.message}</Text> : null}
       </ScrollView>
       <TouchableOpacity
-        style={[s.button, dialog.destructive && s.buttonRed]}
+        style={[s.button, { backgroundColor: accent }, dialog.destructive && s.buttonRed]}
         onPress={() => { answer.current = true; setOpen(false); }}
         disabled={!open} activeOpacity={0.85} accessibilityRole="button"
       >
@@ -68,6 +70,7 @@ function DialogSheet({ dialog }: { dialog: Dialog }) {
 
 function DoneMessage({ message }: { message: Done }) {
   const insets = useSafeAreaInsets();
+  const { theme: { accent } } = useTheme();
   const reduceMotion = useReduceMotion();
   const shown = useRef(new Animated.Value(0)).current;
 
@@ -94,7 +97,7 @@ function DoneMessage({ message }: { message: Done }) {
         accessibilityLiveRegion="polite"
         pointerEvents="none"
       >
-        <UiIcon name="check" size={20} color="#6fe0e6" />
+        <UiIcon name="check" size={20} color={accent} />
         <Text style={s.doneTxt}>{message.text}</Text>
       </Animated.View>
     </View>
@@ -113,7 +116,7 @@ const s = StyleSheet.create({
   body: { alignItems: 'center', paddingTop: 4, paddingBottom: 18 },
   circle: {
     width: 56, height: 56, borderRadius: 28, marginBottom: 16,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(111,224,230,0.14)',
+    alignItems: 'center', justifyContent: 'center',
   },
   circleRed: { backgroundColor: 'rgba(239,68,68,0.14)' },
   title: { color: TEXT_PRIMARY, fontSize: type.subhead, fontWeight: '700', textAlign: 'center' },
@@ -122,7 +125,7 @@ const s = StyleSheet.create({
   },
   button: {
     minHeight: 50, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 16,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: '#6fe0e6',
+    alignItems: 'center', justifyContent: 'center',
   },
   // A shade darker than the icon, so the white label reads at 4.8:1.
   buttonRed: { backgroundColor: '#dc2626' },

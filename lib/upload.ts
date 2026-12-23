@@ -44,7 +44,13 @@ export async function uploadLocalFile(
       setTimeout(() => reject(new Error(`upload timed out after ${timeoutMs}ms`)), timeoutMs),
     );
     const { error } = await Promise.race([
-      supabase.storage.from(bucket).upload(path, bytes, { contentType, upsert: true }),
+      supabase.storage.from(bucket).upload(path, bytes, {
+        contentType,
+        upsert: true,
+        // How long copies along the way may keep serving a file after it is
+        // gone. An hour is the default; a photo someone just hid cannot wait.
+        cacheControl: bucket === 'cry-media' ? '60' : '3600',
+      }),
       timeout,
     ]);
     if (error) throw error;

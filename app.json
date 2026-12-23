@@ -144,6 +144,12 @@
         "projectId": "6983c0e9-26de-4056-b0f5-5cef62d50bc3"
       }
     },
-    "owner": "ishaq0000"
+    "owner": "ishaq0000",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/6983c0e9-26de-4056-b0f5-5cef62d50bc3"
+    }
   }
 }

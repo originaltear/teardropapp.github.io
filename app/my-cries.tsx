@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { loadCries, deleteCry, deleteCries, updateCriesVisibility, Cry } from '../lib/storage';
+import { loadCries, withEarly, deleteCry, deleteCries, updateCriesVisibility, Cry } from '../lib/storage';
 import { isQuickLog } from '../lib/quick-log';
 import { TagPills } from '../components/TagPills';
 import {
@@ -125,7 +125,7 @@ export default function MyCriesScreen() {
   // False until the first answer, so an unread list is not called empty.
   const [loaded, setLoaded] = useState(false);
   useFocusEffect(useCallback(() => {
-    loadCries().then(c => { setCries(c); setLoaded(true); });
+    loadCries(early => { setCries(p => withEarly(p, early)); setLoaded(true); }).then(c => { setCries(c); setLoaded(true); });
   }, []));
 
   const quickCount = useMemo(() => cries.filter(isQuickLog).length, [cries]);

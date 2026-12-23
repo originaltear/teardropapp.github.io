@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  saveCry, loadCries, syncLocalToSupabase, updateCry, deleteCry, getOwnCry, getWaitingMedia, clearCriesCache,
+  saveCry, loadCries, syncLocalToSupabase, updateCry, deleteCry, getOwnCry, getWaitingMedia, clearCriesCache, withEarly,
 } from '../lib/storage';
 import { uploadLocalFile, findLocalFile } from '../lib/upload';
 import { supabase } from '../lib/supabase';
@@ -296,6 +296,28 @@ describe('without a connection', () => {
     noAnswer();
     await saveCry(fresh);
     expect((await loadCries()).map(c => c.id)).toEqual([fresh.id, old.id]);
+  });
+
+  test('what is on the phone is shown before the server has given up', async () => {
+    server();
+    const old = cryAt(2026, 5, 1);
+    await saveCry(old);
+    await loadCries();
+    let answer: (v: any) => void = () => {};
+    from.mockImplementation(() => {
+      const q: any = { select: () => q, eq: () => q, order: () => new Promise(r => { answer = r; }) };
+      return q;
+    });
+    const early = await new Promise<any[]>(shown => { loadCries(shown).catch(() => {}); });
+    expect(early.map(c => c.id)).toEqual([old.id]);
+    answer({ data: [], error: null });
+  });
+
+  test('an early list never replaces something newer on screen', () => {
+    const a = cryAt(2026, 5, 1), b = cryAt(2026, 5, 2);
+    const edited = { ...a, note: 'new' };
+    expect(withEarly([edited], [a])).toEqual([edited]);
+    expect(withEarly([edited], [b, a])).toEqual([b, a]);
   });
 
   test('also when the login has expired and cannot be renewed', async () => {

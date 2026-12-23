@@ -10,7 +10,7 @@ import * as Location from 'expo-location';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from 'expo-router';
-import { loadCries, Cry } from '../../lib/storage';
+import { loadCries, withEarly, Cry } from '../../lib/storage';
 import { requestPermission } from '../../lib/permission-queue';
 import { emotionById, isQuickEmotion } from '../../lib/emotions';
 import { getMapCries, MapFilter, SocialCry } from '../../lib/social';
@@ -367,7 +367,9 @@ export default function MapScreen() {
 
   const reloadCries = useCallback(() => {
     const onErr = (e: unknown) => console.warn('[map] load cries failed:', e);
-    const fetchFor = (f: MapFilter) => (session && f !== 'mine' ? getMapCries(f) : loadCries());
+    const fetchFor = (f: MapFilter) => (session && f !== 'mine' ? getMapCries(f) : loadCries(early => {
+      if (mapFilterRef.current === 'mine') setCries(p => withEarly(p as Cry[], early));
+    }));
     const cached = criesByFilter.current[mapFilter];
     if (cached) setCries(cached);
     const filter = mapFilter;

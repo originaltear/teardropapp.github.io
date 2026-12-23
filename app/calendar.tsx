@@ -10,7 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/themes';
 import { useFocusEffect } from 'expo-router';
-import { loadCries, Cry } from '../lib/storage';
+import { loadCries, withEarly, Cry } from '../lib/storage';
 import { emotionById } from '../lib/emotions';
 import { clockTime, DATE_LOCALE, localDayKey } from '../lib/format';
 import { EmotionIcon } from '../components/EmotionIcon';
@@ -98,7 +98,7 @@ export default function CalendarScreen() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
   useFocusEffect(useCallback(() => {
-    loadCries()
+    loadCries(early => { setCries(p => withEarly(p, early)); setLoading(false); })
       .then(c => setCries(c))
       .catch(e => console.warn('[calendar] load failed:', e))
       .finally(() => setLoading(false));

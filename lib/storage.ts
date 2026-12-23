@@ -271,7 +271,40 @@ async function cachedCries(): Promise<{ userId: string; cries: Cry[] } | null> {
   }
 }
 
-export async function loadCries(): Promise<Cry[]> {
+/** What this phone knows without asking the server: cries seen before, and those still to be sent. */
+async function criesOnPhone(owner?: string): Promise<Cry[]> {
+  const local = await localLoad();
+  const seen = await cachedCries();
+  const id = owner ?? seen?.userId;
+  const mine = id && seen?.userId === id ? seen.cries : [];
+  const ids = new Set(mine.map(c => c.id));
+  const waiting = local
+    .filter(c => !ids.has(c.id) && (!c.mediaOwner || c.mediaOwner === id))
+    .map(({ mediaOwner, ...cry }) => cry);
+  return [...waiting, ...(id ? mine.map(c => withWaitingMedia(c, local, id)) : [])]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/**
+ * For the `early` list of loadCries: use it when it has something the screen
+ * lacks, and otherwise keep what is shown, which may be newer.
+ */
+export function withEarly(shown: Cry[], early: Cry[]): Cry[] {
+  const ids = new Set(shown.map(c => c.id));
+  return early.some(c => !ids.has(c.id)) ? early : shown;
+}
+
+/**
+ * The person's own cries, newest first.
+ * @param early gets what is on the phone at once. Without a connection the
+ *              server takes several seconds to give up, and a screen that says
+ *              0 until then looks as if everything is gone.
+ */
+export async function loadCries(early?: (cries: Cry[]) => void): Promise<Cry[]> {
+  if (early) {
+    const known = await criesOnPhone();
+    if (known.length > 0) early(known);
+  }
   const { data: sessionData, error: sessionErr } = await supabase.auth.getSession();
   const session = sessionData?.session;
 
@@ -305,20 +338,11 @@ export async function loadCries(): Promise<Cry[]> {
 
   // Guest: only what is on this phone. An entry that only carries files belongs
   // to one account, so it is never shown to a guest or to someone else.
-  const local = await localLoad();
-  if (!session && !sessionErr) return notSent(local);
+  if (!session && !sessionErr) return notSent(await localLoad());
 
   // Logged in, but the server did not answer. An expired login that could not
   // be renewed counts too: it comes back as an error and no session.
-  const seen = await cachedCries();
-  const owner = session?.user.id ?? seen?.userId;
-  const mine = owner && seen?.userId === owner ? seen.cries : [];
-  const ids = new Set(mine.map(c => c.id));
-  const waiting = local
-    .filter(c => !ids.has(c.id) && (!c.mediaOwner || c.mediaOwner === owner))
-    .map(({ mediaOwner, ...cry }) => cry);
-  return [...waiting, ...(owner ? mine.map(c => withWaitingMedia(c, local, owner)) : [])]
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return criesOnPhone(session?.user.id);
 }
 
 // ─── Single-cry fetch (edit screen) ──────────────────────────────────────────

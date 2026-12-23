@@ -7,9 +7,9 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { loadCries, Cry } from '../../lib/storage';
+import { loadCries, withEarly, Cry } from '../../lib/storage';
 import { countCountries } from '../../lib/countries';
-import { loadProfile, saveProfile, uploadAvatar, Profile, DEFAULT_PROFILE } from '../../lib/profile';
+import { loadProfile, saveProfile, seenUsername, rememberUsername, uploadAvatar, Profile, DEFAULT_PROFILE } from '../../lib/profile';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../lib/auth';
 import { getProfileStats } from '../../lib/social';
@@ -225,7 +225,7 @@ export default function ProfileScreen() {
   const { queueAchievements } = useAchievementToast();
 
   useFocusEffect(useCallback(() => {
-    const criesP = loadCries().then(c => { setCries(c); return c; });
+    const criesP = loadCries(early => setCries(p => withEarly(p, early))).then(c => { setCries(c); return c; });
 
     if (!session) {
       // Show a blank guest state — don't leak the previous user's profile
@@ -239,7 +239,7 @@ export default function ProfileScreen() {
     }
 
     // Keep what is on screen when it cannot be fetched again.
-    loadProfile().then(p => setProfile(prev => (p.unknown ? { ...prev, unknown: true } : p)));
+    loadProfile().then(p => setProfile(prev => (p.unknown && prev !== DEFAULT_PROFILE ? { ...prev, unknown: true } : p)));
     isWrappedEnabled().then(setWrappedOn).catch(() => {});
 
     if (session) {
@@ -247,7 +247,12 @@ export default function ProfileScreen() {
 
       supabase.from('profiles').select('username, selected_tears').eq('id', session.user.id).single()
         .then(({ data, error }) => {
-          if (error) { setProfile(p => ({ ...p, unknown: true })); return; }
+          if (error) {
+            setProfile(p => ({ ...p, unknown: true }));
+            seenUsername(session.user.id).then(u => { if (u) setUsername(u); });
+            return;
+          }
+          if (data?.username) rememberUsername(session.user.id, data.username);
           setUsername(data?.username ?? null);
           setSelectedTearsState(data?.selected_tears ?? []);
         });

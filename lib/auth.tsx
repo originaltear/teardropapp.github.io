@@ -5,6 +5,7 @@ import * as Linking from 'expo-linking';
 import { supabase } from './supabase';
 import { clearCriesCache, syncLocalToSupabase } from './storage';
 import { forgetCryVisibility } from './social';
+import { forgetProfile } from './profile';
 import { autoProvisionAppleProfile, lookupUsername } from './account-setup';
 
 /** The last account known to have a username, so opening offline goes straight in. */
@@ -108,6 +109,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setHasUsername(null);
           clearCriesCache();
           forgetCryVisibility();
+          forgetProfile();
         }
       }
     );

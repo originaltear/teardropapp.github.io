@@ -83,6 +83,8 @@ test('a profile that could not be read is marked, so it is never saved over', as
   expect((await loadProfile()).unknown).toBe(true);
   database({ data: { display_name: 'Ann', bio: null, avatar_uri: null }, error: null });
   expect((await loadProfile()).unknown).toBeUndefined();
+  database(offline);
+  expect(await loadProfile()).toMatchObject({ displayName: 'Ann', unknown: true });
 });
 
 test('a missing connection is explained, a real answer is passed on', () => {

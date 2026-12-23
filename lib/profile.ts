@@ -23,6 +23,36 @@ export const DEFAULT_PROFILE: Profile = {
   avatarEmoji: '💧',
 };
 
+// ─── Last seen ────────────────────────────────────────────────────────────────
+//
+// The person's own name, bio and photo, so the profile is theirs without a
+// connection too. Shown only, never saved back (see `unknown`).
+
+const SEEN_KEY = 'teardrop_profile_seen';
+
+type Seen = { userId: string; profile?: Profile; username?: string };
+
+async function seen(userId: string): Promise<Seen> {
+  try {
+    const s = JSON.parse((await AsyncStorage.getItem(SEEN_KEY)) ?? 'null') as Seen | null;
+    if (s?.userId === userId) return s;
+  } catch { /* unreadable: nothing seen */ }
+  return { userId };
+}
+
+let lastWrite: Promise<unknown> = Promise.resolve();
+function remember(userId: string, what: Partial<Seen>): void {
+  lastWrite = lastWrite.then(async () => {
+    await AsyncStorage.setItem(SEEN_KEY, JSON.stringify({ ...(await seen(userId)), ...what }));
+  }).catch(() => { /* only a convenience */ });
+}
+
+export const rememberUsername = (userId: string, username: string) => remember(userId, { username });
+export const seenUsername = async (userId: string) => (await seen(userId)).username;
+export function forgetProfile(): Promise<void> {
+  return AsyncStorage.removeItem(SEEN_KEY).catch(() => {});
+}
+
 // ─── Load ─────────────────────────────────────────────────────────────────────
 
 export async function loadProfile(): Promise<Profile> {
@@ -34,19 +64,21 @@ export async function loadProfile(): Promise<Profile> {
       .eq('id', session.user.id)
       .single();
     if (!error && data) {
-      return {
+      const profile = {
         ...DEFAULT_PROFILE,
         displayName: data.display_name ?? 'You',
         bio: data.bio ?? '',
         avatarUri: data.avatar_uri ?? undefined,
       };
+      remember(session.user.id, { profile });
+      return profile;
     }
+    return { ...DEFAULT_PROFILE, ...(await seen(session.user.id)).profile, unknown: true };
   }
 
-  // Fall back to local AsyncStorage
-  const unknown = session ? { unknown: true } : {};
+  // Guest
   const raw = await AsyncStorage.getItem(LOCAL_KEY);
-  return { ...DEFAULT_PROFILE, ...(raw && !session ? JSON.parse(raw) : {}), ...unknown };
+  return raw ? { ...DEFAULT_PROFILE, ...JSON.parse(raw) } : { ...DEFAULT_PROFILE };
 }
 
 // ─── Save ─────────────────────────────────────────────────────────────────────

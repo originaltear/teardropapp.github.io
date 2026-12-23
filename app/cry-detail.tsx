@@ -20,6 +20,7 @@ import {
   SocialCry, Comment, reportContent,
 } from '../lib/social';
 import { supabase } from '../lib/supabase';
+import { getWaitingMedia } from '../lib/storage';
 import { useTheme } from '../lib/themes';
 import { Avatar } from '../components/Avatar';
 import { TagPills } from '../components/TagPills';
@@ -77,7 +78,14 @@ export default function CryDetailScreen() {
           getComments(id),
         ]);
         if (cryData) {
-          setCry(cryData);
+          // The author sees a photo that has not been uploaded yet.
+          const waiting = session?.user.id === cryData.user_id
+            ? await getWaitingMedia(cryData.id, cryData.user_id) : {};
+          setCry({
+            ...cryData,
+            photo_uri: waiting.photoUri ?? cryData.photo_uri,
+            audio_uri: waiting.audioUri ?? cryData.audio_uri,
+          });
           setLiked(cryData.liked_by_me);
           setLikeCount(cryData.like_count);
           setHugged(cryData.hugged_by_me);

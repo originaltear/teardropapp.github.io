@@ -56,3 +56,25 @@ export async function uploadLocalFile(
     return null;
   }
 }
+
+/**
+ * Where a file saved earlier is now, or null when it is gone. iOS moves the
+ * app's folders when the app is updated, so an old full path can be wrong while
+ * the file is still there under the new one. When in doubt the path is
+ * returned, so nothing is given up on because of a passing error.
+ */
+export async function findLocalFile(uri: string): Promise<string | null> {
+  try {
+    if ((await FileSystem.getInfoAsync(uri)).exists) return uri;
+    for (const dir of [FileSystem.documentDirectory, FileSystem.cacheDirectory]) {
+      const name = dir?.match(/\/(Documents|Library\/Caches)\/$/)?.[0];
+      const at = name ? uri.indexOf(name) : -1;
+      if (!dir || !name || at < 0) continue;
+      const moved = dir + uri.slice(at + name.length);
+      if ((await FileSystem.getInfoAsync(moved)).exists) return moved;
+    }
+    return null;
+  } catch {
+    return uri;
+  }
+}

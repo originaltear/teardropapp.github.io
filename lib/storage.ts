@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
-import { uploadLocalFile } from './upload';
+import { findLocalFile, uploadLocalFile } from './upload';
 import { compressForUpload } from './image';
 import { cancelQuickFollowup } from './quick-log';
 
@@ -49,11 +49,19 @@ export function generateCryId(): string {
 // Local AsyncStorage holds guest cries plus a pending queue of cries that
 // haven't reached Supabase yet (offline saves, failed inserts). Once a cry is
 // confirmed on the server it is removed locally, so the queue stays small.
+//
+// A cry that reached the server without its photo or voice note stays too, with
+// `mediaOwner` set: the server row is the real one, and the entry only remembers
+// which files on this phone still have to be sent, and for which account.
 
-async function localLoad(): Promise<Cry[]> {
+interface QueuedCry extends Cry {
+  mediaOwner?: string;
+}
+
+async function localLoad(): Promise<QueuedCry[]> {
   try {
     const raw = await AsyncStorage.getItem(LOCAL_KEY);
-    return raw ? (JSON.parse(raw) as Cry[]) : [];
+    return raw ? (JSON.parse(raw) as QueuedCry[]) : [];
   } catch {
     console.warn('[localLoad] corrupt storage — resetting');
     await AsyncStorage.removeItem(LOCAL_KEY);
@@ -61,15 +69,51 @@ async function localLoad(): Promise<Cry[]> {
   }
 }
 
-async function localSave(cries: Cry[]): Promise<void> {
-  await AsyncStorage.setItem(LOCAL_KEY, JSON.stringify(cries));
+let lastChange: Promise<unknown> = Promise.resolve();
+
+/**
+ * The only way to write the queue. Changes run one at a time: each reads what
+ * the previous one wrote, so two saves at the same moment cannot undo each
+ * other. Return the same array to leave the queue untouched.
+ */
+function localChange(change: (queue: QueuedCry[]) => QueuedCry[]): Promise<void> {
+  const run = lastChange.then(async () => {
+    const before = await localLoad();
+    const after = change(before);
+    if (after !== before) await AsyncStorage.setItem(LOCAL_KEY, JSON.stringify(after));
+  });
+  lastChange = run.catch(() => {});   // a failed write must not block the next one
+  return run;
 }
 
 async function localRemove(ids: string[]): Promise<void> {
   if (!ids.length) return;
   const idSet = new Set(ids);
-  const all = await localLoad();
-  await localSave(all.filter(c => !idSet.has(c.id)));
+  await localChange(q => (q.some(c => idSet.has(c.id)) ? q.filter(c => !idSet.has(c.id)) : q));
+}
+
+/** Cries that are not on the server yet, without the entries that only carry files. */
+const notSent = (queue: QueuedCry[]): Cry[] => queue.filter(c => !c.mediaOwner);
+
+/** Shows the files still waiting on this phone in place of what the server has. */
+function withWaitingMedia(cry: Cry, queue: QueuedCry[], userId: string): Cry {
+  const entry = queue.find(c => c.id === cry.id && c.mediaOwner === userId);
+  if (!entry) return cry;
+  return {
+    ...cry,
+    photoUri: isLocalUri(entry.photoUri) ? entry.photoUri : cry.photoUri,
+    audioUri: isLocalUri(entry.audioUri) ? entry.audioUri : cry.audioUri,
+  };
+}
+
+/**
+ * Call once the server has the row. Drops the cry from the queue, or keeps it
+ * as a reminder when a file did not get through.
+ */
+async function settle(cry: Cry, userId: string): Promise<void> {
+  if (!isLocalUri(cry.photoUri) && !isLocalUri(cry.audioUri)) return localRemove([cry.id]);
+  const entry: QueuedCry = { ...cry, mediaOwner: userId };
+  await localChange(q => [entry, ...q.filter(c => c.id !== cry.id)]);
 }
 
 // ─── Ensure a profiles row exists (belt-and-suspenders for signup trigger) ───
@@ -97,7 +141,7 @@ const isLocalUri = (uri?: string): uri is string =>
  * Uploads a cry's photo/voice note to Storage and returns remote URLs.
  * Local `file://` paths only resolve on the device that recorded them — they
  * break for friends' feeds and after reinstall. On upload failure the local
- * URI is kept so the cry still works on this device; the sync pass retries.
+ * URI is kept so the cry still works on this device; sendWaitingMedia retries.
  */
 async function uploadCryMedia(
   cry: Cry,
@@ -160,8 +204,9 @@ function toRow(cry: Cry, userId: string) {
     emotion:    cry.emotion,
     intensity:  cry.intensity,
     note:       cry.note       ?? null,
-    photo_uri:  cry.photoUri   ?? null,
-    audio_uri:  cry.audioUri   ?? null,
+    // A path on this phone means nothing to anyone else, so it is never sent.
+    photo_uri:  isLocalUri(cry.photoUri) ? null : cry.photoUri ?? null,
+    audio_uri:  isLocalUri(cry.audioUri) ? null : cry.audioUri ?? null,
     country:      cry.country     ?? null,
     country_code: cry.countryCode ?? null,
     visibility: cry.visibility ?? 'everyone',
@@ -174,8 +219,7 @@ function toRow(cry: Cry, userId: string) {
 export async function saveCry(cry: Cry): Promise<void> {
   // 1. Always persist locally first (guest-safe / offline-safe). If the server
   //    insert below succeeds the entry is removed again — see localLoad note.
-  const all = await localLoad();
-  await localSave([cry, ...all]);
+  await localChange(q => [cry, ...q]);
 
   // 2. Try Supabase if logged in
   const { data: sessionData, error: sessionErr } = await supabase.auth.getSession();
@@ -197,8 +241,8 @@ export async function saveCry(cry: Cry): Promise<void> {
     return;
   }
 
-  // 4. Server owns this cry now — drop it from the local pending queue.
-  await localRemove([cry.id]);
+  // 4. Server owns this cry now. Only a file that failed to upload stays behind.
+  await settle(synced, session.user.id);
 }
 
 export async function loadCries(): Promise<Cry[]> {
@@ -213,13 +257,13 @@ export async function loadCries(): Promise<Cry[]> {
       .order('created_at', { ascending: false });
 
     if (!error && data) {
-      const server: Cry[] = data.map(fromRow);
 
       // Merge in local cries the server doesn't have yet (offline saves waiting
       // for sync + legacy device-only entries) so nothing ever disappears.
       const local = await localLoad();
+      const server = data.map(r => withWaitingMedia(fromRow(r), local, session.user.id));
       const serverIds = new Set(server.map(c => c.id));
-      const pending = local.filter(c => !serverIds.has(c.id));
+      const pending = notSent(local).filter(c => !serverIds.has(c.id));
       if (pending.length === 0) return server;
       return [...pending, ...server]
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -229,8 +273,11 @@ export async function loadCries(): Promise<Cry[]> {
     }
   }
 
-  // Guest or offline → local
-  return localLoad();
+  // Guest or offline → local. An entry that only carries files belongs to one
+  // account, so it is never shown to a guest or to someone else.
+  return (await localLoad())
+    .filter(c => !c.mediaOwner || c.mediaOwner === session?.user.id)
+    .map(({ mediaOwner, ...cry }) => cry);
 }
 
 // ─── Single-cry fetch (edit screen) ──────────────────────────────────────────
@@ -241,7 +288,8 @@ export async function loadCries(): Promise<Cry[]> {
  * than the server row (offline edits waiting to sync).
  */
 export async function getOwnCry(id: string): Promise<Cry | null> {
-  const local = (await localLoad()).find(c => c.id === id);
+  const queue = await localLoad();
+  const local = notSent(queue).find(c => c.id === id);
   if (local) return local;
 
   const { data: sessionData } = await supabase.auth.getSession();
@@ -254,7 +302,18 @@ export async function getOwnCry(id: string): Promise<Cry | null> {
     .eq('user_id', sessionData.session.user.id)
     .maybeSingle();
   if (error || !data) return null;
-  return fromRow(data);
+  return withWaitingMedia(fromRow(data), queue, sessionData.session.user.id);
+}
+
+/** The files of one of the user's own cries that still wait on this phone to be sent. */
+export async function getWaitingMedia(
+  id: string, userId: string,
+): Promise<{ photoUri?: string; audioUri?: string }> {
+  const entry = (await localLoad()).find(c => c.id === id && c.mediaOwner === userId);
+  return {
+    photoUri: isLocalUri(entry?.photoUri) ? entry.photoUri : undefined,
+    audioUri: isLocalUri(entry?.audioUri) ? entry.audioUri : undefined,
+  };
 }
 
 // ─── Update (edit) ────────────────────────────────────────────────────────────
@@ -269,10 +328,8 @@ export async function updateCry(cry: Cry): Promise<void> {
   // Edited, so the one-tap reminder has done its job (or isn't needed).
   cancelQuickFollowup(cry.id);
   // 1. Update the local copy if this cry is still in the guest/pending queue.
-  const all = await localLoad();
-  if (all.some(c => c.id === cry.id)) {
-    await localSave(all.map(c => (c.id === cry.id ? cry : c)));
-  }
+  const isPending = (c: QueuedCry) => c.id === cry.id && !c.mediaOwner;
+  await localChange(q => (q.some(isPending) ? q.map(c => (isPending(c) ? cry : c)) : q));
 
   const { data: sessionData } = await supabase.auth.getSession();
   if (!sessionData?.session) return;          // guest → local only
@@ -300,32 +357,48 @@ export async function updateCry(cry: Cry): Promise<void> {
   if (!isLocalUri(synced.photoUri)) update.photo_uri = synced.photoUri ?? null;
   if (!isLocalUri(synced.audioUri)) update.audio_uri = synced.audioUri ?? null;
 
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from('cries')
     .update(update)
     .eq('id', cry.id)
-    .eq('user_id', userId);
+    .eq('user_id', userId)
+    .select('id');
 
   if (error) {
     console.warn('[updateCry] Supabase update failed:', error.message);
     throw new Error(error.message);
   }
 
-  // 3. Best-effort: remove replaced/removed media files from Storage. Skipped
+  // No row matched: the cry is still waiting to be sent, and goes with its edits.
+  if (!updated?.length) return;
+
+  // 3. The server has the edit. A file that failed to upload is sent later.
+  await settle(synced, userId);
+
+  // 4. Best-effort: remove replaced/removed media files from Storage. Skipped
   //    when an upload failed (a local URI would make old files look stale).
   if (isLocalUri(synced.photoUri) || isLocalUri(synced.audioUri)) return;
-  (async () => {
-    try {
-      const folder = `${userId}/${cry.id}`;
-      const keep = [synced.photoUri, synced.audioUri].filter(Boolean) as string[];
-      const { data: files } = await supabase.storage.from(MEDIA_BUCKET).list(folder);
-      const stale = (files ?? []).filter(f => !keep.some(u => u.endsWith(`${folder}/${f.name}`)));
-      if (stale.length) {
-        await supabase.storage.from(MEDIA_BUCKET)
-          .remove(stale.map(f => `${folder}/${f.name}`));
-      }
-    } catch { /* non-fatal */ }
-  })();
+  removeStaleMedia(userId, cry.id, [synced.photoUri, synced.audioUri]);
+}
+
+/**
+ * Deletes a cry's files in Storage except the ones in `keep`. Files named after
+ * `before` belong to an edit that is still on its way and are left alone.
+ * Never throws.
+ */
+async function removeStaleMedia(
+  userId: string, cryId: string, keep: (string | null | undefined)[], before = Infinity,
+): Promise<void> {
+  try {
+    const folder = `${userId}/${cryId}`;
+    const { data: files } = await supabase.storage.from(MEDIA_BUCKET).list(folder);
+    const stale = (files ?? []).filter(f =>
+      !keep.some(u => u?.endsWith(`${folder}/${f.name}`))
+      && Number(f.name.match(/_(\d+)\./)?.[1] ?? 0) < before);
+    if (stale.length) {
+      await supabase.storage.from(MEDIA_BUCKET).remove(stale.map(f => `${folder}/${f.name}`));
+    }
+  } catch { /* non-fatal */ }
 }
 
 // ─── Bulk visibility update ──────────────────────────────────────────────────
@@ -343,10 +416,9 @@ export async function updateCriesVisibility(
   const idSet = new Set(ids);
 
   // Local copies first (guest cries + pending offline queue)
-  const all = await localLoad();
-  if (all.some(c => idSet.has(c.id))) {
-    await localSave(all.map(c => (idSet.has(c.id) ? { ...c, visibility } : c)));
-  }
+  await localChange(q => (q.some(c => idSet.has(c.id))
+    ? q.map(c => (idSet.has(c.id) ? { ...c, visibility } : c))
+    : q));
 
   const { data: sessionData } = await supabase.auth.getSession();
   if (!sessionData?.session) return true;           // guest → local only
@@ -456,23 +528,24 @@ export async function deleteCry(id: string): Promise<void> {
 
 // ─── Sync local cries to Supabase (login + app start) ────────────────────────
 
-export async function syncLocalToSupabase(userId: string, userEmail?: string): Promise<void> {
-  const local = await localLoad();
-  if (local.length === 0) return;
+let syncing: { userId: string; done: Promise<void> } | null = null;
 
-  await ensureProfile(userId, userEmail);
+/** Startup and sign-in both ask for this, often at once; the second joins the first. */
+export function syncLocalToSupabase(userId: string, userEmail?: string): Promise<void> {
+  if (syncing?.userId === userId) return syncing.done;
+  const done = sendPendingCries(userId, userEmail)
+    .then(() => sendWaitingMedia(userId))
+    .finally(() => { if (syncing?.done === done) syncing = null; });
+  syncing = { userId, done };
+  return done;
+}
 
+async function sendPendingCries(userId: string, userEmail?: string): Promise<void> {
   // Skip cries with legacy non-UUID IDs — they were created before Phase 3
-  const syncable = local.filter(c => isValidUuid(c.id));
+  const syncable = notSent(await localLoad()).filter(c => isValidUuid(c.id));
   if (syncable.length === 0) return;
 
-  // Upload any still-local media first so the rows we push reference URLs
-  // that work on other devices. Sequential — the queue is normally tiny.
-  const rows = [];
-  for (const cry of syncable) {
-    const media = await uploadCryMedia(cry, userId);
-    rows.push(toRow({ ...cry, ...media }, userId));
-  }
+  await ensureProfile(userId, userEmail);
 
   // In small batches: the database allows 30 new cries an hour and rejects a
   // whole statement when one row is over, so one big upsert of a long queue
@@ -480,20 +553,83 @@ export async function syncLocalToSupabase(userId: string, userEmail?: string): P
   // forever. Batches that get through are done; the rest wait for next launch.
   const BATCH = 10;
   let synced = 0;
-  for (let i = 0; i < rows.length; i += BATCH) {
-    const batch = rows.slice(i, i + BATCH);
+  for (let i = 0; i < syncable.length; i += BATCH) {
+    const batch = syncable.slice(i, i + BATCH);
+    // Words first. Photos and voice notes follow in sendWaitingMedia, so a slow
+    // or failing upload can never hold a cry back.
     const { error } = await supabase
       .from('cries')
-      .upsert(batch, { onConflict: 'id', ignoreDuplicates: true });
+      .upsert(batch.map(c => toRow(c, userId)), { onConflict: 'id', ignoreDuplicates: true });
     if (error) {
       console.warn('[syncLocalToSupabase] upsert failed:', error.message);
       break;
     }
-    // Synced rows now live on the server — drop them from the local queue.
-    await localRemove(batch.map(r => r.id));
+    // The server has these now. Keep only the ones with a file left to send.
+    const sent = new Set(batch.map(c => c.id));
+    await localChange(q => q.flatMap(c => {
+      if (!sent.has(c.id) || c.mediaOwner) return [c];
+      return isLocalUri(c.photoUri) || isLocalUri(c.audioUri) ? [{ ...c, mediaOwner: userId }] : [];
+    }));
     synced += batch.length;
   }
   if (synced > 0) {
-    console.log(`[syncLocalToSupabase] synced ${synced} of ${rows.length} cries (${local.length - syncable.length} legacy skipped)`);
+    console.log(`[syncLocalToSupabase] synced ${synced} of ${syncable.length} cries`);
+  }
+}
+
+/** Sends photos and voice notes whose cry is on the server without them. */
+async function sendWaitingMedia(userId: string): Promise<void> {
+  for (const entry of (await localLoad()).filter(c => c.mediaOwner === userId)) {
+    // A file that no longer exists can never be sent, so stop asking for it.
+    const photo = isLocalUri(entry.photoUri) ? await findLocalFile(entry.photoUri) : null;
+    const audio = isLocalUri(entry.audioUri) ? await findLocalFile(entry.audioUri) : null;
+
+    // A fresh filename, so image caches cannot show a photo this one replaces.
+    const stamp = Date.now();
+    const media = await uploadCryMedia(
+      { ...entry, photoUri: photo ?? undefined, audioUri: audio ?? undefined }, userId, `_${stamp}`,
+    );
+
+    // Edited or deleted while the upload ran: that change is newer, so take back
+    // what was just uploaded.
+    const current = (await localLoad()).find(c => c.id === entry.id);
+    if (current?.photoUri !== entry.photoUri || current?.audioUri !== entry.audioUri) {
+      const unused = [media.photoUri, media.audioUri].flatMap(u => (u ? [u.split(`/${MEDIA_BUCKET}/`)[1]] : []));
+      if (unused.length) {
+        supabase.storage.from(MEDIA_BUCKET).remove(unused).catch(() => { /* non-fatal */ });
+      }
+      continue;
+    }
+
+    if (media.photoUri || media.audioUri) {
+      const { data, error } = await supabase
+        .from('cries')
+        .update({
+          ...(media.photoUri ? { photo_uri: media.photoUri } : {}),
+          ...(media.audioUri ? { audio_uri: media.audioUri } : {}),
+        })
+        .eq('id', entry.id)
+        .eq('user_id', userId)
+        .select('photo_uri, audio_uri');
+      if (error) {
+        console.warn('[sendWaitingMedia] update failed:', error.message);
+        continue;
+      }
+      // No row means the cry was deleted elsewhere, and its files go with it.
+      const row = data?.[0];
+      removeStaleMedia(userId, entry.id, [row?.photo_uri, row?.audio_uri], row ? stamp : Infinity);
+      if (!row) {
+        await localRemove([entry.id]);
+        continue;
+      }
+    }
+
+    // Forget what was sent and what is gone; keep what failed for next time.
+    const photoLeft = photo && !media.photoUri ? entry.photoUri : undefined;
+    const audioLeft = audio && !media.audioUri ? entry.audioUri : undefined;
+    await localChange(q => q.flatMap(c => {
+      if (c.id !== entry.id || c.photoUri !== entry.photoUri || c.audioUri !== entry.audioUri) return [c];
+      return photoLeft || audioLeft ? [{ ...c, photoUri: photoLeft, audioUri: audioLeft }] : [];
+    }));
   }
 }

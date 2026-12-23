@@ -9,7 +9,7 @@ import { useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { loadCries, withEarly, Cry } from '../../lib/storage';
 import { countCountries } from '../../lib/countries';
-import { loadProfile, saveProfile, seenUsername, rememberUsername, uploadAvatar, Profile, DEFAULT_PROFILE } from '../../lib/profile';
+import { loadProfile, saveProfile, seenProfile, rememberUsername, uploadAvatar, Profile, DEFAULT_PROFILE } from '../../lib/profile';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../lib/auth';
 import { getProfileStats } from '../../lib/social';
@@ -238,6 +238,12 @@ export default function ProfileScreen() {
       return;
     }
 
+    // Theirs at once, instead of "You" until the server has answered. Marked
+    // unknown so it cannot be edited and saved before that.
+    seenProfile(session.user.id).then(({ profile: p, username: u }) => {
+      if (p) setProfile(prev => (prev === DEFAULT_PROFILE ? { ...p, unknown: true } : prev));
+      if (u) setUsername(prev => prev ?? u);
+    });
     // Keep what is on screen when it cannot be fetched again.
     loadProfile().then(p => setProfile(prev => (p.unknown && prev !== DEFAULT_PROFILE ? { ...prev, unknown: true } : p)));
     isWrappedEnabled().then(setWrappedOn).catch(() => {});
@@ -249,7 +255,6 @@ export default function ProfileScreen() {
         .then(({ data, error }) => {
           if (error) {
             setProfile(p => ({ ...p, unknown: true }));
-            seenUsername(session.user.id).then(u => { if (u) setUsername(u); });
             return;
           }
           if (data?.username) rememberUsername(session.user.id, data.username);
@@ -429,7 +434,7 @@ export default function ProfileScreen() {
               <View style={styles.emptyAch}>
                 <Text style={styles.emptyAchTxt}>
                   {session
-                    ? 'Log your first cry to start earning achievements'
+                    ? (cries.length > 0 ? 'Your achievements show up here' : 'Log your first cry to start earning achievements')
                     : 'Sign in to start earning achievements'}
                 </Text>
               </View>

@@ -48,7 +48,11 @@ function remember(userId: string, what: Partial<Seen>): void {
 }
 
 export const rememberUsername = (userId: string, username: string) => remember(userId, { username });
-export const seenUsername = async (userId: string) => (await seen(userId)).username;
+/** What was last seen of this person, at once and without the network. */
+export async function seenProfile(userId: string): Promise<{ profile?: Profile; username?: string }> {
+  const { profile, username } = await seen(userId);
+  return { profile, username };
+}
 export function forgetProfile(): Promise<void> {
   return AsyncStorage.removeItem(SEEN_KEY).catch(() => {});
 }

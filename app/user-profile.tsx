@@ -3,10 +3,10 @@
  * Opened from friends list, notifications, feed etc.
  * Route: /user-profile?id=UUID
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, SectionList, TouchableOpacity,
-  StyleSheet, ActivityIndicator,
+  StyleSheet, ActivityIndicator, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -17,7 +17,7 @@ import { useTheme } from '../lib/themes';
 import { emotionById } from '../lib/emotions';
 import { countryName } from '../lib/countries';
 import { DATE_LOCALE } from '../lib/format';
-import { groupByMonth, lastThirtyDays, type ProfileCry } from '../lib/profile-cries';
+import { groupByMonth, lastThirtyDays, type CryMonth, type ProfileCry } from '../lib/profile-cries';
 import {
   getProfileStats, getProfileCries, followUser, unfollowUser,
   unblockUser, isUserBlocked, isCryNotifyMuted, setCryNotifyMuted,
@@ -66,6 +66,7 @@ export default function UserProfileScreen() {
   const { session } = useAuth();
   const { theme: { accent } } = useTheme();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
 
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [stats, setStats] = useState({ cry_count: 0, follower_count: 0, following_count: 0 });
@@ -87,6 +88,20 @@ export default function UserProfileScreen() {
   // Several cries on one spot of the map. Kept while the menu slides away.
   const [spot, setSpot] = useState<ProfileCry[]>([]);
   const [spotOpen, setSpotOpen] = useState(false);
+
+  // A drag on the map moves the map, not the page, so a map that is half below
+  // the screen could never be brought up. Choosing it scrolls it into place,
+  // where it fills what is left under the switch.
+  const listRef = useRef<SectionList<ProfileCry, CryMonth>>(null);
+  const switchY = useRef(0);
+  const mapHeight = Math.max(300, height - insets.top - insets.bottom - 150);
+  useEffect(() => {
+    if (view !== 'map') return;
+    const t = setTimeout(() => {
+      listRef.current?.getScrollResponder()?.scrollTo({ y: switchY.current - 6, animated: true });
+    }, 60);
+    return () => clearTimeout(t);
+  }, [view]);
 
   const load = useCallback(() => {
     if (!id) return;
@@ -324,7 +339,7 @@ export default function UserProfileScreen() {
         <>
           <ThirtyDays days={days} />
           {hasMap ? (
-            <View style={s.switch}>
+            <View style={s.switch} onLayout={e => { switchY.current = e.nativeEvent.layout.y; }}>
               {(['list', 'map'] as const).map(v => (
                 <TouchableOpacity
                   key={v} style={[s.switchBtn, view === v && s.switchOn]}
@@ -338,7 +353,7 @@ export default function UserProfileScreen() {
             </View>
           ) : null}
           {onMap ? (
-            <CryMap cries={cries} onOpen={openCry} onOpenMany={many => { setSpot(many); setSpotOpen(true); }} />
+            <CryMap cries={cries} height={mapHeight} onOpen={openCry} onOpenMany={many => { setSpot(many); setSpotOpen(true); }} />
           ) : null}
         </>
       ) : isBlocked ? (
@@ -368,7 +383,8 @@ export default function UserProfileScreen() {
     <SafeAreaView style={s.container} edges={['top']}>
       {topBar(!isOwnProfile && !!session)}
 
-      <SectionList
+      <SectionList<ProfileCry, CryMonth>
+        ref={listRef}
         sections={sections}
         keyExtractor={c => c.id}
         ListHeaderComponent={header}

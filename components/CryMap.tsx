@@ -13,8 +13,9 @@ const MAX_ZOOM = 16;
 
 type Tally = Record<string, number>;
 
-export function CryMap({ cries, onOpen, onOpenMany }: {
+export function CryMap({ cries, height, onOpen, onOpenMany }: {
   cries: ProfileCry[];
+  height: number;
   onOpen: (cry: ProfileCry) => void;
   /** Several cries on the same spot, which no zoom can separate. */
   onOpenMany: (cries: ProfileCry[]) => void;
@@ -58,7 +59,7 @@ export function CryMap({ cries, onOpen, onOpenMany }: {
   }
 
   return (
-    <View style={s.box}>
+    <View style={[s.box, { height }]}>
       <MapView
         ref={mapRef}
         style={StyleSheet.absoluteFill}
@@ -96,7 +97,7 @@ export function CryMap({ cries, onOpen, onOpenMany }: {
 
 const s = StyleSheet.create({
   box: {
-    height: 380, marginHorizontal: 20, marginTop: 14, overflow: 'hidden',
+    marginHorizontal: 20, marginTop: 14, overflow: 'hidden',
     borderRadius: 16, borderWidth: 1, borderColor: '#1f2937', backgroundColor: '#1a2233',
   },
 });

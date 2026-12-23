@@ -8,6 +8,7 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
+import { errorText, NEEDS_CONNECTION } from '../../lib/reach';
 import { useAuth } from '../../lib/auth';
 import { useTheme } from '../../lib/themes';
 import { PressableScale } from '../../components/PressableScale';
@@ -86,7 +87,20 @@ export default function SetupProfileScreen() {
     setError(null);
     const err = validateUsername(username);
     if (err) { setError(err); return; }
-    if (!available) { setError('Username is not available.'); return; }
+    if (!available) {
+      // null: the check never got an answer. Ask again instead of calling it taken.
+      if (available === null) {
+        setSaving(true);
+        const { data: taken, error: askErr } = await supabase.rpc('is_username_taken', { uname: username });
+        setSaving(false);
+        if (askErr) { setError(NEEDS_CONNECTION); return; }
+        setAvailable(!taken);
+        if (taken) { setError('Username is not available.'); return; }
+      } else {
+        setError('Username is not available.');
+        return;
+      }
+    }
 
     setSaving(true);
     const { data: { session } } = await supabase.auth.getSession();
@@ -107,7 +121,7 @@ export default function SetupProfileScreen() {
       if (updateErr.code === '23505') {
         setError('That username was just taken — try another.');
       } else {
-        setError(updateErr.message);
+        setError(errorText(updateErr));
       }
       return;
     }
@@ -143,7 +157,7 @@ export default function SetupProfileScreen() {
     return null;
   }
 
-  const canSave = !saving && !checking && available === true && !validationErr && username.length >= 3;
+  const canSave = !saving && !checking && available !== false && !validationErr && username.length >= 3;
 
   // ─────────────────────────────────────────────────────────────────────────
 

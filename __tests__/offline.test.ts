@@ -3,6 +3,7 @@ import { autoProvisionAppleProfile, lookupUsername } from '../lib/account-setup'
 import { checkAndSaveAchievements } from '../lib/achievements';
 import { getDefaultCryVisibility, rememberedCryVisibility } from '../lib/social';
 import { loadProfile } from '../lib/profile';
+import { errorText, NEEDS_CONNECTION } from '../lib/reach';
 import { supabase } from '../lib/supabase';
 import { cryAt } from './helpers';
 
@@ -82,4 +83,10 @@ test('a profile that could not be read is marked, so it is never saved over', as
   expect((await loadProfile()).unknown).toBe(true);
   database({ data: { display_name: 'Ann', bio: null, avatar_uri: null }, error: null });
   expect((await loadProfile()).unknown).toBeUndefined();
+});
+
+test('a missing connection is explained, a real answer is passed on', () => {
+  expect(errorText({ name: 'AuthRetryableFetchError', message: 'Network request failed', status: 0 })).toBe(NEEDS_CONNECTION);
+  expect(errorText({ message: 'TypeError: Network request failed' })).toBe(NEEDS_CONNECTION);
+  expect(errorText({ name: 'AuthApiError', message: 'Invalid login credentials', status: 400 })).toBe('Invalid login credentials');
 });

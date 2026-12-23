@@ -10,6 +10,7 @@ import { useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { supabase } from '../../lib/supabase';
+import { errorText } from '../../lib/reach';
 import { runOAuth, friendlyOAuthError } from '../../lib/oauth';
 import { signInWithApple } from '../../lib/apple-auth';
 import { useTheme } from '../../lib/themes';
@@ -51,7 +52,7 @@ export default function LoginScreen() {
       password,
     });
     setLoading(false);
-    if (error) setError(error.message);
+    if (error) setError(errorText(error));
     // On success → AuthProvider triggers sync + RootNav redirects automatically
   }
 
@@ -77,7 +78,7 @@ export default function LoginScreen() {
     const result = await signInWithApple();
     setAppleLoading(false);
     if (result === 'error') {
-      setError('Apple sign-in failed. Please try again or use your email.');
+      setError('Apple sign-in failed. Check your connection and try again, or use your email.');
     }
     // 'success' → AuthProvider redirects automatically; 'cancelled' → no-op
   }

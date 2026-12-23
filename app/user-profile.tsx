@@ -19,7 +19,7 @@ import { Avatar } from '../components/Avatar';
 import { timeAgo } from '../lib/format';
 import {
   getProfileStats, followUser, unfollowUser,
-  getUserCries, USER_CRIES_PAGE, blockUser, unblockUser, isUserBlocked, SocialCry,
+  getUserCries, USER_CRIES_PAGE, unblockUser, isUserBlocked, SocialCry,
   isCryNotifyMuted, setCryNotifyMuted,
 } from '../lib/social';
 import { ReportSheet } from '../components/ReportSheet';
@@ -29,6 +29,7 @@ import { UiIcon } from '../components/UiIcon';
 import { Tear } from '../components/EmotionIcon';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 import { confirm, done, notice } from '../lib/dialogs';
+import { askToBlock } from '../lib/block';
 
 interface PublicProfile {
   id: string;
@@ -171,29 +172,25 @@ export default function UserProfileScreen() {
   }
 
   async function handleBlock() {
-    const name = `@${profile?.username}`;
-    const yes = await confirm({
-      title: isBlocked ? `Unblock ${name}?` : `Block ${name}?`,
-      message: isBlocked
-        ? 'They will be able to follow you again.'
-        : "You won't see each other anymore. You can undo this in Settings.",
-      action: isBlocked ? 'Unblock' : 'Block', icon: 'ban', destructive: !isBlocked,
-    });
-    if (!yes) return;
-    const ok = await (isBlocked ? unblockUser(id!) : blockUser(id!));
-    if (!ok) {
-      notice(isBlocked ? 'Not unblocked' : 'Not blocked', "We couldn't reach Teardrop. Try again when you're online.", { icon: 'wifiOff' });
-      return;
-    }
-    if (isBlocked) {
-      setIsBlocked(false);
-      done(`${name} is unblocked`);
-    } else {
+    if (!profile) return;
+    if (!isBlocked) {
+      if (!(await askToBlock(id!, profile.username))) return;
       setIsBlocked(true);
       setIsFollowing(false);
       router.back();
-      done(`${name} is blocked`);
+      return;
     }
+    const yes = await confirm({
+      title: `Unblock @${profile.username}?`, message: 'They will be able to follow you again.',
+      action: 'Unblock', icon: 'ban', destructive: false,
+    });
+    if (!yes) return;
+    if (!(await unblockUser(id!))) {
+      notice('Not unblocked', "We couldn't reach Teardrop. Try again when you're online.", { icon: 'wifiOff' });
+      return;
+    }
+    setIsBlocked(false);
+    done(`@${profile.username} is unblocked`);
   }
 
   const isOwnProfile = session?.user.id === id;

@@ -17,7 +17,7 @@ import { useAuth } from '../lib/auth';
 import {
   getCry, likeCry, unlikeCry, hugCry, unhugCry, getComments, addComment, deleteComment,
   likeComment, unlikeComment, recordView, getViewCount,
-  SocialCry, Comment, reportContent,
+  SocialCry, Comment, isCryNotifyMuted, setCryNotifyMuted,
 } from '../lib/social';
 import { supabase } from '../lib/supabase';
 import { getWaitingMedia } from '../lib/storage';
@@ -38,7 +38,8 @@ import { UiIcon } from '../components/UiIcon';
 import { Tear } from '../components/EmotionIcon';
 import { cryScreenOpened, cryScreenClosed } from '../lib/ads';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
-import { confirm, notice } from '../lib/dialogs';
+import { confirm, done, notice } from '../lib/dialogs';
+import { askToBlock } from '../lib/block';
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
@@ -74,15 +75,19 @@ export default function CryDetailScreen() {
   const [reactorsOpen, setReactorsOpen] = useState(false);
   const [reportComment, setReportComment] = useState<Comment | null>(null);
   const [viewCount, setViewCount] = useState(0);
+  const [failed, setFailed] = useState(false);
+  // Null when you don't follow them: then there is nothing to mute.
+  const [muted, setMuted] = useState<boolean | null>(null);
 
-  useFocusEffect(useCallback(() => {
+  const load = useCallback(() => {
     if (!id) return;
     setCommentsDisabled(false);
+    setFailed(false);
     (async () => {
       try {
         const [cryData, commentData] = await Promise.all([
           getCry(id),
-          getComments(id),
+          getComments(id).catch(() => null),
         ]);
         if (cryData) {
           // The author sees a photo that has not been uploaded yet.
@@ -120,14 +125,44 @@ export default function CryDetailScreen() {
             }
           }
         }
-        setComments(commentData);
+        if (commentData) setComments(commentData);
       } catch (e) {
         console.warn('[cry-detail] load failed:', e);
+        setFailed(true);
       } finally {
         setLoading(false);
       }
     })();
-  }, [id]));
+  }, [id, session?.user.id]);
+  useFocusEffect(load);
+
+  // Only the menu needs this, so the cry never waits for it.
+  const authorId = cry?.user_id;
+  const me = session?.user.id;
+  useEffect(() => {
+    if (!me || !authorId || me === authorId) return;
+    let gone = false;
+    Promise.all([
+      supabase.from('follows').select('id').eq('follower_id', me).eq('following_id', authorId).maybeSingle(),
+      isCryNotifyMuted(authorId),
+    ]).then(([follow, isMuted]) => { if (!gone) setMuted(follow.data ? isMuted : null); }).catch(() => {});
+    return () => { gone = true; };
+  }, [me, authorId]);
+
+  async function toggleMute() {
+    if (!cry) return;
+    const next = !muted;
+    if (!(await setCryNotifyMuted(cry.user_id, next))) {
+      notice('Not changed', 'Check your connection and try again.');
+      return;
+    }
+    setMuted(next);
+    done(next ? `@${cry.profile.username}'s cries are muted` : `You'll hear about @${cry.profile.username}'s cries again`);
+  }
+
+  async function handleBlock() {
+    if (cry && await askToBlock(cry.user_id, cry.profile.username)) router.back();
+  }
 
   async function toggleLike() {
     if (!session || !cry) return;
@@ -280,7 +315,16 @@ export default function CryDetailScreen() {
         </View>
         <View style={s.empty}>
           <View style={{ opacity: 0.3 }}><Tear size={40} filled={false} color="#4a5568" /></View>
-          <Text style={s.emptyTxt}>Cry not found</Text>
+          <Text style={s.emptyTxt}>{failed ? "Can't reach Teardrop" : 'Cry not found'}</Text>
+          {failed ? (
+            <TouchableOpacity
+              style={[s.retry, { backgroundColor: accent }]}
+              onPress={() => { setLoading(true); load(); }}
+              activeOpacity={0.85} accessibilityRole="button"
+            >
+              <Text style={s.retryTxt}>Try again</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       </SafeAreaView>
     );
@@ -309,7 +353,7 @@ export default function CryDetailScreen() {
             onPress={openCryMenu}
             activeOpacity={0.7}
             accessibilityRole="button"
-            accessibilityLabel="Options, including reporting this cry"
+            accessibilityLabel="Options: mute, report or block"
           >
             <UiIcon name="ellipsis" size={20} color={TEXT_TERTIARY} />
           </TouchableOpacity>
@@ -506,7 +550,11 @@ export default function CryDetailScreen() {
         onClose={() => setMenuOpen(false)}
         title="This cry"
         actions={[
+          ...(muted === null ? [] : [muted
+            ? { icon: 'bell', label: `Unmute @${cry.profile.username}`, hint: 'Hear when they log a cry again', onPress: toggleMute }
+            : { icon: 'bellOff', label: `Mute @${cry.profile.username}`, hint: 'No notifications when they log a cry', onPress: toggleMute }]),
           { icon: 'flag', label: 'Report cry', hint: 'Tell us what is wrong with it', onPress: () => setReportOpen(true) },
+          { icon: 'ban', label: `Block @${cry.profile.username}`, hint: "You won't see each other", destructive: true, onPress: handleBlock },
         ]}
       />
       <ActionSheet
@@ -696,5 +744,7 @@ const s = StyleSheet.create({
   sendTxt: { color: '#0d1117', fontSize: 17, fontWeight: '700' },
 
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
+  retry: { marginTop: 14, borderRadius: 14, paddingVertical: 11, paddingHorizontal: 24 },
+  retryTxt: { color: '#0d1117', fontSize: 15, fontWeight: '700' },
   emptyTxt: { color: TEXT_SECONDARY, fontSize: 17 },
 });

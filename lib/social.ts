@@ -388,11 +388,13 @@ export async function getMapCries(filter: MapFilter): Promise<SocialCry[]> {
 
 // ─── Single cry + user's public cries ────────────────────────────────────────
 
+/** Null when it is gone or hidden from you. Throws when it could not be fetched. */
 export async function getCry(cryId: string): Promise<SocialCry | null> {
   const { data: { session } } = await supabase.auth.getSession();
   const { data, error } = await supabase
     .from('cries').select(CRY_SELECT).eq('id', cryId).single();
-  if (error || !data) return null;
+  if (error && error.code !== 'PGRST116') throw new Error(error.message);   // that code is "no such row"
+  if (!data) return null;
   const enriched = await enrichCries([data], session?.user.id ?? '');
   return enriched[0] ?? null;
 }
@@ -658,13 +660,15 @@ export async function unhugCry(cryId: string): Promise<void> {
 
 // ─── Comments ─────────────────────────────────────────────────────────────────
 
+/** Throws when they could not be fetched, which is not the same as having none. */
 export async function getComments(cryId: string): Promise<Comment[]> {
   const { data: { session } } = await supabase.auth.getSession();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('comments')
     .select('*, profile:profiles!comments_user_id_fkey(username, display_name, avatar_uri)')
     .eq('cry_id', cryId)
     .order('created_at', { ascending: true });
+  if (error) throw new Error(error.message);
   const comments = data ?? [];
   if (comments.length === 0) return [];
 
@@ -716,7 +720,7 @@ export async function addComment(
     throw err;
   }
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('comments')
     .insert({
       user_id: session.user.id,
@@ -726,7 +730,8 @@ export async function addComment(
     })
     .select('*, profile:profiles!comments_user_id_fkey(username, display_name, avatar_uri)')
     .single();
-  if (!data) return null;
+  // Throw, so the screen keeps what was written instead of losing it.
+  if (error || !data) throw new Error(error?.message ?? 'Comment was not saved');
   return { ...data, like_count: 0, liked_by_me: false } as Comment;
 }
 

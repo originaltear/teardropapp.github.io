@@ -13,6 +13,7 @@ import { useTheme } from '../lib/themes';
 import { registerPushToken } from '../lib/notifications';
 import { getProfileSettings, updateProfileSettings, ProfileSettings } from '../lib/social';
 import { SubScreen, SectionLabel, SettingsGroup, ToggleRow } from '../components/SettingsRows';
+import { TEXT_TERTIARY } from '../lib/colors';
 
 const DEFAULTS: ProfileSettings['notification_preferences'] = {
   new_likes: true,
@@ -163,7 +164,7 @@ const s = StyleSheet.create({
   },
   offBtnTxt: { color: '#0d1117', fontSize: 14, fontWeight: '700' },
   footnote: {
-    color: '#4a5568', fontSize: 13, lineHeight: 18,
+    color: TEXT_TERTIARY, fontSize: 13, lineHeight: 18,
     paddingHorizontal: 20, paddingTop: 18,
   },
 });

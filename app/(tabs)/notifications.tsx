@@ -23,6 +23,7 @@ import { UiIcon } from '../../components/UiIcon';
 import { Tear } from '../../components/EmotionIcon';
 import { timeAgo } from '../../lib/format';
 import { tapLight } from '../../lib/haptics';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../../lib/colors';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -292,10 +293,10 @@ const styles = StyleSheet.create({
   },
   rowContent: { flex: 1, gap: 2 },
   rowText: { color: '#e2e8f0', fontSize: 15, lineHeight: 20 },
-  rowComment: { color: '#64748b', fontSize: 13, fontStyle: 'italic', lineHeight: 18 },
+  rowComment: { color: TEXT_SECONDARY, fontSize: 13, fontStyle: 'italic', lineHeight: 18 },
   rowEmotion: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  rowSub: { color: '#4a5568', fontSize: 13, fontWeight: '600' },
-  rowTime: { color: '#374151', fontSize: 11, fontFamily: 'monospace' },
+  rowSub: { color: TEXT_TERTIARY, fontSize: 13, fontWeight: '600' },
+  rowTime: { color: TEXT_TERTIARY, fontSize: 11, fontVariant: ['tabular-nums'] },
   unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#6fe0e6' },
   actionRow: { flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' },
   btnProfile: {
@@ -312,12 +313,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, paddingVertical: 5,
     borderRadius: 16, borderWidth: 1, borderColor: '#1f2937',
   },
-  btnFollowingTxt: { color: '#4a5568', fontSize: 13 },
+  btnFollowingTxt: { color: TEXT_TERTIARY, fontSize: 13 },
 
   sep: { height: 1, backgroundColor: '#1f2937', marginLeft: 70 },
   emptyFlex: { flexGrow: 1, justifyContent: 'center' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 40 },
   emptyEmoji: { opacity: 0.4 },
-  emptyTitle: { color: '#4a5568', fontSize: 17, fontWeight: '600' },
-  emptySub: { color: '#374151', fontSize: 13, textAlign: 'center', lineHeight: 20 },
+  emptyTitle: { color: TEXT_SECONDARY, fontSize: 17, fontWeight: '600' },
+  emptySub: { color: TEXT_SECONDARY, fontSize: 13, textAlign: 'center', lineHeight: 20 },
 });

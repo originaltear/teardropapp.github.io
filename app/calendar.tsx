@@ -15,6 +15,7 @@ import { emotionById } from '../lib/emotions';
 import { clockTime, DATE_LOCALE, localDayKey } from '../lib/format';
 import { EmotionIcon } from '../components/EmotionIcon';
 import { Drops } from '../components/Drops';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -286,27 +287,27 @@ const s = StyleSheet.create({
   monthTitle: { color: '#e2e8f0', fontSize: 17, fontWeight: '700' },
 
   weekdayRow: { flexDirection: 'row' },
-  weekdayLabel: { flex: 1, color: '#374151', fontSize: 11, textAlign: 'center', fontFamily: 'monospace' },
+  weekdayLabel: { flex: 1, color: TEXT_TERTIARY, fontSize: 11, textAlign: 'center' },
 
   grid: { gap: 4 },
   row: { flexDirection: 'row', gap: 4 },
 
   summaryRow: { alignItems: 'center' },
-  summaryStat: { color: '#4a5568', fontSize: 13, fontFamily: 'monospace' },
+  summaryStat: { color: TEXT_TERTIARY, fontSize: 13, fontVariant: ['tabular-nums'] },
 
   dayDetail: {
     backgroundColor: '#111827', borderRadius: 16,
     borderWidth: 1, borderColor: '#1f2937', padding: 16, gap: 12,
   },
   dayDetailTitle: { color: '#e2e8f0', fontSize: 15, fontWeight: '700' },
-  noData: { color: '#374151', fontSize: 13, fontStyle: 'italic' },
+  noData: { color: TEXT_TERTIARY, fontSize: 13, fontStyle: 'italic' },
   // paddingVertical gives the row a real touch target; it had none when it was
   // only something to look at.
   cryItem: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 6 },
-  cryArrow: { color: '#374151', fontSize: 20, alignSelf: 'center' },
+  cryArrow: { color: TEXT_TERTIARY, fontSize: 20, alignSelf: 'center' },
   cryTimeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   cryDot: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   cryEmotion: { fontSize: 15, fontWeight: '600' },
-  cryTime: { color: '#4a5568', fontSize: 13 },
-  cryNote: { color: '#64748b', fontSize: 13, lineHeight: 18, marginTop: 2 },
+  cryTime: { color: TEXT_TERTIARY, fontSize: 13 },
+  cryNote: { color: TEXT_SECONDARY, fontSize: 13, lineHeight: 18, marginTop: 2 },
 });

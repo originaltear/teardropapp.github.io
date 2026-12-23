@@ -42,7 +42,7 @@ export async function updateUsername(username: string): Promise<string | null> {
     .eq('id', session.user.id);
 
   if (error) {
-    if (error.code === '23505') return 'That username was just taken — try another.';
+    if (error.code === '23505') return 'That username was just taken. Try another.';
     return error.message;
   }
   return null;

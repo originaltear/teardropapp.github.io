@@ -100,7 +100,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 16, paddingVertical: 12,
     borderTopWidth: 1, borderTopColor: '#1f2937', backgroundColor: '#111827',
   },
-  count: { flex: 1, flexShrink: 1, color: '#94a3b8', fontSize: 13, fontFamily: 'monospace' },
+  count: { flex: 1, flexShrink: 1, color: '#94a3b8', fontSize: 13, fontVariant: ['tabular-nums'] },
   deleteBtn: {
     borderWidth: 1, borderColor: '#ef4444', borderRadius: 20,
     paddingHorizontal: 14, paddingVertical: 9,

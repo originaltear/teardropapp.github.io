@@ -20,6 +20,7 @@ import {
 } from '../lib/social';
 import { UiIcon } from '../components/UiIcon';
 import { Avatar } from '../components/Avatar';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 
 
 export default function CloseFriendsScreen() {
@@ -166,21 +167,21 @@ const styles = StyleSheet.create({
   backTxt: { color: '#6fe0e6', fontSize: 28, lineHeight: 32 },
   title: { color: '#e2e8f0', fontSize: 17, fontWeight: '700' },
   subtitle: {
-    color: '#4a5568', fontSize: 13, paddingHorizontal: 20,
+    color: TEXT_TERTIARY, fontSize: 13, paddingHorizontal: 20,
     paddingVertical: 12, lineHeight: 18,
     borderBottomWidth: 1, borderBottomColor: '#1f2937',
   },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   emptyEmoji: { opacity: 0.4 },
-  emptyTitle: { color: '#4a5568', fontSize: 17, fontWeight: '600' },
-  emptySub: { color: '#374151', fontSize: 13, textAlign: 'center', paddingHorizontal: 40 },
+  emptyTitle: { color: TEXT_SECONDARY, fontSize: 17, fontWeight: '600' },
+  emptySub: { color: TEXT_SECONDARY, fontSize: 13, textAlign: 'center', paddingHorizontal: 40 },
 
   sectionHeader: {
     backgroundColor: '#0d1117',
     paddingHorizontal: 20, paddingTop: 20, paddingBottom: 8,
   },
   sectionTitle: {
-    color: '#4a5568', fontSize: 11, fontFamily: 'monospace',
+    color: TEXT_TERTIARY, fontSize: 11,
     letterSpacing: 1, textTransform: 'uppercase',
   },
   row: {
@@ -192,7 +193,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#1f2937', alignItems: 'center', justifyContent: 'center',
   },
   name: { color: '#e2e8f0', fontSize: 15, fontWeight: '600' },
-  handle: { color: '#4a5568', fontSize: 13 },
+  handle: { color: TEXT_TERTIARY, fontSize: 13 },
   toggleBtn: {
     paddingHorizontal: 16, paddingVertical: 8,
     borderRadius: 16, borderWidth: 1, borderColor: '#6fe0e6',

@@ -27,6 +27,7 @@ import { reportContent, blockUser, ReportTarget } from '../lib/social';
 import { selection } from '../lib/haptics';
 import { PressableScale } from './PressableScale';
 import { UiIcon } from './UiIcon';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 
 const REASONS = [
   'Harassment or bullying',
@@ -120,7 +121,7 @@ export function ReportSheet({
               <View style={s.headerRow}>
                 <Text style={s.title}>Report this {label}</Text>
                 <TouchableOpacity onPress={close} hitSlop={8}>
-                  <View style={s.close}><UiIcon name="x" size={18} color="#4a5568" /></View>
+                  <View style={s.close}><UiIcon name="x" size={18} color={TEXT_TERTIARY} /></View>
                 </TouchableOpacity>
               </View>
 
@@ -148,7 +149,7 @@ export function ReportSheet({
                 value={detail}
                 onChangeText={setDetail}
                 placeholder="Add anything that helps us find it (optional)"
-                placeholderTextColor="#4a5568"
+                placeholderTextColor={TEXT_TERTIARY}
                 multiline
                 maxLength={1000}
                 textAlignVertical="top"
@@ -188,7 +189,7 @@ const s = StyleSheet.create({
   },
   title: { color: '#e2e8f0', fontSize: 17, fontWeight: '700' },
   close: { padding: 4 },
-  hint: { color: '#4a5568', fontSize: 13, marginBottom: 12 },
+  hint: { color: TEXT_SECONDARY, fontSize: 13, marginBottom: 12 },
   reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
   chip: {
     paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16,

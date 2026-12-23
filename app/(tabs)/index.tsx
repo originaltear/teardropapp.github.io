@@ -32,6 +32,7 @@ import { fullDateTime, timeAgo } from '../../lib/format';
 import { tapLight, tapMedium, selection } from '../../lib/haptics';
 import { useTheme } from '../../lib/themes';
 import { Tear } from '../../components/EmotionIcon';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../../lib/colors';
 
 // ─── Normalize Cry | SocialCry → common shape ─────────────────────────────────
 
@@ -153,7 +154,7 @@ function CryDetailCard({ cry: rawCry, onClose }: { cry: Cry | SocialCry; onClose
           </Text>
         </View>
         <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Close">
-          <UiIcon name="x" size={18} color="#4a5568" />
+          <UiIcon name="x" size={18} color={TEXT_TERTIARY} />
         </TouchableOpacity>
       </View>
 
@@ -237,8 +238,8 @@ function ClusterRow({ cry: rawCry, onPress }: { cry: Cry | SocialCry; onPress: (
             {emotion?.label ?? cry.emotion}
           </Text>
           <Drops intensity={cry.intensity} size={11} color={color} />
-          {cry.photoUri ? <UiIcon name="camera" size={12} color="#4a5568" /> : null}
-          {cry.audioUri ? <UiIcon name="mic" size={12} color="#4a5568" /> : null}
+          {cry.photoUri ? <UiIcon name="camera" size={12} color={TEXT_TERTIARY} /> : null}
+          {cry.audioUri ? <UiIcon name="mic" size={12} color={TEXT_TERTIARY} /> : null}
         </View>
         {cry.note ? <Text style={styles.clNote} numberOfLines={1}>{cry.note}</Text> : null}
         <Text style={styles.clDate}>{timeAgo(cry.date)}</Text>
@@ -943,7 +944,7 @@ const styles = StyleSheet.create({
   },
   segmentLabel: {
     color: '#94a3b8', fontSize: 11, fontWeight: '700',
-    fontFamily: 'monospace', letterSpacing: 0.5,
+    letterSpacing: 0.5,
   },
   segmentLabelActive: { color: '#0d1117' },
   segmentBorder: { borderRightWidth: 1, borderRightColor: '#1f2937' },
@@ -952,9 +953,9 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
     gap: 12, paddingHorizontal: 40,
   },
-  loadingText: { color: '#4a5568', fontSize: 15, marginTop: 12, fontFamily: 'monospace' },
+  loadingText: { color: TEXT_SECONDARY, fontSize: 15, marginTop: 12 },
   errorTitle: { color: '#6fe0e6', fontSize: 17, fontWeight: '600' },
-  errorSub: { color: '#4a5568', fontSize: 15, textAlign: 'center' },
+  errorSub: { color: TEXT_TERTIARY, fontSize: 15, textAlign: 'center' },
   settingsBtn: {
     marginTop: 8, borderRadius: 14,
     paddingVertical: 12, paddingHorizontal: 28,
@@ -1011,13 +1012,13 @@ const styles = StyleSheet.create({
   },
   profileInfo: { flex: 1 },
   profileName: { color: '#e2e8f0', fontSize: 15, fontWeight: '600' },
-  profileHandle: { color: '#4a5568', fontSize: 13 },
-  profileArrow: { color: '#4a5568', fontSize: 20, fontWeight: '300' },
+  profileHandle: { color: TEXT_TERTIARY, fontSize: 13 },
+  profileArrow: { color: TEXT_TERTIARY, fontSize: 20, fontWeight: '300' },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   emotionHead: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
   badgeLabel: { fontSize: 17, fontWeight: '700' },
   closeBtn: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  dateText: { color: '#4a5568', fontSize: 13, fontFamily: 'monospace' },
+  dateText: { color: TEXT_TERTIARY, fontSize: 13, fontVariant: ['tabular-nums'] },
   photo: {
     width: '100%', height: 180, borderRadius: 12,
     backgroundColor: '#0d1117',
@@ -1028,14 +1029,14 @@ const styles = StyleSheet.create({
   },
   noteText: { color: '#94a3b8', fontSize: 15, lineHeight: 20 },
   readMore: { color: '#6fe0e6', fontSize: 14, fontWeight: '600', marginTop: 10 },
-  noNote: { color: '#374151', fontSize: 13, fontFamily: 'monospace' },
+  noNote: { color: TEXT_TERTIARY, fontSize: 13 },
   fullCryBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
     marginTop: 14, paddingVertical: 12,
     borderRadius: 12, borderWidth: 1, borderColor: '#1f2937',
   },
   fullCryTxt: { color: '#94a3b8', fontSize: 15, fontWeight: '600' },
-  fullCryArrow: { color: '#4a5568', fontSize: 17 },
+  fullCryArrow: { color: TEXT_TERTIARY, fontSize: 17 },
   // First-cry hint
   hintContainer: { position: 'absolute', bottom: 0, right: 0, alignItems: 'flex-end' },
   firstCryHint: {
@@ -1068,12 +1069,12 @@ const styles = StyleSheet.create({
   clSep: { height: 1, backgroundColor: '#1f2937', marginLeft: 20 },
   clRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 12 },
   clUser: { color: '#e2e8f0', fontSize: 13, fontWeight: '600' },
-  clHandle: { color: '#4a5568', fontSize: 13, fontWeight: '400' },
+  clHandle: { color: TEXT_TERTIARY, fontSize: 13, fontWeight: '400' },
   clEmotion: {
     fontSize: 13, fontWeight: '600',
     paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, overflow: 'hidden',
   },
-  clNote: { color: '#64748b', fontSize: 13 },
-  clDate: { color: '#374151', fontSize: 11, fontFamily: 'monospace' },
-  clArrow: { color: '#4a5568', fontSize: 20, fontWeight: '300' },
+  clNote: { color: TEXT_SECONDARY, fontSize: 13 },
+  clDate: { color: TEXT_TERTIARY, fontSize: 11, fontVariant: ['tabular-nums'] },
+  clArrow: { color: TEXT_TERTIARY, fontSize: 20, fontWeight: '300' },
 });

@@ -14,6 +14,7 @@ import { useTheme } from '../../lib/themes';
 import { PressableScale } from '../../components/PressableScale';
 import { UiIcon } from '../../components/UiIcon';
 import { Tear } from '../../components/EmotionIcon';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../../lib/colors';
 
 // ─── Validation ───────────────────────────────────────────────────────────────
 
@@ -33,7 +34,7 @@ type Visibility = 'everyone' | 'followers' | 'only_me';
 const VISIBILITY_OPTS: { value: Visibility; icon: string; label: string; sub: string }[] = [
   { value: 'everyone',  icon: 'globe', label: 'Everyone',    sub: 'Anyone on Teardrop can see your cries' },
   { value: 'followers', icon: 'users', label: 'Friends only', sub: 'Only mutual follows (both follow each other)' },
-  { value: 'only_me',   icon: 'lock',  label: 'Only me',     sub: 'Completely private — only you can see them' },
+  { value: 'only_me',   icon: 'lock',  label: 'Only me',     sub: 'Completely private, just for you' },
 ];
 
 export default function SetupProfileScreen() {
@@ -119,7 +120,7 @@ export default function SetupProfileScreen() {
 
     if (updateErr) {
       if (updateErr.code === '23505') {
-        setError('That username was just taken — try another.');
+        setError('That username was just taken. Try another.');
       } else {
         setError(errorText(updateErr));
       }
@@ -192,7 +193,7 @@ export default function SetupProfileScreen() {
                 value={username}
                 onChangeText={t => setUsername(t.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
                 placeholder="yourname"
-                placeholderTextColor="#4a5568"
+                placeholderTextColor={TEXT_TERTIARY}
                 autoCapitalize="none"
                 autoCorrect={false}
                 autoFocus
@@ -200,7 +201,7 @@ export default function SetupProfileScreen() {
               />
             </View>
             <UsernameStatus />
-            <Text style={s.hint}>3–20 characters · letters, numbers and _ only</Text>
+            <Text style={s.hint}>3 to 20 characters · letters, numbers and _ only</Text>
           </View>
 
           {/* Display name */}
@@ -211,7 +212,7 @@ export default function SetupProfileScreen() {
               value={displayName}
               onChangeText={setDisplayName}
               placeholder="How others see your name"
-              placeholderTextColor="#4a5568"
+              placeholderTextColor={TEXT_TERTIARY}
               maxLength={40}
             />
           </View>
@@ -230,7 +231,7 @@ export default function SetupProfileScreen() {
                     onPress={() => setVisibility(opt.value)}
                     activeOpacity={0.75}
                   >
-                    <UiIcon name={opt.icon} size={20} color={sel ? accent : '#4a5568'} />
+                    <UiIcon name={opt.icon} size={20} color={sel ? accent : TEXT_TERTIARY} />
                     <View style={{ flex: 1 }}>
                       <Text style={[s.visLabel, sel && { color: accent }]}>{opt.label}</Text>
                       <Text style={s.visSub}>{opt.sub}</Text>
@@ -277,11 +278,11 @@ const s = StyleSheet.create({
     shadowOpacity: 0.4, shadowRadius: 20, elevation: 12,
   },
   title: { color: '#e2e8f0', fontSize: 26, fontWeight: '800' },
-  sub: { color: '#4a5568', fontSize: 13, fontFamily: 'monospace', textAlign: 'center' },
+  sub: { color: TEXT_SECONDARY, fontSize: 13, textAlign: 'center' },
 
   fieldGroup: {},
-  label: { color: '#94a3b8', fontSize: 11, fontFamily: 'monospace', letterSpacing: 1.2, marginBottom: 8 },
-  optional: { color: '#374151', fontWeight: '400' },
+  label: { color: '#94a3b8', fontSize: 11, letterSpacing: 1.2, marginBottom: 8 },
+  optional: { color: TEXT_TERTIARY, fontWeight: '400' },
 
   inputRow: {
     flexDirection: 'row', alignItems: 'center',
@@ -291,7 +292,7 @@ const s = StyleSheet.create({
   atSign: { color: '#6fe0e6', fontSize: 17, fontWeight: '700', marginRight: 4 },
   inputInline: {
     flex: 1, paddingVertical: 14,
-    color: '#e2e8f0', fontSize: 17, fontFamily: 'monospace',
+    color: '#e2e8f0', fontSize: 17,
   },
   input: {
     backgroundColor: '#111827', borderWidth: 1, borderColor: '#1f2937',
@@ -302,7 +303,7 @@ const s = StyleSheet.create({
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
   statusOk: { color: '#4ade80', fontSize: 13 },
   statusErr: { color: '#ef6f6f', fontSize: 13 },
-  hint: { color: '#374151', fontSize: 11, fontFamily: 'monospace', marginTop: 6 },
+  hint: { color: TEXT_TERTIARY, fontSize: 11, marginTop: 6 },
 
   // Visibility picker
   visRow: {
@@ -312,7 +313,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 16, paddingVertical: 14,
   },
   visLabel: { color: '#94a3b8', fontSize: 15, fontWeight: '600' },
-  visSub: { color: '#374151', fontSize: 13, marginTop: 1 },
+  visSub: { color: TEXT_TERTIARY, fontSize: 13, marginTop: 1 },
   visRadio: {
     width: 20, height: 20, borderRadius: 10,
     borderWidth: 2, borderColor: '#374151',

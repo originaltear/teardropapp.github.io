@@ -36,6 +36,7 @@ import { tapLight, tapMedium, success } from '../lib/haptics';
 import { UiIcon } from '../components/UiIcon';
 import { Tear } from '../components/EmotionIcon';
 import { cryScreenOpened, cryScreenClosed } from '../lib/ads';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
@@ -321,7 +322,7 @@ export default function CryDetailScreen() {
             accessibilityRole="button"
             accessibilityLabel="Options, including reporting this cry"
           >
-            <UiIcon name="ellipsis" size={20} color="#4a5568" />
+            <UiIcon name="ellipsis" size={20} color={TEXT_TERTIARY} />
           </TouchableOpacity>
         ) : (
           <View style={{ width: 36 }} />
@@ -376,7 +377,7 @@ export default function CryDetailScreen() {
             {!isOwn && session && (
               <>
                 <TouchableOpacity style={s.likeBtn} onPress={toggleLike} activeOpacity={0.75}>
-                  <Tear size={18} filled={liked} color={liked ? '#6fe0e6' : '#4a5568'} />
+                  <Tear size={18} filled={liked} color={liked ? '#6fe0e6' : TEXT_TERTIARY} />
                   <Text style={[s.likeTxt, liked && { color: accent }]}>
                     {liked ? 'Liked' : 'Like'}
                   </Text>
@@ -385,7 +386,7 @@ export default function CryDetailScreen() {
                   style={s.likeBtn} onPress={toggleHug} activeOpacity={0.75}
                   accessibilityRole="button" accessibilityLabel={hugged ? 'Remove hug' : 'Send a hug'}
                 >
-                  <UiIcon name="heartHandshake" size={18} color="#4a5568" />
+                  <UiIcon name="heartHandshake" size={18} color={TEXT_TERTIARY} />
                   <Text style={[s.likeTxt, hugged && { color: accent }]}>
                     {hugged ? 'Hugged' : 'Hug'}
                   </Text>
@@ -425,7 +426,7 @@ export default function CryDetailScreen() {
           <Text style={s.sectionLabel}>COMMENTS</Text>
           {commentsDisabled ? (
             <View style={s.commentsOffRow}>
-              <UiIcon name="messageCircle" size={14} color="#374151" />
+              <UiIcon name="messageCircle" size={14} color={TEXT_TERTIARY} />
               <Text style={s.commentsOffTxt}>Comments have been turned off</Text>
             </View>
           ) : comments.length === 0 ? (
@@ -476,7 +477,7 @@ export default function CryDetailScreen() {
                 Replying to <Text style={{ color: accent }}>@{replyTo.profile.username}</Text>
               </Text>
               <TouchableOpacity onPress={cancelReply} hitSlop={8}>
-                <View style={s.replyingClose}><UiIcon name="x" size={16} color="#4a5568" /></View>
+                <View style={s.replyingClose}><UiIcon name="x" size={16} color={TEXT_TERTIARY} /></View>
               </TouchableOpacity>
             </View>
           )}
@@ -486,7 +487,7 @@ export default function CryDetailScreen() {
               value={commentText}
               onChangeText={setCommentText}
               placeholder={replyTo ? `Reply to @${replyTo.profile.username}…` : 'Add a comment…'}
-              placeholderTextColor="#4a5568"
+              placeholderTextColor={TEXT_TERTIARY}
               multiline
               maxLength={500}
             />
@@ -565,7 +566,7 @@ function CommentItem({ comment, accent, isOwn, canInteract, onLike, onReply, onD
           <View style={s.commentActions}>
             <TouchableOpacity onPress={onLike} hitSlop={8} accessibilityRole="button" accessibilityLabel="Like comment">
               <View style={s.commentLikeRow}>
-                <Tear size={14} filled={comment.liked_by_me} color={comment.liked_by_me ? accent : '#4a5568'} />
+                <Tear size={14} filled={comment.liked_by_me} color={comment.liked_by_me ? accent : TEXT_TERTIARY} />
                 {comment.like_count > 0 ? (
                   <Text style={[s.commentAction, comment.liked_by_me && { color: accent }]}>
                     {comment.like_count}
@@ -611,12 +612,12 @@ const s = StyleSheet.create({
     padding: 12, borderWidth: 1, borderColor: '#1f2937',
   },
   profileName: { color: '#e2e8f0', fontSize: 15, fontWeight: '600' },
-  profileHandle: { color: '#4a5568', fontSize: 13 },
-  profileArrow: { color: '#4a5568', fontSize: 20 },
+  profileHandle: { color: TEXT_TERTIARY, fontSize: 13 },
+  profileArrow: { color: TEXT_TERTIARY, fontSize: 20 },
 
   emotionHead: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   emotionLabel: { fontSize: 22, fontWeight: '700' },
-  dateText: { color: '#4a5568', fontSize: 13, fontFamily: 'monospace' },
+  dateText: { color: TEXT_TERTIARY, fontSize: 13, fontVariant: ['tabular-nums'] },
 
   photo: { width: '100%', height: 200, borderRadius: 14, backgroundColor: '#1f2937' },
   noteBox: {
@@ -631,17 +632,17 @@ const s = StyleSheet.create({
     paddingVertical: 8, paddingHorizontal: 16, borderRadius: 20,
     borderWidth: 1, borderColor: '#1f2937',
   },
-  likeTxt: { color: '#4a5568', fontSize: 15, fontWeight: '600' },
+  likeTxt: { color: TEXT_TERTIARY, fontSize: 15, fontWeight: '600' },
   likeTxtActive: { color: '#6fe0e6' },
-  likeCount: { color: '#4a5568', fontSize: 13 },
+  likeCount: { color: TEXT_TERTIARY, fontSize: 13 },
   // Deliberately the quietest text on the screen. It is reassurance, not a score.
-  seenBy: { color: '#374151', fontSize: 13, marginTop: 2 },
+  seenBy: { color: TEXT_TERTIARY, fontSize: 13, marginTop: 2 },
 
   sectionLabel: {
-    color: '#4a5568', fontSize: 11, fontFamily: 'monospace',
+    color: TEXT_TERTIARY, fontSize: 11,
     letterSpacing: 1, textTransform: 'uppercase', marginTop: 8,
   },
-  noComments: { color: '#374151', fontSize: 13, fontFamily: 'monospace' },
+  noComments: { color: TEXT_TERTIARY, fontSize: 13 },
   commentRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   commentBubble: {
     flex: 1, backgroundColor: '#111827', borderRadius: 10, padding: 10,
@@ -650,11 +651,11 @@ const s = StyleSheet.create({
   commentUser: { color: '#6fe0e6', fontSize: 13, fontWeight: '600', marginBottom: 3 },
   commentText: { color: '#94a3b8', fontSize: 13, lineHeight: 18 },
 
-  commentsOffTxt: { color: '#374151', fontSize: 13, fontFamily: 'monospace' },
+  commentsOffTxt: { color: TEXT_TERTIARY, fontSize: 13 },
   commentsOffRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
   commentActions: { flexDirection: 'row', gap: 16, marginTop: 4, marginLeft: 4 },
   commentLikeRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  commentAction: { color: '#4a5568', fontSize: 13, fontWeight: '600' },
+  commentAction: { color: TEXT_TERTIARY, fontSize: 13, fontWeight: '600' },
   // A thread line rather than indentation alone: with replies flattened to one
   // level, plain indentation left it unclear where a thread started and ended.
   replyIndent: {
@@ -668,7 +669,7 @@ const s = StyleSheet.create({
     borderTopWidth: 1, borderTopColor: '#1f2937',
     backgroundColor: '#111827',
   },
-  replyingTxt: { flex: 1, color: '#4a5568', fontSize: 13 },
+  replyingTxt: { flex: 1, color: TEXT_TERTIARY, fontSize: 13 },
   replyingClose: { padding: 2 },
 
   inputRow: {
@@ -690,5 +691,5 @@ const s = StyleSheet.create({
   sendTxt: { color: '#0d1117', fontSize: 17, fontWeight: '700' },
 
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
-  emptyTxt: { color: '#4a5568', fontSize: 17 },
+  emptyTxt: { color: TEXT_SECONDARY, fontSize: 17 },
 });

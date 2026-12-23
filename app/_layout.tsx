@@ -20,6 +20,7 @@ import { AchievementToastProvider } from '../components/AchievementToastProvider
 import { SplashGate } from '../components/AppSplash';
 import { ONBOARDING_KEY } from './onboarding';
 import { Tear } from '../components/EmotionIcon';
+import { TEXT_SECONDARY } from '../lib/colors';
 
 // ─── Crash reporting ──────────────────────────────────────────────────────────
 // Runs before anything else so an error during startup is still captured.
@@ -372,7 +373,7 @@ const eb = StyleSheet.create({
   },
   mark: { opacity: 0.6 },
   title: { color: '#e2e8f0', fontSize: 20, fontWeight: '700' },
-  sub: { color: '#4a5568', fontSize: 15, textAlign: 'center', lineHeight: 20 },
+  sub: { color: TEXT_SECONDARY, fontSize: 15, textAlign: 'center', lineHeight: 20 },
   btn: {
     marginTop: 12, backgroundColor: '#6fe0e6', borderRadius: 14,
     paddingVertical: 14, paddingHorizontal: 36,

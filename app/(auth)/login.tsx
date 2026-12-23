@@ -17,6 +17,7 @@ import { signInWithApple } from '../../lib/apple-auth';
 import { useTheme } from '../../lib/themes';
 import { PressableScale } from '../../components/PressableScale';
 import { Tear } from '../../components/EmotionIcon';
+import { TEXT_TERTIARY } from '../../lib/colors';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -125,7 +126,7 @@ export default function LoginScreen() {
               value={email}
               onChangeText={setEmail}
               placeholder="you@example.com"
-              placeholderTextColor="#4a5568"
+              placeholderTextColor={TEXT_TERTIARY}
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="email-address"
@@ -139,7 +140,7 @@ export default function LoginScreen() {
                 value={password}
                 onChangeText={setPassword}
                 placeholder="••••••••"
-                placeholderTextColor="#4a5568"
+                placeholderTextColor={TEXT_TERTIARY}
                 secureTextEntry={!showPassword}
                 textContentType="password"
                 onSubmitEditing={handleLogin}
@@ -276,10 +277,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.4, shadowRadius: 20, elevation: 12,
   },
   appName: { color: '#e2e8f0', fontSize: 28, fontWeight: '800', letterSpacing: 0.5 },
-  tagline: { color: '#4a5568', fontSize: 15, fontFamily: 'monospace' },
+  tagline: { color: TEXT_TERTIARY, fontSize: 15 },
 
   form: { gap: 4 },
-  label: { color: '#94a3b8', fontSize: 13, fontFamily: 'monospace', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 6 },
+  label: { color: '#94a3b8', fontSize: 13, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 6 },
   input: {
     backgroundColor: '#111827', borderWidth: 1, borderColor: '#1f2937',
     borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14,
@@ -304,7 +305,7 @@ const styles = StyleSheet.create({
 
   divider: { flexDirection: 'row', alignItems: 'center', marginVertical: 20, gap: 12 },
   dividerLine: { flex: 1, height: 1, backgroundColor: '#1f2937' },
-  dividerTxt: { color: '#374151', fontSize: 13, fontFamily: 'monospace' },
+  dividerTxt: { color: TEXT_TERTIARY, fontSize: 13 },
 
   oauthBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
@@ -321,9 +322,9 @@ const styles = StyleSheet.create({
   },
 
   switchRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 28 },
-  switchTxt: { color: '#4a5568', fontSize: 15 },
+  switchTxt: { color: TEXT_TERTIARY, fontSize: 15 },
   switchLink: { color: '#6fe0e6', fontSize: 15, fontWeight: '600' },
 
   guestBtn: { alignItems: 'center', marginTop: 16, paddingVertical: 8 },
-  guestTxt: { color: '#374151', fontSize: 13, textDecorationLine: 'underline' },
+  guestTxt: { color: TEXT_TERTIARY, fontSize: 13, textDecorationLine: 'underline' },
 });

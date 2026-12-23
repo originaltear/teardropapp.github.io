@@ -16,6 +16,7 @@ import { signInWithApple } from '../../lib/apple-auth';
 import { useTheme } from '../../lib/themes';
 import { PressableScale } from '../../components/PressableScale';
 import { UiIcon } from '../../components/UiIcon';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../../lib/colors';
 
 const TERMS_URL = 'https://teardropapp.com/terms.html';
 
@@ -188,7 +189,7 @@ export default function SignupScreen() {
               value={email}
               onChangeText={setEmail}
               placeholder="you@example.com"
-              placeholderTextColor="#4a5568"
+              placeholderTextColor={TEXT_TERTIARY}
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="email-address"
@@ -202,7 +203,7 @@ export default function SignupScreen() {
                 value={password}
                 onChangeText={setPassword}
                 placeholder="At least 6 characters"
-                placeholderTextColor="#4a5568"
+                placeholderTextColor={TEXT_TERTIARY}
                 secureTextEntry={!showPassword}
                 textContentType="newPassword"
                 returnKeyType="next"
@@ -224,7 +225,7 @@ export default function SignupScreen() {
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               placeholder="Re-enter your password"
-              placeholderTextColor="#4a5568"
+              placeholderTextColor={TEXT_TERTIARY}
               secureTextEntry={!showPassword}
               textContentType="newPassword"
               onSubmitEditing={handleSignup}
@@ -312,7 +313,7 @@ const styles = StyleSheet.create({
 
   header: { marginBottom: 28, gap: 6 },
   title: { color: '#e2e8f0', fontSize: 28, fontWeight: '800' },
-  sub: { color: '#4a5568', fontSize: 15, fontFamily: 'monospace' },
+  sub: { color: TEXT_SECONDARY, fontSize: 15 },
 
   oauthGroup: { marginBottom: 4 },
   oauthBtn: {
@@ -331,10 +332,10 @@ const styles = StyleSheet.create({
 
   divider: { flexDirection: 'row', alignItems: 'center', marginVertical: 20, gap: 12 },
   dividerLine: { flex: 1, height: 1, backgroundColor: '#1f2937' },
-  dividerTxt: { color: '#374151', fontSize: 13, fontFamily: 'monospace' },
+  dividerTxt: { color: TEXT_TERTIARY, fontSize: 13 },
 
   form: { gap: 4 },
-  label: { color: '#94a3b8', fontSize: 13, fontFamily: 'monospace', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 6 },
+  label: { color: '#94a3b8', fontSize: 13, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 6 },
   input: {
     backgroundColor: '#111827', borderWidth: 1, borderColor: '#1f2937',
     borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14,
@@ -358,14 +359,14 @@ const styles = StyleSheet.create({
   btnTxt: { color: '#0d1117', fontSize: 17, fontWeight: '700' },
 
   switchRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 32 },
-  switchTxt: { color: '#4a5568', fontSize: 15 },
+  switchTxt: { color: TEXT_TERTIARY, fontSize: 15 },
   switchLink: { color: '#6fe0e6', fontSize: 15, fontWeight: '600' },
 
   // Email confirmation screen
   confirmedArea: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 40 },
   confirmedEmoji: {},
   confirmedTitle: { color: '#e2e8f0', fontSize: 20, fontWeight: '700' },
-  confirmedSub: { color: '#4a5568', fontSize: 15, textAlign: 'center', lineHeight: 22 },
+  confirmedSub: { color: TEXT_TERTIARY, fontSize: 15, textAlign: 'center', lineHeight: 22 },
   confirmedEmail: { color: '#6fe0e6', fontWeight: '600' },
   backBtn: {
     marginTop: 8, backgroundColor: '#6fe0e6', borderRadius: 14,
@@ -373,7 +374,7 @@ const styles = StyleSheet.create({
   },
   backBtnTxt: { color: '#0d1117', fontSize: 15, fontWeight: '700' },
   legal: {
-    color: '#4a5568', fontSize: 13, lineHeight: 18,
+    color: TEXT_TERTIARY, fontSize: 13, lineHeight: 18,
     textAlign: 'center', marginTop: 14, paddingHorizontal: 4,
   },
   legalLink: { textDecorationLine: 'underline' },

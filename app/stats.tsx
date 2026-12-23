@@ -25,6 +25,7 @@ import { Tear } from '../components/EmotionIcon';
 import { UiIcon } from '../components/UiIcon';
 
 import { localDayKey } from '../lib/format';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface TopLiker {
@@ -103,10 +104,10 @@ function HBar({ label, value, max, color, labelWidth = 80, emotion }: {
 const hb = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
   labelCell: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 5 },
-  label: { color: '#64748b', fontSize: 13, fontFamily: 'monospace', flexShrink: 1 },
+  label: { color: TEXT_SECONDARY, fontSize: 13, flexShrink: 1 },
   bg: { flex: 1, height: 20, backgroundColor: '#1f2937', borderRadius: 5, overflow: 'hidden' },
   fill: { height: 20, borderRadius: 5, minWidth: 3 },
-  val: { color: '#4a5568', fontSize: 11, fontFamily: 'monospace', width: 26, textAlign: 'right' },
+  val: { color: TEXT_TERTIARY, fontSize: 11, fontVariant: ['tabular-nums'], width: 26, textAlign: 'right' },
 });
 
 /** Vertical bar chart for 24 hours */
@@ -136,7 +137,7 @@ function HourChart({ buckets }: { buckets: { hour: number; count: number }[] }) 
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
         {[0, 4, 8, 12, 16, 20, 23].map(h => (
-          <Text key={h} style={{ color: '#374151', fontSize: 11, fontFamily: 'monospace' }}>
+          <Text key={h} style={{ color: TEXT_TERTIARY, fontSize: 11, fontVariant: ['tabular-nums'] }}>
             {hour12(h)}
           </Text>
         ))}
@@ -323,7 +324,7 @@ export default function StatsScreen() {
     ).size;
 
     // Basics
-    const avgIntensity = n > 0 ? (cries.reduce((s, c) => s + c.intensity, 0) / n).toFixed(1) : '—';
+    const avgIntensity = n > 0 ? (cries.reduce((s, c) => s + c.intensity, 0) / n).toFixed(1) : '-';
     const withPhoto = cries.filter(c => c.photoUri).length;
     const withNote  = cries.filter(c => c.note && c.note.trim().length > 0).length;
 
@@ -602,7 +603,7 @@ export default function StatsScreen() {
             <View style={s.awayRow}>
               <View style={s.awayCell}>
                 <Text style={s.awayValue}>
-                  {placeInsight.homeIntensity != null ? placeInsight.homeIntensity.toFixed(1) : '—'}
+                  {placeInsight.homeIntensity != null ? placeInsight.homeIntensity.toFixed(1) : '-'}
                 </Text>
                 {/*
                   Both labels are kept short and the same shape on purpose. The
@@ -626,7 +627,7 @@ export default function StatsScreen() {
               <View style={s.awayDivider} />
               <View style={s.awayCell}>
                 <Text style={s.awayValue}>
-                  {placeInsight.awayIntensity != null ? placeInsight.awayIntensity.toFixed(1) : '—'}
+                  {placeInsight.awayIntensity != null ? placeInsight.awayIntensity.toFixed(1) : '-'}
                 </Text>
                 <Text style={s.awayLabel}>intensity elsewhere</Text>
                 {placeInsight.awayEmotion && (
@@ -659,7 +660,7 @@ export default function StatsScreen() {
           {topLikers.length === 0 ? (
             <View style={s.emptyInnerRow}>
               <Text style={s.emptyInner}>No likes yet</Text>
-              <Tear size={13} filled={false} color="#374151" />
+              <Tear size={13} filled={false} color={TEXT_TERTIARY} />
             </View>
           ) : (
             topLikers.map((liker, i) => (
@@ -773,7 +774,7 @@ const s = StyleSheet.create({
     paddingVertical: 14, paddingHorizontal: 8, alignItems: 'center', gap: 3,
   },
   statVal: { color: '#e2e8f0', fontSize: 20, fontWeight: '700' },
-  statLbl: { color: '#4a5568', fontSize: 11, fontFamily: 'monospace', textAlign: 'center' },
+  statLbl: { color: TEXT_TERTIARY, fontSize: 11, textAlign: 'center' },
 
   // Sections
   section: {
@@ -781,7 +782,7 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: '#1f2937', padding: 16,
   },
   sectionTitle: {
-    color: '#4a5568', fontSize: 11, fontFamily: 'monospace',
+    color: TEXT_TERTIARY, fontSize: 11,
     letterSpacing: 1.2, textTransform: 'uppercase',
   },
 
@@ -791,7 +792,7 @@ const s = StyleSheet.create({
     padding: 14, borderRadius: 12, borderWidth: 1,
   },
   emotionTopName: { fontSize: 17, fontWeight: '700' },
-  emotionTopCount: { color: '#64748b', fontSize: 13, marginTop: 2 },
+  emotionTopCount: { color: TEXT_SECONDARY, fontSize: 13, marginTop: 2 },
   emotionTopPct: { fontSize: 20, fontWeight: '800' },
 
   // Lock overlay
@@ -812,21 +813,21 @@ const s = StyleSheet.create({
   previewBar: { height: 18, borderRadius: 5, backgroundColor: '#1b2432' },
 
   lockTitle: { color: '#6fe0e6', fontSize: 15, fontWeight: '700' },
-  lockSub: { color: '#374151', fontSize: 13, fontFamily: 'monospace', marginTop: 2 },
+  lockSub: { color: TEXT_SECONDARY, fontSize: 13, marginTop: 2 },
 
   // Peak hour label
-  peakLabel: { color: '#64748b', fontSize: 13 },
+  peakLabel: { color: TEXT_SECONDARY, fontSize: 13 },
 
   // Top likers
   likerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
-  likerRank: { color: '#374151', fontSize: 13, fontFamily: 'monospace', width: 24 },
+  likerRank: { color: TEXT_TERTIARY, fontSize: 13, fontVariant: ['tabular-nums'], width: 24 },
   likerAvatar: { width: 36, height: 36, borderRadius: 18 },
   likerName: { color: '#e2e8f0', fontSize: 15, fontWeight: '600' },
-  likerHandle: { color: '#4a5568', fontSize: 13 },
+  likerHandle: { color: TEXT_TERTIARY, fontSize: 13 },
   likerCount: { color: '#6fe0e6', fontSize: 15, fontWeight: '700' },
 
   // Countries
-  emptyInner: { color: '#374151', fontSize: 13, fontFamily: 'monospace' },
+  emptyInner: { color: TEXT_SECONDARY, fontSize: 13 },
   emptyInnerRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   likerCountRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   placeLede: { color: '#94a3b8', fontSize: 13, lineHeight: 19, marginBottom: 16 },
@@ -836,24 +837,24 @@ const s = StyleSheet.create({
   awayValue: { color: '#e2e8f0', fontSize: 24, fontWeight: '800' },
   // Centred and single-line so the two halves stay level with each other even
   // if a translation or a large font setting makes one of them longer.
-  awayLabel: { color: '#4a5568', fontSize: 11, fontFamily: 'monospace', textAlign: 'center' },
+  awayLabel: { color: TEXT_TERTIARY, fontSize: 11, textAlign: 'center' },
   awayEmotion: { color: '#94a3b8', fontSize: 13, textAlign: 'center' },
   awayEmotionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 2 },
 
   // Emotion trends
   trendRow: { paddingVertical: 10, gap: 6, borderTopWidth: 1, borderTopColor: '#1a2233' },
-  trendMonth: { color: '#64748b', fontSize: 11, fontFamily: 'monospace' },
+  trendMonth: { color: TEXT_SECONDARY, fontSize: 11 },
   emotionChip: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
     paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12,
   },
   emotionChipLabel: { fontSize: 13, fontWeight: '600' },
-  emotionChipCount: { color: '#4a5568', fontSize: 11 },
+  emotionChipCount: { color: TEXT_TERTIARY, fontSize: 11 },
 
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 40 },
-  emptyTxt: { color: '#4a5568', fontSize: 15 },
+  emptyTxt: { color: TEXT_SECONDARY, fontSize: 15 },
   emptyTitle: { color: '#e2e8f0', fontSize: 20, fontWeight: '700', marginTop: 4 },
-  emptyMsg: { color: '#4a5568', fontSize: 15, textAlign: 'center', lineHeight: 22, marginTop: 4 },
+  emptyMsg: { color: TEXT_TERTIARY, fontSize: 15, textAlign: 'center', lineHeight: 22, marginTop: 4 },
   emptyBtn: {
     marginTop: 16, paddingHorizontal: 28, paddingVertical: 14,
     borderRadius: 14, alignItems: 'center',

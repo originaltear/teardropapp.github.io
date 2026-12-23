@@ -14,6 +14,7 @@ import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { UiIcon } from '../components/UiIcon';
 import { Tear } from '../components/EmotionIcon';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 
 export const ONBOARDING_KEY = 'onboarding_complete';
 
@@ -27,7 +28,7 @@ const SLIDES: Slide[] = [
   {
     icon: 'tear',
     title: 'Map Your Tears',
-    body: 'Every cry has a place. Drop a pin wherever life gets to you — and watch your emotional map grow.',
+    body: 'Every cry has a place. Drop a pin wherever life gets to you, and watch your emotional map grow.',
   },
   {
     icon: 'globe',
@@ -37,12 +38,12 @@ const SLIDES: Slide[] = [
   {
     icon: 'users',
     title: "You're Not Alone",
-    body: "Follow friends, see where they've cried, and show up for each other — without saying a word.",
+    body: "Follow friends, see where they've cried, and show up for each other without saying a word.",
   },
   {
     icon: 'lock',
     title: 'Your Privacy, Your Rules',
-    body: 'Share with everyone, just your friends, your close circle — or keep it entirely to yourself.',
+    body: 'Share with everyone, just your friends, your close circle, or keep it entirely to yourself.',
   },
 ];
 
@@ -150,7 +151,7 @@ const s = StyleSheet.create({
     paddingBottom: 4,
   },
   skipBtn: { paddingVertical: 6, paddingHorizontal: 4, minWidth: 50, alignItems: 'flex-end' },
-  skipTxt: { color: '#4a5568', fontSize: 15, fontWeight: '500' },
+  skipTxt: { color: TEXT_TERTIARY, fontSize: 15, fontWeight: '500' },
 
   slide: {
     alignItems: 'center',
@@ -177,7 +178,7 @@ const s = StyleSheet.create({
     lineHeight: 36,
   },
   body: {
-    color: '#64748b',
+    color: TEXT_SECONDARY,
     fontSize: 17,
     textAlign: 'center',
     lineHeight: 26,

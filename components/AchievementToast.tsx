@@ -10,6 +10,7 @@ import {
 import type { Achievement } from '../lib/achievements';
 import { success } from '../lib/haptics';
 import { AchievementIcon } from './AchievementIcon';
+import { TEXT_SECONDARY } from '../lib/colors';
 
 const { width } = Dimensions.get('window');
 
@@ -92,7 +93,7 @@ const s = StyleSheet.create({
   },
   glowRingTear: { borderColor: '#f2cf6b40' },
   eyebrow: {
-    color: '#6fe0e6', fontSize: 11, fontFamily: 'monospace',
+    color: '#6fe0e6', fontSize: 11,
     letterSpacing: 2, textTransform: 'uppercase',
   },
   emoji: { marginVertical: 4 },
@@ -104,7 +105,7 @@ const s = StyleSheet.create({
   },
   tearBadgeTxt: { color: '#f2cf6b', fontSize: 13, fontWeight: '600' },
   message: {
-    color: '#64748b', fontSize: 15, fontStyle: 'italic',
+    color: TEXT_SECONDARY, fontSize: 15, fontStyle: 'italic',
     textAlign: 'center', lineHeight: 22, paddingHorizontal: 8,
   },
   btn: {

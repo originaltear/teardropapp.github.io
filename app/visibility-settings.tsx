@@ -19,6 +19,7 @@ import {
   SubScreen, SectionLabel, SettingsGroup, SettingsRow, ToggleRow,
 } from '../components/SettingsRows';
 import { UiIcon } from '../components/UiIcon';
+import { TEXT_TERTIARY } from '../lib/colors';
 
 const VISIBILITY_LABELS: Record<ProfileSettings['profile_visibility'], string> = {
   everyone:  'Everyone',
@@ -133,7 +134,7 @@ export default function VisibilitySettingsScreen() {
             <Text style={s.pickerTitle}>Who can see my profile</Text>
             {(Object.keys(VISIBILITY_LABELS) as ProfileSettings['profile_visibility'][]).map(v => (
               <TouchableOpacity key={v} style={s.pickerRow} onPress={() => pick(v)} activeOpacity={0.7}>
-                <UiIcon name={VISIBILITY_ICONS[v]} size={18} color={visibility === v ? accent : '#4a5568'} />
+                <UiIcon name={VISIBILITY_ICONS[v]} size={18} color={visibility === v ? accent : TEXT_TERTIARY} />
                 <View style={{ flex: 1 }}>
                   <Text style={s.pickerLabel}>{VISIBILITY_LABELS[v]}</Text>
                   <Text style={s.pickerHint}>{VISIBILITY_HINTS[v]}</Text>
@@ -150,13 +151,13 @@ export default function VisibilitySettingsScreen() {
 
 const s = StyleSheet.create({
   footnote: {
-    color: '#4a5568', fontSize: 13, lineHeight: 18,
+    color: TEXT_TERTIARY, fontSize: 13, lineHeight: 18,
     paddingHorizontal: 20, paddingTop: 18,
   },
   backdrop: { flex: 1, backgroundColor: '#000000cc', justifyContent: 'center', padding: 24 },
   picker: { backgroundColor: '#111827', borderRadius: 16, paddingVertical: 8 },
   pickerTitle: {
-    color: '#4a5568', fontSize: 11, fontFamily: 'monospace',
+    color: TEXT_TERTIARY, fontSize: 11,
     letterSpacing: 1, textTransform: 'uppercase',
     paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8,
   },
@@ -165,5 +166,5 @@ const s = StyleSheet.create({
     paddingHorizontal: 20, paddingVertical: 12, gap: 12,
   },
   pickerLabel: { color: '#e2e8f0', fontSize: 15 },
-  pickerHint: { color: '#4a5568', fontSize: 13, marginTop: 3 },
+  pickerHint: { color: TEXT_TERTIARY, fontSize: 13, marginTop: 3 },
 });

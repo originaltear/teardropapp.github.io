@@ -7,9 +7,10 @@ import { useTheme } from '../../lib/themes';
 import { selection } from '../../lib/haptics';
 import { UiIcon } from '../../components/UiIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TEXT_TERTIARY } from '../../lib/colors';
 
 const TAB_BAR_BG = '#111827';
-const INACTIVE = '#4a5568';
+const INACTIVE = TEXT_TERTIARY;
 
 function TabIcon({ name, color }: { name: string; color: ColorValue }) {
   return <UiIcon name={name} size={22} color={String(color)} />;

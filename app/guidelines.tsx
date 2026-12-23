@@ -13,6 +13,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, Alert } 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/themes';
+import { TEXT_TERTIARY } from '../lib/colors';
 
 export const SUPPORT_EMAIL = 'hello.teardropapp@gmail.com';
 
@@ -154,11 +155,11 @@ const s = StyleSheet.create({
   h2: { color: '#e2e8f0', fontSize: 15, fontWeight: '700', marginBottom: 10 },
   p: { color: '#94a3b8', fontSize: 15, lineHeight: 22, marginBottom: 10 },
   bulletRow: { flexDirection: 'row', gap: 10, marginBottom: 7, paddingRight: 8 },
-  bulletDot: { color: '#4a5568', fontSize: 15, lineHeight: 21 },
+  bulletDot: { color: TEXT_TERTIARY, fontSize: 15, lineHeight: 21 },
   bulletTxt: { color: '#94a3b8', fontSize: 15, lineHeight: 21, flex: 1 },
   link: { fontSize: 15, lineHeight: 22, textDecorationLine: 'underline' },
   footer: {
-    color: '#4a5568', fontSize: 13, lineHeight: 20,
+    color: TEXT_TERTIARY, fontSize: 13, lineHeight: 20,
     borderTopWidth: 1, borderTopColor: '#1f2937', paddingTop: 18, marginTop: 6,
   },
 });

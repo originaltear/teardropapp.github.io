@@ -28,6 +28,7 @@ import { selection, success, warning } from '../lib/haptics';
 import { EmotionIcon } from './EmotionIcon';
 import { UiIcon } from './UiIcon';
 import { pushMoment } from '../lib/push-ask';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 
 export function QuickLogSheet({ visible, coords, onClose, onLogged }: {
   visible: boolean;
@@ -119,7 +120,7 @@ export function QuickLogSheet({ visible, coords, onClose, onLogged }: {
             <Text style={s.title}>Quick log</Text>
           </View>
           <TouchableOpacity onPress={onClose} style={s.closeBtn} accessibilityRole="button" accessibilityLabel="Close">
-            <UiIcon name="x" size={18} color="#4a5568" />
+            <UiIcon name="x" size={18} color={TEXT_TERTIARY} />
           </TouchableOpacity>
         </View>
         <TouchableOpacity
@@ -189,7 +190,7 @@ const s = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { color: '#e2e8f0', fontSize: 17, fontWeight: '700' },
   closeBtn: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  sub: { color: '#4a5568', fontSize: 13, fontFamily: 'monospace', marginTop: 14, marginBottom: 16 },
+  sub: { color: TEXT_SECONDARY, fontSize: 13, marginTop: 14, marginBottom: 16 },
 
   dropBtn: {
     marginTop: 12, paddingVertical: 12, borderRadius: 14, borderWidth: 1,

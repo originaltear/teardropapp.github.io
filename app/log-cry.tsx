@@ -31,6 +31,7 @@ import { useTheme } from '../lib/themes';
 import { PressableScale } from '../components/PressableScale';
 import { tapLight, tapMedium, selection, success, warning } from '../lib/haptics';
 import { pushMoment } from '../lib/push-ask';
+import { TEXT_TERTIARY } from '../lib/colors';
 
 /**
  * Notes were capped at 500 characters. The longest one anyone had written was
@@ -480,7 +481,7 @@ export default function LogCryScreen() {
   const hasCoords = isEdit ? !!editingCry : !!(lat && lng);
   const locationStr = hasCoords
     ? `${latNum >= 0 ? latNum.toFixed(4) + '°N' : Math.abs(latNum).toFixed(4) + '°S'}  ${lngNum >= 0 ? lngNum.toFixed(4) + '°E' : Math.abs(lngNum).toFixed(4) + '°W'}`
-    : '—';
+    : '-';
 
   if (loadingEdit) {
     return (
@@ -527,7 +528,7 @@ export default function LogCryScreen() {
 
           {/* Location */}
           <View style={styles.locationRow}>
-            <UiIcon name="mapPin" size={16} color="#4a5568" />
+            <UiIcon name="mapPin" size={16} color={TEXT_TERTIARY} />
             <Text style={styles.locationText}>{locationStr}</Text>
           </View>
 
@@ -539,7 +540,7 @@ export default function LogCryScreen() {
             accessibilityRole="button"
             accessibilityLabel={`Happened ${whenLabel(when)}. Tap to change.`}
           >
-            <UiIcon name="clock" size={16} color="#4a5568" />
+            <UiIcon name="clock" size={16} color={TEXT_TERTIARY} />
             <Text style={[styles.locationText, { flex: 1 }]}>{whenLabel(when)}</Text>
             <Text style={[styles.whenChange, { color: accent }]}>Change</Text>
           </TouchableOpacity>
@@ -655,7 +656,7 @@ export default function LogCryScreen() {
             value={note}
             onChangeText={setNote}
             placeholder="What happened…"
-            placeholderTextColor="#4a5568"
+            placeholderTextColor={TEXT_TERTIARY}
             multiline
             maxLength={NOTE_MAX}
             textAlignVertical="top"
@@ -690,7 +691,7 @@ export default function LogCryScreen() {
             <UiIcon
               name={tagsOpen ? 'chevronUp' : 'chevronDown'}
               size={16}
-              color={tags.length > 0 ? accent : '#4a5568'}
+              color={tags.length > 0 ? accent : TEXT_TERTIARY}
             />
           </TouchableOpacity>
 
@@ -731,7 +732,7 @@ export default function LogCryScreen() {
               value={tagInput}
               onChangeText={setTagInput}
               placeholder="Add your own tag…"
-              placeholderTextColor="#4a5568"
+              placeholderTextColor={TEXT_TERTIARY}
               autoCapitalize="none"
               autoCorrect={false}
               maxLength={MAX_TAG_LEN}
@@ -768,7 +769,7 @@ export default function LogCryScreen() {
             </View>
           ) : (
             <TouchableOpacity style={styles.photoAdd} onPress={() => setPhotoMenu(true)} activeOpacity={0.75}>
-              <UiIcon name="camera" size={26} color="#4a5568" />
+              <UiIcon name="camera" size={26} color={TEXT_TERTIARY} />
               <Text style={styles.photoAddTxt}>Add Photo</Text>
             </TouchableOpacity>
           )}
@@ -779,7 +780,7 @@ export default function LogCryScreen() {
           </Text>
           {!audioUri && !isRecording && (
             <TouchableOpacity style={styles.recordBtn} onPress={startRecording} activeOpacity={0.75}>
-              <UiIcon name="mic" size={26} color="#4a5568" />
+              <UiIcon name="mic" size={26} color={TEXT_TERTIARY} />
               <Text style={styles.recordTxt}>Record</Text>
             </TouchableOpacity>
           )}
@@ -824,7 +825,7 @@ export default function LogCryScreen() {
                   onPress={() => { pickedVisibility.current = true; setVisibility(opt.value); }}
                   activeOpacity={0.75}
                 >
-                  <UiIcon name={opt.icon} size={20} color={selected ? accent : '#4a5568'} />
+                  <UiIcon name={opt.icon} size={20} color={selected ? accent : TEXT_TERTIARY} />
                   <Text style={[styles.visibilityLabel, selected && { color: accent }]}>
                     {opt.label}
                   </Text>
@@ -848,7 +849,7 @@ export default function LogCryScreen() {
                   'Loading your close friends…'
                 ) : closeFriendCount === 0 ? (
                   <>
-                    <Text style={{ color: '#eab308' }}>No close friends yet — only you will see this. </Text>
+                    <Text style={{ color: '#eab308' }}>No close friends yet, so only you will see this. </Text>
                     <Text style={[styles.closeFriendsAction, { color: accent }]}>Add some →</Text>
                   </>
                 ) : (
@@ -911,11 +912,11 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   locationPin: { fontSize: 17 },
-  locationText: { color: '#4a5568', fontSize: 13, fontFamily: 'monospace' },
+  locationText: { color: TEXT_TERTIARY, fontSize: 13, fontVariant: ['tabular-nums'] },
 
   whenChange: { fontSize: 13, fontWeight: '700' },
   whenHint: {
-    color: '#4a5568', fontSize: 11, fontStyle: 'italic',
+    color: TEXT_TERTIARY, fontSize: 11, fontStyle: 'italic',
     marginTop: -2, marginBottom: 4, paddingHorizontal: 4,
   },
   iosPicker: {
@@ -924,11 +925,11 @@ const styles = StyleSheet.create({
   },
 
   sectionLabel: {
-    color: '#94a3b8', fontSize: 13, fontFamily: 'monospace',
+    color: '#94a3b8', fontSize: 13,
     letterSpacing: 1, textTransform: 'uppercase',
     marginBottom: 12, marginTop: 24,
   },
-  optional: { color: '#4a5568', textTransform: 'none' },
+  optional: { color: TEXT_TERTIARY, textTransform: 'none' },
 
   emotionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   emotionChip: {
@@ -948,13 +949,13 @@ const styles = StyleSheet.create({
 
   intensityLabel: { flex: 1, textAlign: 'right', fontSize: 15, fontWeight: '700' },
 
-  noteCount: { color: '#4a5568', fontSize: 12, alignSelf: 'flex-end', marginTop: 6 },
+  noteCount: { color: TEXT_TERTIARY, fontSize: 12, alignSelf: 'flex-end', marginTop: 6 },
   noteInput: {
     backgroundColor: '#111827', borderWidth: 1, borderColor: '#1f2937',
     borderRadius: 12, padding: 14, color: '#e2e8f0', fontSize: 15,
     // Grows with what you write, up to a point: a 2000 character note used to
     // push the save button several screens down.
-    minHeight: 100, maxHeight: 260, fontFamily: 'monospace',
+    minHeight: 100, maxHeight: 260,
   },
 
   // Tags
@@ -986,7 +987,7 @@ const styles = StyleSheet.create({
     borderRadius: 12, padding: 16, borderStyle: 'dashed',
   },
   photoAddIcon: { fontSize: 20 },
-  photoAddTxt: { color: '#4a5568', fontSize: 15 },
+  photoAddTxt: { color: TEXT_TERTIARY, fontSize: 15 },
   photoContainer: { position: 'relative' },
   photoPreview: {
     width: '100%', height: 200, borderRadius: 12,
@@ -1016,7 +1017,7 @@ const styles = StyleSheet.create({
     width: 10, height: 10, borderRadius: 5,
     backgroundColor: '#ef6f6f',
   },
-  recordingTime: { color: '#e2e8f0', fontSize: 17, fontFamily: 'monospace', flex: 1 },
+  recordingTime: { color: '#e2e8f0', fontSize: 17, fontVariant: ['tabular-nums'], flex: 1 },
   stopBtn: {
     backgroundColor: '#ef6f6f22', borderRadius: 8,
     paddingHorizontal: 12, paddingVertical: 6,
@@ -1045,7 +1046,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#111827', borderRadius: 12,
     borderWidth: 1, borderColor: '#1f2937',
   },
-  visibilityLabel: { color: '#4a5568', fontSize: 11, fontFamily: 'monospace', textAlign: 'center' },
+  visibilityLabel: { color: TEXT_TERTIARY, fontSize: 11, textAlign: 'center' },
   closeFriendsHint: {
     marginTop: 10, paddingVertical: 9, paddingHorizontal: 12,
     backgroundColor: '#111827', borderRadius: 10,

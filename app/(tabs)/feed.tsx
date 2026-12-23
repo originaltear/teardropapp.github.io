@@ -30,6 +30,7 @@ import {
   visibilityLabel, type CryVisibility,
 } from '../../components/BulkActionsBar';
 import { success, warning } from '../../lib/haptics';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../../lib/colors';
 
 // ─── Feed item ────────────────────────────────────────────────────────────────
 
@@ -117,25 +118,25 @@ const FeedItem = memo(function FeedItem({ cry, onSelect, quickBadge, selectMode,
         <View style={styles.itemMeta}>
           {(cry.photo_uri || cry.audio_uri) ? (
             <>
-              {cry.photo_uri ? <UiIcon name="camera" size={14} color="#4a5568" /> : null}
-              {cry.audio_uri ? <UiIcon name="mic" size={14} color="#4a5568" /> : null}
+              {cry.photo_uri ? <UiIcon name="camera" size={14} color={TEXT_TERTIARY} /> : null}
+              {cry.audio_uri ? <UiIcon name="mic" size={14} color={TEXT_TERTIARY} /> : null}
             </>
           ) : null}
           {cry.like_count > 0 && (
             <View style={styles.metaCount}>
-              <Tear size={13} filled color="#4a5568" />
+              <Tear size={13} filled color={TEXT_TERTIARY} />
               <Text style={styles.metaTag}>{cry.like_count}</Text>
             </View>
           )}
           {cry.hug_count > 0 && (
             <View style={styles.metaCount}>
-              <UiIcon name="heartHandshake" size={14} color="#4a5568" />
+              <UiIcon name="heartHandshake" size={14} color={TEXT_TERTIARY} />
               <Text style={styles.metaTag}>{cry.hug_count}</Text>
             </View>
           )}
           {cry.comment_count > 0 && (
             <View style={styles.metaCount}>
-              <UiIcon name="messageCircle" size={14} color="#4a5568" />
+              <UiIcon name="messageCircle" size={14} color={TEXT_TERTIARY} />
               <Text style={styles.metaTag}>{cry.comment_count}</Text>
             </View>
           )}
@@ -463,7 +464,7 @@ export default function FeedScreen() {
                 {selectedEmotion ? selectedEmotion.label : 'All emotions'}
               </Text>
             </View>
-            <UiIcon name={filterOpen ? 'chevronUp' : 'chevronDown'} size={16} color="#4a5568" />
+            <UiIcon name={filterOpen ? 'chevronUp' : 'chevronDown'} size={16} color={TEXT_TERTIARY} />
           </TouchableOpacity>
 
           {filterOpen && (
@@ -515,7 +516,7 @@ export default function FeedScreen() {
             accessibilityState={{ selected: mineQuickOnly }}
             accessibilityLabel="Show only quick logs"
           >
-            <UiIcon name="zap" size={17} color={mineQuickOnly ? accent : '#4a5568'} />
+            <UiIcon name="zap" size={17} color={mineQuickOnly ? accent : TEXT_TERTIARY} />
           </TouchableOpacity>
 
           {/* Bulk-select toggle (visibility/delete for several cries at once) */}
@@ -526,7 +527,7 @@ export default function FeedScreen() {
             accessibilityState={{ selected: selectMode }}
             accessibilityLabel={selectMode ? 'Exit select mode' : 'Select multiple cries'}
           >
-            <UiIcon name="squareCheck" size={19} color={selectMode ? accent : '#4a5568'} />
+            <UiIcon name="squareCheck" size={19} color={selectMode ? accent : TEXT_TERTIARY} />
           </TouchableOpacity>
           </View>
         </View>
@@ -728,7 +729,7 @@ const styles = StyleSheet.create({
     flex: 1, paddingVertical: 9, borderRadius: 20,
     borderWidth: 1, borderColor: '#1f2937', alignItems: 'center',
   },
-  tabChipTxt: { color: '#4a5568', fontSize: 13, fontWeight: '600' },
+  tabChipTxt: { color: TEXT_TERTIARY, fontSize: 13, fontWeight: '600' },
   tabChipTxtActive: { color: '#0d1117' },
 
   listContent: { paddingVertical: 8 },
@@ -739,8 +740,8 @@ const styles = StyleSheet.create({
   emptyEmoji: { fontSize: 48, opacity: 0.4 },
   offlineTitle: { color: '#e2e8f0', fontSize: 17, fontWeight: '600' },
   offlineSub: { color: '#94a3b8', fontSize: 15, textAlign: 'center', lineHeight: 21 },
-  emptyTitle: { color: '#4a5568', fontSize: 17, fontWeight: '600' },
-  emptySub: { color: '#374151', fontSize: 13, textAlign: 'center', lineHeight: 20 },
+  emptyTitle: { color: TEXT_SECONDARY, fontSize: 17, fontWeight: '600' },
+  emptySub: { color: TEXT_SECONDARY, fontSize: 13, textAlign: 'center', lineHeight: 20 },
   emptyBtn: {
     marginTop: 8, backgroundColor: '#6fe0e6',
     paddingHorizontal: 24, paddingVertical: 12, borderRadius: 20,
@@ -762,13 +763,13 @@ const styles = StyleSheet.create({
   // timestamp and long handles end up touching the date.
   itemTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
   itemUser: { color: '#e2e8f0', fontSize: 15, fontWeight: '600', flex: 1 },
-  itemHandle: { color: '#4a5568', fontWeight: '400' },
-  timeAgo: { color: '#374151', fontSize: 11, fontFamily: 'monospace', flexShrink: 0 },
+  itemHandle: { color: TEXT_TERTIARY, fontWeight: '400' },
+  timeAgo: { color: TEXT_TERTIARY, fontSize: 11, fontVariant: ['tabular-nums'], flexShrink: 0 },
   // The icon carries the colour now, so the label does not need a pill.
   emotionName: { fontSize: 15, fontWeight: '700', letterSpacing: 0.2 },
-  noteSnippet: { color: '#64748b', fontSize: 13, lineHeight: 18 },
-  itemTags: { color: '#4a5568', fontSize: 13 },
-  quickBadge: { color: '#eab308', fontSize: 11, fontFamily: 'monospace' },
+  noteSnippet: { color: TEXT_SECONDARY, fontSize: 13, lineHeight: 18 },
+  itemTags: { color: TEXT_TERTIARY, fontSize: 13 },
+  quickBadge: { color: '#eab308', fontSize: 11 },
   quickBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   itemChecked: { backgroundColor: '#6fe0e610' },
   checkCircle: {
@@ -782,8 +783,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#111827', borderWidth: 1, borderColor: '#1f2937',
     alignItems: 'center', justifyContent: 'center',
   },
-  quickChipTxt: { fontSize: 17, color: '#4a5568' },
+  quickChipTxt: { fontSize: 17, color: TEXT_TERTIARY },
   itemMeta: { flexDirection: 'row', gap: 8, marginTop: 2 },
-  metaTag: { color: '#4a5568', fontSize: 13 },
+  metaTag: { color: TEXT_TERTIARY, fontSize: 13 },
   metaCount: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });

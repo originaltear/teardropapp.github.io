@@ -19,6 +19,7 @@ import { getCryReactors, Reactor } from '../lib/social';
 import { UiIcon } from './UiIcon';
 import { Tear } from './EmotionIcon';
 import { Avatar } from './Avatar';
+import { TEXT_TERTIARY } from '../lib/colors';
 
 
 export function ReactorsSheet({ cryId, visible, onClose }: {
@@ -52,7 +53,7 @@ export function ReactorsSheet({ cryId, visible, onClose }: {
             <View style={s.headerRow}>
               <Text style={s.title}>Reactions</Text>
               <TouchableOpacity onPress={onClose} hitSlop={8}>
-                <View style={s.close}><UiIcon name="x" size={18} color="#4a5568" /></View>
+                <View style={s.close}><UiIcon name="x" size={18} color={TEXT_TERTIARY} /></View>
               </TouchableOpacity>
             </View>
 
@@ -110,7 +111,7 @@ const s = StyleSheet.create({
   close: { padding: 4 },
   center: { paddingVertical: 32, alignItems: 'center' },
   hidden: {
-    color: '#4a5568', fontSize: 13, lineHeight: 20,
+    color: TEXT_TERTIARY, fontSize: 13, lineHeight: 20,
     paddingHorizontal: 20, paddingVertical: 22, textAlign: 'center',
   },
   row: {
@@ -119,6 +120,6 @@ const s = StyleSheet.create({
   },
   avatarFallback: { backgroundColor: '#1f2937', alignItems: 'center', justifyContent: 'center' },
   name: { color: '#e2e8f0', fontSize: 15 },
-  handle2: { color: '#4a5568', fontSize: 13, marginTop: 2 },
+  handle2: { color: TEXT_TERTIARY, fontSize: 13, marginTop: 2 },
   marks: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

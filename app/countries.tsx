@@ -14,6 +14,7 @@ import { useFocusEffect } from 'expo-router';
 import { loadCries } from '../lib/storage';
 import { countryFlag } from '../lib/geo';
 import { UiIcon } from '../components/UiIcon';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 
 export default function CountriesScreen() {
   const router = useRouter();
@@ -104,7 +105,7 @@ const s = StyleSheet.create({
   backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   backTxt: { color: '#6fe0e6', fontSize: 20 },
   title: { color: '#e2e8f0', fontSize: 17, fontWeight: '700' },
-  subtitle: { color: '#4a5568', fontSize: 13, fontFamily: 'monospace' },
+  subtitle: { color: TEXT_TERTIARY, fontSize: 13 },
 
   list: { paddingTop: 8 },
   sep: { height: 1, backgroundColor: '#1f2937', marginLeft: 16 },
@@ -112,16 +113,16 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center',
     paddingHorizontal: 16, paddingVertical: 14, gap: 12,
   },
-  rank: { color: '#374151', fontSize: 13, fontFamily: 'monospace', width: 24, textAlign: 'right' },
+  rank: { color: TEXT_TERTIARY, fontSize: 13, fontVariant: ['tabular-nums'], width: 24, textAlign: 'right' },
   flag: { fontSize: 28 },
   countryName: { color: '#e2e8f0', fontSize: 15, fontWeight: '600', flex: 1 },
   right: { alignItems: 'flex-end', gap: 4, width: 90 },
-  count: { color: '#6fe0e6', fontSize: 13, fontFamily: 'monospace' },
+  count: { color: '#6fe0e6', fontSize: 13, fontVariant: ['tabular-nums'] },
   barBg: { width: 80, height: 4, backgroundColor: '#1f2937', borderRadius: 2, overflow: 'hidden' },
   bar: { height: 4, backgroundColor: '#6fe0e6', borderRadius: 2 },
 
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 40 },
   emptyEmoji: { opacity: 0.3 },
-  emptyTitle: { color: '#4a5568', fontSize: 17, fontWeight: '600' },
-  emptySub: { color: '#374151', fontSize: 13, textAlign: 'center', lineHeight: 20 },
+  emptyTitle: { color: TEXT_SECONDARY, fontSize: 17, fontWeight: '600' },
+  emptySub: { color: TEXT_SECONDARY, fontSize: 13, textAlign: 'center', lineHeight: 20 },
 });

@@ -492,6 +492,6 @@ export function FinaleRain({ emotions, color, run, reduceMotion }: {
 
 const styles = StyleSheet.create({
   dialMark: { position: 'absolute', width: 24, textAlign: 'center', color: MUTED, fontSize: 11, fontWeight: '600' },
-  gridMonth: { color: MUTED, fontSize: 10, fontFamily: 'monospace', width: 24 },
+  gridMonth: { color: MUTED, fontSize: 10, width: 24 },
   viewers: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, maxWidth: 300 },
 });

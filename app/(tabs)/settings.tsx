@@ -33,6 +33,7 @@ import { isPrivacyOptionsRequired, showPrivacyOptions } from '../../lib/ads';
 import { SUPPORT_EMAIL, openSupportEmail } from '../guidelines';
 import { UiIcon } from '../../components/UiIcon';
 import { Avatar } from '../../components/Avatar';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../../lib/colors';
 
 // Hosted privacy policy (same target as the paywall's legal links). Google Play
 // requires an accessible privacy policy for apps that collect account data, so
@@ -698,7 +699,7 @@ export default function SettingsScreen() {
             <View style={styles.sheetHeaderRow}>
               <Text style={styles.sheetTitle}>Report a problem</Text>
               <TouchableOpacity onPress={() => setShowReport(false)}>
-                <View style={styles.sheetClose}><UiIcon name="x" size={21} color="#4a5568" /></View>
+                <View style={styles.sheetClose}><UiIcon name="x" size={21} color={TEXT_TERTIARY} /></View>
               </TouchableOpacity>
             </View>
             <Text style={styles.reportHint}>
@@ -709,7 +710,7 @@ export default function SettingsScreen() {
               value={reportText}
               onChangeText={setReportText}
               placeholder="What went wrong?"
-              placeholderTextColor="#4a5568"
+              placeholderTextColor={TEXT_TERTIARY}
               multiline
               maxLength={1000}
               textAlignVertical="top"
@@ -745,7 +746,7 @@ export default function SettingsScreen() {
             <View style={styles.sheetHeaderRow}>
               <Text style={styles.sheetTitle}>Change username</Text>
               <TouchableOpacity onPress={() => setShowUsernameModal(false)}>
-                <View style={styles.sheetClose}><UiIcon name="x" size={21} color="#4a5568" /></View>
+                <View style={styles.sheetClose}><UiIcon name="x" size={21} color={TEXT_TERTIARY} /></View>
               </TouchableOpacity>
             </View>
             <View style={styles.usernameInputRow}>
@@ -755,7 +756,7 @@ export default function SettingsScreen() {
                 value={newUsername}
                 onChangeText={t => setNewUsername(t.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
                 placeholder="yourname"
-                placeholderTextColor="#4a5568"
+                placeholderTextColor={TEXT_TERTIARY}
                 autoCapitalize="none"
                 autoCorrect={false}
                 autoFocus
@@ -779,7 +780,7 @@ export default function SettingsScreen() {
                       <Text style={styles.usernameStatusErr}>@{newUsername} is taken</Text>
                     </View>
                   : null}
-            <Text style={styles.reportHint}>3–20 characters · lowercase letters, numbers and _ only</Text>
+            <Text style={styles.reportHint}>3 to 20 characters · lowercase letters, numbers and _ only</Text>
             <TouchableOpacity
               style={[
                 styles.reportSubmit,
@@ -815,7 +816,7 @@ const styles = StyleSheet.create({
   content: { paddingBottom: 48 },
 
   section: {
-    color: '#4a5568', fontSize: 11, fontFamily: 'monospace',
+    color: TEXT_TERTIARY, fontSize: 11,
     letterSpacing: 1, textTransform: 'uppercase',
     paddingHorizontal: 20, paddingTop: 28, paddingBottom: 8,
   },
@@ -829,8 +830,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: '#1f2937',
   },
   rowLabel: { color: '#e2e8f0', fontSize: 15, flex: 1, flexWrap: 'wrap' },
-  rowValue: { color: '#4a5568', fontSize: 15, maxWidth: '55%', textAlign: 'right' },
-  rowChevron: { color: '#4a5568', fontSize: 20 },
+  rowValue: { color: TEXT_TERTIARY, fontSize: 15, maxWidth: '55%', textAlign: 'right' },
+  rowChevron: { color: TEXT_TERTIARY, fontSize: 20 },
   linkTxt: { color: '#6fe0e6', fontSize: 15, fontWeight: '700' },
   linkedTxt: { color: '#4ade80', fontSize: 13, fontWeight: '600' },
   linkedRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
@@ -840,12 +841,12 @@ const styles = StyleSheet.create({
     borderRadius: 12, paddingHorizontal: 14, marginBottom: 8,
   },
   usernameAt: { color: '#6fe0e6', fontSize: 17, fontWeight: '700' },
-  usernameInput: { flex: 1, paddingVertical: 14, color: '#e2e8f0', fontSize: 17, fontFamily: 'monospace' },
+  usernameInput: { flex: 1, paddingVertical: 14, color: '#e2e8f0', fontSize: 17 },
   usernameStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
   usernameStatusOk: { color: '#4ade80', fontSize: 13 },
   usernameStatusErr: { color: '#ef6f6f', fontSize: 13 },
   dangerNote: {
-    color: '#374151', fontSize: 11, paddingHorizontal: 20, paddingTop: 8, lineHeight: 16,
+    color: TEXT_TERTIARY, fontSize: 11, paddingHorizontal: 20, paddingTop: 8, lineHeight: 16,
   },
 
   // Modal backdrop
@@ -862,7 +863,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   pickerTitle: {
-    color: '#4a5568', fontSize: 11, fontFamily: 'monospace',
+    color: TEXT_TERTIARY, fontSize: 11,
     letterSpacing: 1, textTransform: 'uppercase',
     paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8,
   },
@@ -898,7 +899,7 @@ const styles = StyleSheet.create({
   },
   sheetTitle: { color: '#e2e8f0', fontSize: 17, fontWeight: '700' },
   sheetClose: { padding: 4 },
-  emptyText: { color: '#4a5568', fontSize: 15, fontFamily: 'monospace', textAlign: 'center', marginTop: 24 },
+  emptyText: { color: TEXT_SECONDARY, fontSize: 15, textAlign: 'center', marginTop: 24 },
 
   // Blocked users list
   blockedRow: {
@@ -907,7 +908,7 @@ const styles = StyleSheet.create({
   },
   avatarFallback: { backgroundColor: '#1f2937', alignItems: 'center', justifyContent: 'center' },
   blockedName: { color: '#e2e8f0', fontSize: 15, fontWeight: '600' },
-  blockedHandle: { color: '#4a5568', fontSize: 13 },
+  blockedHandle: { color: TEXT_TERTIARY, fontSize: 13 },
   unblockBtn: {
     paddingHorizontal: 14, paddingVertical: 7,
     borderRadius: 14, borderWidth: 1, borderColor: '#6fe0e6',
@@ -915,11 +916,11 @@ const styles = StyleSheet.create({
   unblockTxt: { color: '#6fe0e6', fontSize: 13, fontWeight: '600' },
 
   // Report problem
-  reportHint: { color: '#4a5568', fontSize: 13, marginBottom: 12, lineHeight: 18 },
+  reportHint: { color: TEXT_TERTIARY, fontSize: 13, marginBottom: 12, lineHeight: 18 },
   reportInput: {
     backgroundColor: '#0d1117', borderWidth: 1, borderColor: '#1f2937',
     borderRadius: 12, padding: 14, color: '#e2e8f0',
-    fontSize: 15, minHeight: 120, fontFamily: 'monospace',
+    fontSize: 15, minHeight: 120,
     marginBottom: 16,
   },
   reportSubmit: {

@@ -28,6 +28,7 @@ import { UiIcon } from '../../components/UiIcon';
 import { ActionSheet } from '../../components/ActionSheet';
 import { Tear } from '../../components/EmotionIcon';
 import { AchievementIcon } from '../../components/AchievementIcon';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../../lib/colors';
 
 // ─── Avatar ───────────────────────────────────────────────────────────────────
 
@@ -136,19 +137,19 @@ function EditModal({ profile, earnedTears, selectedTears: initTears, onSave, onC
             <Text style={ls.label}>Display name</Text>
             <TextInput
               style={ls.input} value={name} onChangeText={setName}
-              placeholder="Your name" placeholderTextColor="#4a5568" maxLength={40}
+              placeholder="Your name" placeholderTextColor={TEXT_TERTIARY} maxLength={40}
             />
-            <Text style={ls.label}>Bio <Text style={{ color: '#4a5568' }}>(optional)</Text></Text>
+            <Text style={ls.label}>Bio <Text style={{ color: TEXT_TERTIARY }}>(optional)</Text></Text>
             <TextInput
               style={[ls.input, { height: 80 }]} value={bio} onChangeText={setBio}
-              placeholder="A few words about you…" placeholderTextColor="#4a5568"
+              placeholder="A few words about you…" placeholderTextColor={TEXT_TERTIARY}
               multiline maxLength={150} textAlignVertical="top"
             />
 
             {/* Tears selector */}
             {earnedTears.length > 0 && (
               <>
-                <Text style={ls.label}>My Tears <Text style={{ color: '#4a5568' }}>(choose up to 3 to display)</Text></Text>
+                <Text style={ls.label}>My Tears <Text style={{ color: TEXT_TERTIARY }}>(choose up to 3 to display)</Text></Text>
                 <View style={ls.tearsGrid}>
                   {earnedTears.map(tear => {
                     const chosen = chosenTears.includes(tear);
@@ -513,9 +514,9 @@ const styles = StyleSheet.create({
   content: { paddingBottom: 48 },
   avatarSection: { alignItems: 'center', paddingVertical: 28, gap: 8 },
   displayName: { color: '#e2e8f0', fontSize: 20, fontWeight: '700' },
-  usernameLabel: { color: '#4a5568', fontSize: 15, fontFamily: 'monospace' },
-  bio: { color: '#64748b', fontSize: 15, textAlign: 'center', paddingHorizontal: 40, lineHeight: 20 },
-  bioPlaceholder: { color: '#374151', fontSize: 15, fontStyle: 'italic' },
+  usernameLabel: { color: TEXT_TERTIARY, fontSize: 15 },
+  bio: { color: TEXT_SECONDARY, fontSize: 15, textAlign: 'center', paddingHorizontal: 40, lineHeight: 20 },
+  bioPlaceholder: { color: TEXT_TERTIARY, fontSize: 15, fontStyle: 'italic' },
   statsRow: {
     flexDirection: 'row', alignItems: 'center',
     marginHorizontal: 20, marginBottom: 24,
@@ -524,7 +525,7 @@ const styles = StyleSheet.create({
   },
   statCell: { flex: 1, alignItems: 'center', gap: 2 },
   statValue: { color: '#e2e8f0', fontSize: 20, fontWeight: '700' },
-  statLabel: { color: '#4a5568', fontSize: 11, fontFamily: 'monospace' },
+  statLabel: { color: TEXT_TERTIARY, fontSize: 11 },
   statTappable: { color: '#6fe0e6' },
   statDivider: { width: 1, height: 30, backgroundColor: '#1f2937' },
   wrappedBanner: {
@@ -540,15 +541,15 @@ const styles = StyleSheet.create({
 
   section: { marginHorizontal: 20 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  sectionTitle: { color: '#94a3b8', fontSize: 13, fontFamily: 'monospace', letterSpacing: 1, textTransform: 'uppercase' },
+  sectionTitle: { color: '#94a3b8', fontSize: 13, letterSpacing: 1, textTransform: 'uppercase' },
   sectionAction: { color: '#6fe0e6', fontSize: 13, fontWeight: '600' },
   emptyAch: { padding: 20, alignItems: 'center' },
-  emptyAchTxt: { color: '#374151', fontSize: 13, textAlign: 'center' },
+  emptyAchTxt: { color: TEXT_TERTIARY, fontSize: 13, textAlign: 'center' },
   badgeList: { backgroundColor: '#111827', borderRadius: 16, borderWidth: 1, borderColor: '#1f2937', overflow: 'hidden' },
   badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#1f2937' },
   badgeEmoji: { width: 36, alignItems: 'center' },
   badgeName: { color: '#e2e8f0', fontSize: 15, fontWeight: '600' },
-  badgeDesc: { color: '#4a5568', fontSize: 13, marginTop: 1, fontStyle: 'italic' },
+  badgeDesc: { color: TEXT_TERTIARY, fontSize: 13, marginTop: 1, fontStyle: 'italic' },
 });
 
 const ls = StyleSheet.create({
@@ -571,9 +572,9 @@ const ls = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: '#1f2937',
   },
   sheetTitle: { color: '#e2e8f0', fontSize: 17, fontWeight: '700' },
-  cancel: { color: '#4a5568', fontSize: 15 },
+  cancel: { color: TEXT_TERTIARY, fontSize: 15 },
   saveBtn: { color: '#6fe0e6', fontSize: 15, fontWeight: '700' },
-  label: { color: '#94a3b8', fontSize: 11, fontFamily: 'monospace', letterSpacing: 1, textTransform: 'uppercase', marginTop: 8 },
+  label: { color: '#94a3b8', fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', marginTop: 8 },
   input: { backgroundColor: '#0d1117', borderWidth: 1, borderColor: '#1f2937', borderRadius: 12, padding: 12, color: '#e2e8f0', fontSize: 15, marginTop: 6 },
   changePhotoBtn: { paddingHorizontal: 18, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: '#6fe0e6' },
   changePhotoTxt: { color: '#6fe0e6', fontSize: 15, fontWeight: '600' },
@@ -582,6 +583,6 @@ const ls = StyleSheet.create({
   tearChipActive: { borderColor: '#f2cf6b', backgroundColor: '#f2cf6b15' },
   tearEmoji: { fontSize: 24 },
   tearCheck: { position: 'absolute', bottom: 2, right: 4 },
-  tearsHint: { color: '#374151', fontSize: 11, marginTop: 6, fontFamily: 'monospace' },
-  tearsPreview: { color: '#4a5568', fontSize: 13, marginTop: 4, fontStyle: 'italic' },
+  tearsHint: { color: TEXT_TERTIARY, fontSize: 11, marginTop: 6 },
+  tearsPreview: { color: TEXT_TERTIARY, fontSize: 13, marginTop: 4, fontStyle: 'italic' },
 });

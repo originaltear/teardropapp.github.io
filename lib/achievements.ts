@@ -49,25 +49,25 @@ export const TEARS: TearDef[] = [
   {
     icon: 'crown', color: '#f2cf6b',
     emoji: '👑', name: 'Founder', description: 'Among the first 100 users',
-    howObtained: 'Obtained from the "Founder" achievement — you were one of the very first 100 people to join Teardrop.',
+    howObtained: 'Obtained from the "Founder" achievement: you were one of the very first 100 people to join Teardrop.',
     achievementId: 'founder',
   },
   {
     icon: 'droplets', color: '#6fa8e0',
     emoji: '🌊', name: 'First Wave', description: 'Among the first 1000 users',
-    howObtained: 'Obtained from the "First Wave" achievement — you joined Teardrop within the first 1000 users.',
+    howObtained: 'Obtained from the "First Wave" achievement: you joined Teardrop within the first 1000 users.',
     achievementId: 'first_wave',
   },
   {
     icon: 'globe', color: '#8fe0a8',
     emoji: '🌍', name: 'World Tear', description: 'Cried in 5+ countries',
-    howObtained: 'Obtained from the "World Tear" achievement — you logged cries in 5 different countries.',
+    howObtained: 'Obtained from the "World Tear" achievement: you logged cries in 5 different countries.',
     achievementId: 'world_tear',
   },
   {
     icon: 'moon', color: '#a99cf0',
     emoji: '🌙', name: 'Midnight Tear', description: 'Cried between midnight and 4am',
-    howObtained: 'Obtained from the "Midnight Tear" achievement — you logged a cry between midnight and 4 AM.',
+    howObtained: 'Obtained from the "Midnight Tear" achievement: you logged a cry between midnight and 4 AM.',
     achievementId: 'midnight_tear',
   },
 ];
@@ -106,7 +106,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'new_years_cry', title: "New Year's Cry", emoji: '🎆', category: 'timing', isTear: false,
     howToUnlock: "Log a cry on January 1st.", unlockMessage: "New year, same feelings. Cheers." },
   { id: 'lunchtime_crisis', title: 'Lunchtime Crisis', emoji: '🥪', category: 'timing', isTear: false,
-    howToUnlock: "Log a cry between 12:00–14:00 on a weekday.", unlockMessage: "Sandwich can wait." },
+    howToUnlock: "Log a cry between 12:00 and 14:00 on a weekday.", unlockMessage: "Sandwich can wait." },
   { id: 'sunday_sadness', title: 'Sunday Sadness', emoji: '😶', category: 'timing', isTear: false,
     howToUnlock: "Log a cry on 5 different Sundays.", unlockMessage: "Ah. The Sunday scaries claimed another one." },
   { id: 'valentine_cry', title: 'Valentine Cry', emoji: '💘', category: 'timing', isTear: false,
@@ -177,7 +177,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'dramatic', title: 'Dramatic', emoji: '🎬', category: 'quirky', isTear: false,
     howToUnlock: "Log a cry with max intensity and a voice note.", unlockMessage: "Max intensity plus voice note. A performance." },
   { id: 'commuter_cry', title: 'Commuter Cry', emoji: '🚂', category: 'quirky', isTear: false,
-    howToUnlock: "Log a cry during rush hour on a weekday (7–9 AM or 5–7 PM).", unlockMessage: "Rush hour feelings. No one even noticed." },
+    howToUnlock: "Log a cry during rush hour on a weekday (7 to 9 AM or 5 to 7 PM).", unlockMessage: "Rush hour feelings. No one even noticed." },
 ];
 
 export function getAchievement(id: string): Achievement | undefined {

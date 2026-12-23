@@ -17,6 +17,7 @@ import { ACHIEVEMENTS, getUnlockedAchievements, getTearInfo, type Achievement } 
 import { supabase } from '../lib/supabase';
 import { UiIcon } from '../components/UiIcon';
 import { AchievementIcon } from '../components/AchievementIcon';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -117,7 +118,7 @@ export default function AchievementsScreen() {
             const unlocked = !!unlockedMap[a.id];
             return (
               <TouchableOpacity
-                style={[s.row, !unlocked && s.rowLocked]}
+                style={s.row}
                 onPress={() => setSelected(a)}
                 activeOpacity={0.6}
                 accessibilityRole="button"
@@ -154,7 +155,7 @@ export default function AchievementsScreen() {
                     </>
                   ) : (
                     <>
-                      <Text style={s.rowHow}>{a.howToUnlock}</Text>
+                      <Text style={[s.rowHow, !unlocked && s.rowHowLocked]}>{a.howToUnlock}</Text>
                       {(a.id === 'founder' || a.id === 'first_wave') && accountRank && (
                         <Text style={s.rankBadge}>You are account #{accountRank}</Text>
                       )}
@@ -211,7 +212,7 @@ export default function AchievementsScreen() {
                     </>
                   ) : (
                     <View style={s.popupLockedRow}>
-                      <UiIcon name="lock" size={14} color="#4a5568" />
+                      <UiIcon name="lock" size={14} color={TEXT_TERTIARY} />
                       <Text style={s.popupLocked}>Not unlocked yet</Text>
                     </View>
                   )}
@@ -249,7 +250,7 @@ const s = StyleSheet.create({
   backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   backTxt: { color: '#6fe0e6', fontSize: 20 },
   title: { color: '#e2e8f0', fontSize: 17, fontWeight: '700' },
-  subtitle: { color: '#4a5568', fontSize: 13, fontFamily: 'monospace' },
+  subtitle: { color: TEXT_TERTIARY, fontSize: 13 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
   progressWrap: {
@@ -258,13 +259,12 @@ const s = StyleSheet.create({
   },
   progressTrack: { flex: 1, height: 8, borderRadius: 4, backgroundColor: '#1f2937', overflow: 'hidden' },
   progressFill: { height: 8, borderRadius: 4 },
-  progressPct: { fontSize: 13, fontWeight: '700', fontFamily: 'monospace', width: 40, textAlign: 'right' },
+  progressPct: { fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'], width: 40, textAlign: 'right' },
 
   list: { paddingVertical: 8 },
   sep: { height: 1, backgroundColor: '#1f2937', marginLeft: 76 },
 
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
-  rowLocked: { opacity: 0.45 },
 
   emojiWrap: {
     width: 48, height: 48, borderRadius: 14,
@@ -276,7 +276,8 @@ const s = StyleSheet.create({
   info: { flex: 1, gap: 3 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   rowTitle: { color: '#e2e8f0', fontSize: 15, fontWeight: '600' },
-  rowTitleLocked: { color: '#374151' },
+  rowTitleLocked: { color: TEXT_SECONDARY },
+  rowHowLocked: { color: TEXT_TERTIARY },
 
   tearTag: {
     // Ikon og tekst side om side: pillen viser nu det samme maerke som baeres
@@ -288,9 +289,9 @@ const s = StyleSheet.create({
   },
   tearTagTxt: { color: '#f2cf6b', fontSize: 11, fontWeight: '600' },
 
-  rowDate: { color: '#6fe0e6', fontSize: 13, fontFamily: 'monospace' },
-  rowMsg: { color: '#4a5568', fontSize: 13, fontStyle: 'italic', lineHeight: 16 },
-  rowHow: { color: '#64748b', fontSize: 13, lineHeight: 16 },
+  rowDate: { color: '#6fe0e6', fontSize: 13, fontVariant: ['tabular-nums'] },
+  rowMsg: { color: TEXT_TERTIARY, fontSize: 13, fontStyle: 'italic', lineHeight: 16 },
+  rowHow: { color: TEXT_SECONDARY, fontSize: 13, lineHeight: 16 },
   rankBadge: { color: '#f2cf6b', fontSize: 11, fontWeight: '600', marginTop: 2 },
 
   // Detail popup
@@ -312,17 +313,17 @@ const s = StyleSheet.create({
   popupEmoji: { fontSize: 40 },
   popupTitle: { color: '#e2e8f0', fontSize: 20, fontWeight: '800', textAlign: 'center' },
   popupLabel: {
-    color: '#4a5568', fontSize: 11, fontFamily: 'monospace',
+    color: TEXT_TERTIARY, fontSize: 11,
     letterSpacing: 1.5, marginTop: 12,
   },
   popupHow: { color: '#cbd5e1', fontSize: 15, lineHeight: 21, textAlign: 'center' },
-  popupStatus: { fontSize: 13, fontFamily: 'monospace', fontWeight: '600' },
+  popupStatus: { fontSize: 13, fontWeight: '600' },
   popupStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 },
   popupMsg: {
-    color: '#64748b', fontSize: 13, fontStyle: 'italic',
+    color: TEXT_SECONDARY, fontSize: 13, fontStyle: 'italic',
     lineHeight: 18, textAlign: 'center', marginTop: 2,
   },
-  popupLocked: { color: '#4a5568', fontSize: 13 },
+  popupLocked: { color: TEXT_TERTIARY, fontSize: 13 },
   popupLockedRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 },
   popupClose: {
     borderRadius: 14, paddingVertical: 13, paddingHorizontal: 40,

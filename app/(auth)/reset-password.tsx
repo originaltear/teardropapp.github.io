@@ -19,6 +19,7 @@ import { success, warning } from '../../lib/haptics';
 import { type } from '../../lib/type';
 import { PressableScale } from '../../components/PressableScale';
 import { UiIcon } from '../../components/UiIcon';
+import { TEXT_TERTIARY } from '../../lib/colors';
 
 export default function ResetPasswordScreen() {
   const router = useRouter();
@@ -93,7 +94,7 @@ export default function ResetPasswordScreen() {
               <Text style={s.label}>Email</Text>
               <TextInput
                 style={s.input} value={email} onChangeText={setEmail}
-                placeholder="you@example.com" placeholderTextColor="#4a5568"
+                placeholder="you@example.com" placeholderTextColor={TEXT_TERTIARY}
                 autoCapitalize="none" autoCorrect={false}
                 keyboardType="email-address" textContentType="emailAddress" autoComplete="email"
                 returnKeyType="send" onSubmitEditing={() => send()}
@@ -105,7 +106,7 @@ export default function ResetPasswordScreen() {
               <TextInput
                 style={[s.input, s.code]} value={code}
                 onChangeText={t => setCode(t.replace(/\D/g, '').slice(0, 6))}
-                placeholder="000000" placeholderTextColor="#374151"
+                placeholder="000000" placeholderTextColor={TEXT_TERTIARY}
                 keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="one-time-code"
                 accessibilityLabel="6-digit code"
               />
@@ -113,7 +114,7 @@ export default function ResetPasswordScreen() {
               <View style={{ justifyContent: 'center' }}>
                 <TextInput
                   style={[s.input, { paddingRight: 68 }]} value={password} onChangeText={setPassword}
-                  placeholder={`At least ${MIN_PASSWORD} characters`} placeholderTextColor="#4a5568"
+                  placeholder={`At least ${MIN_PASSWORD} characters`} placeholderTextColor={TEXT_TERTIARY}
                   secureTextEntry={!showPassword} textContentType="newPassword" autoComplete="new-password"
                   autoCapitalize="none" returnKeyType="done" onSubmitEditing={save}
                 />

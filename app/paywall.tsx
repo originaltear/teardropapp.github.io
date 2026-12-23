@@ -20,6 +20,7 @@ import {
 import { useTheme } from '../lib/themes';
 import { PressableScale } from '../components/PressableScale';
 import { UiIcon } from '../components/UiIcon';
+import { TEXT_TERTIARY } from '../lib/colors';
 
 // Store name shown in the billing disclosure — must match the platform the
 // purchase is actually processed by.
@@ -208,7 +209,7 @@ const s = StyleSheet.create({
 
   crown: { marginTop: 36, marginBottom: 12 },
   heroTitle: { color: '#e2e8f0', fontSize: 30, fontWeight: '800', marginBottom: 6 },
-  heroSub: { color: '#4a5568', fontSize: 15, marginBottom: 28, textAlign: 'center' },
+  heroSub: { color: TEXT_TERTIARY, fontSize: 15, marginBottom: 28, textAlign: 'center' },
 
   perksCard: {
     width: '100%',
@@ -248,7 +249,7 @@ const s = StyleSheet.create({
   planRight: { alignItems: 'flex-end' },
   planPrice: { color: '#94a3b8', fontSize: 17, fontWeight: '700' },
   planPriceActive: { color: '#6fe0e6' },
-  planPeriod: { color: '#374151', fontSize: 11, fontFamily: 'monospace' },
+  planPeriod: { color: TEXT_TERTIARY, fontSize: 11, fontVariant: ['tabular-nums'] },
 
   cta: {
     width: '100%', backgroundColor: '#6fe0e6',
@@ -258,11 +259,11 @@ const s = StyleSheet.create({
   ctaTxt: { color: '#0d1117', fontSize: 17, fontWeight: '800' },
 
   storeLine: {
-    color: '#4a5568', fontSize: 13, textAlign: 'center',
+    color: TEXT_TERTIARY, fontSize: 13, textAlign: 'center',
     fontWeight: '500', marginBottom: 12,
   },
   legalNote: {
-    color: '#374151', fontSize: 11, textAlign: 'center',
+    color: TEXT_TERTIARY, fontSize: 11, textAlign: 'center',
     lineHeight: 16, marginBottom: 12, paddingHorizontal: 8,
   },
   legalLinks: {
@@ -270,6 +271,6 @@ const s = StyleSheet.create({
     gap: 8, marginBottom: 16,
   },
   legalLink: { color: '#6fe0e6', fontSize: 13, fontWeight: '600' },
-  legalDot: { color: '#374151', fontSize: 13 },
-  restoreTxt: { color: '#4a5568', fontSize: 15, fontWeight: '500', paddingVertical: 8 },
+  legalDot: { color: TEXT_TERTIARY, fontSize: 13 },
+  restoreTxt: { color: TEXT_TERTIARY, fontSize: 15, fontWeight: '500', paddingVertical: 8 },
 });

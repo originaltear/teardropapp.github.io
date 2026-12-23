@@ -16,6 +16,7 @@ import { ListSkeleton } from '../components/Skeleton';
 import { useAuth } from '../lib/auth';
 import { UiIcon } from '../components/UiIcon';
 import { Avatar } from '../components/Avatar';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 
 
 export default function FollowListScreen() {
@@ -120,14 +121,14 @@ const s = StyleSheet.create({
   backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   backTxt: { color: '#6fe0e6', fontSize: 20 },
   title: { flex: 1, color: '#e2e8f0', fontSize: 20, fontWeight: '700' },
-  count: { color: '#4a5568', fontSize: 15, fontFamily: 'monospace' },
+  count: { color: TEXT_TERTIARY, fontSize: 15, fontVariant: ['tabular-nums'] },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
   avatarFallback: { backgroundColor: '#1f2937', alignItems: 'center', justifyContent: 'center' },
   info: { flex: 1 },
   name: { color: '#e2e8f0', fontSize: 15, fontWeight: '600' },
-  handle: { color: '#4a5568', fontSize: 13 },
+  handle: { color: TEXT_TERTIARY, fontSize: 13 },
   btnFollow: { backgroundColor: '#6fe0e6', paddingHorizontal: 16, paddingVertical: 7, borderRadius: 20 },
   btnFollowTxt: { color: '#0d1117', fontSize: 13, fontWeight: '700' },
   btnFollowing: { backgroundColor: '#ef444422', borderWidth: 1, borderColor: '#ef4444', paddingHorizontal: 16, paddingVertical: 7, borderRadius: 20 },
@@ -135,5 +136,5 @@ const s = StyleSheet.create({
   sep: { height: 1, backgroundColor: '#1f2937', marginLeft: 74 },
   emptyWrap: { flexGrow: 1, justifyContent: 'center' },
   empty: { alignItems: 'center', gap: 10, padding: 40 },
-  emptyTxt: { color: '#4a5568', fontSize: 17 },
+  emptyTxt: { color: TEXT_SECONDARY, fontSize: 17 },
 });

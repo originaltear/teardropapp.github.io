@@ -9,6 +9,7 @@ import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { UiIcon } from './UiIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 
 interface Props {
   visible: boolean;
@@ -73,7 +74,7 @@ const s = StyleSheet.create({
   },
   emoji: { fontSize: 40, marginBottom: 4 },
   title: { color: '#e2e8f0', fontSize: 20, fontWeight: '700', textAlign: 'center' },
-  sub: { color: '#64748b', fontSize: 15, textAlign: 'center', lineHeight: 20, paddingHorizontal: 16 },
+  sub: { color: TEXT_SECONDARY, fontSize: 15, textAlign: 'center', lineHeight: 20, paddingHorizontal: 16 },
 
   signupBtn: {
     backgroundColor: '#6fe0e6', borderRadius: 14,
@@ -90,5 +91,5 @@ const s = StyleSheet.create({
   loginTxt: { color: '#e2e8f0', fontSize: 17, fontWeight: '600' },
 
   cancelBtn: { paddingVertical: 8 },
-  cancelTxt: { color: '#374151', fontSize: 13 },
+  cancelTxt: { color: TEXT_TERTIARY, fontSize: 13 },
 });

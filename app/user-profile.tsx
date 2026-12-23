@@ -27,6 +27,7 @@ import { tapLight } from '../lib/haptics';
 import { EmotionIcon } from '../components/EmotionIcon';
 import { UiIcon } from '../components/UiIcon';
 import { Tear } from '../components/EmotionIcon';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 
 interface PublicProfile {
   id: string;
@@ -308,7 +309,7 @@ export default function UserProfileScreen() {
                 <UiIcon
                   name={criesMuted ? 'bellOff' : 'bell'}
                   size={17}
-                  color={criesMuted ? '#4a5568' : accent}
+                  color={criesMuted ? TEXT_TERTIARY : accent}
                 />
               </TouchableOpacity>
             )}
@@ -424,8 +425,8 @@ const s = StyleSheet.create({
   content: { paddingBottom: 48 },
   avatarSection: { alignItems: 'center', paddingVertical: 28, gap: 6 },
   displayName: { color: '#e2e8f0', fontSize: 20, fontWeight: '700' },
-  handle: { color: '#4a5568', fontSize: 15, fontFamily: 'monospace' },
-  bio: { color: '#64748b', fontSize: 15, textAlign: 'center', paddingHorizontal: 40, lineHeight: 20, marginTop: 4 },
+  handle: { color: TEXT_TERTIARY, fontSize: 15 },
+  bio: { color: TEXT_SECONDARY, fontSize: 15, textAlign: 'center', paddingHorizontal: 40, lineHeight: 20, marginTop: 4 },
   statsRow: {
     flexDirection: 'row', alignItems: 'center',
     marginHorizontal: 20, marginBottom: 20,
@@ -434,7 +435,7 @@ const s = StyleSheet.create({
   },
   statCell: { flex: 1, alignItems: 'center', gap: 2 },
   statValue: { color: '#e2e8f0', fontSize: 20, fontWeight: '700' },
-  statLabel: { color: '#4a5568', fontSize: 11, fontFamily: 'monospace' },
+  statLabel: { color: TEXT_TERTIARY, fontSize: 11 },
   statDivider: { width: 1, height: 30, backgroundColor: '#1f2937' },
   actionRow: {
     flexDirection: 'row', gap: 10, marginHorizontal: 20, marginBottom: 8,
@@ -461,10 +462,10 @@ const s = StyleSheet.create({
     marginHorizontal: 20, marginTop: 16, marginBottom: 8,
   },
   criesTitle: {
-    color: '#4a5568', fontSize: 11, fontFamily: 'monospace',
+    color: TEXT_TERTIARY, fontSize: 11,
     letterSpacing: 1, textTransform: 'uppercase',
   },
-  criesCount: { color: '#374151', fontSize: 13, fontFamily: 'monospace' },
+  criesCount: { color: TEXT_TERTIARY, fontSize: 13, fontVariant: ['tabular-nums'] },
   cryRow: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     marginHorizontal: 20, paddingVertical: 12,
@@ -472,16 +473,16 @@ const s = StyleSheet.create({
   },
   cryDot: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   cryEmotion: { fontSize: 15, fontWeight: '600' },
-  cryNote: { color: '#64748b', fontSize: 13 },
-  cryTime: { color: '#4a5568', fontSize: 11, fontFamily: 'monospace' },
+  cryNote: { color: TEXT_SECONDARY, fontSize: 13 },
+  cryTime: { color: TEXT_TERTIARY, fontSize: 11, fontVariant: ['tabular-nums'] },
   moreBtn: { alignItems: 'center', paddingVertical: 16, marginTop: 4 },
   moreTxt: { fontSize: 15, fontWeight: '600' },
 
   privateBox: { alignItems: 'center', paddingVertical: 32, gap: 8, marginHorizontal: 20 },
   privateEmoji: { opacity: 0.4 },
-  privateTxt: { color: '#4a5568', fontSize: 15 },
+  privateTxt: { color: TEXT_TERTIARY, fontSize: 15 },
 
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
   emptyEmoji: { opacity: 0.4 },
-  emptyTxt: { color: '#4a5568', fontSize: 17 },
+  emptyTxt: { color: TEXT_SECONDARY, fontSize: 17 },
 });

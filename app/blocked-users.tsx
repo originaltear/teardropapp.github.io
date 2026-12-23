@@ -15,6 +15,7 @@ import { getBlockedUsers, unblockUser, BlockedUser } from '../lib/social';
 import { SubScreen } from '../components/SettingsRows';
 import { Avatar } from '../components/Avatar';
 import { UiIcon } from '../components/UiIcon';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 
 
 export default function BlockedUsersScreen() {
@@ -84,7 +85,7 @@ const s = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 40 },
   emptyEmoji: { opacity: 0.35 },
   emptyTxt: { color: '#94a3b8', fontSize: 15 },
-  emptySub: { color: '#4a5568', fontSize: 13, textAlign: 'center', lineHeight: 19 },
+  emptySub: { color: TEXT_SECONDARY, fontSize: 13, textAlign: 'center', lineHeight: 19 },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     paddingHorizontal: 20, paddingVertical: 12,
@@ -92,7 +93,7 @@ const s = StyleSheet.create({
   },
   avatarFallback: { backgroundColor: '#1f2937', alignItems: 'center', justifyContent: 'center' },
   name: { color: '#e2e8f0', fontSize: 15 },
-  handle: { color: '#4a5568', fontSize: 13, marginTop: 2 },
+  handle: { color: TEXT_TERTIARY, fontSize: 13, marginTop: 2 },
   btn: {
     paddingHorizontal: 14, paddingVertical: 8,
     borderRadius: 14, borderWidth: 1, borderColor: '#1f2937',

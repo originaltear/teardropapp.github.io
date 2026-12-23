@@ -15,6 +15,7 @@ import { tapLight } from '../lib/haptics';
 import { inviteAFriend } from '../lib/invite';
 import { UiIcon } from '../components/UiIcon';
 import { Avatar } from '../components/Avatar';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 
 // ─── Avatar ───────────────────────────────────────────────────────────────────
 
@@ -89,7 +90,7 @@ function RequestRow({ req, onRespond }: {
           <Text style={styles.relationTxt}>Accept</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.btnReject} onPress={() => onRespond(req.id, 'rejected')} activeOpacity={0.8}>
-          <UiIcon name="x" size={16} color="#4a5568" />
+          <UiIcon name="x" size={16} color={TEXT_TERTIARY} />
         </TouchableOpacity>
       </View>
     </View>
@@ -204,7 +205,7 @@ export default function FriendsScreen() {
               value={query}
               onChangeText={setQuery}
               placeholder="Search by username…"
-              placeholderTextColor="#4a5568"
+              placeholderTextColor={TEXT_TERTIARY}
               autoCapitalize="none"
               autoCorrect={false}
             />
@@ -299,7 +300,7 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', paddingHorizontal: 16, gap: 8, marginBottom: 8 },
   tabBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: '#1f2937' },
   tabActive: { backgroundColor: '#6fe0e6', borderColor: '#6fe0e6' },
-  tabTxt: { color: '#4a5568', fontSize: 13, fontWeight: '600' },
+  tabTxt: { color: TEXT_TERTIARY, fontSize: 13, fontWeight: '600' },
   tabTxtActive: { color: '#0d1117' },
 
   searchRow: {
@@ -317,7 +318,7 @@ const styles = StyleSheet.create({
   avatarFallback: { backgroundColor: '#1f2937', alignItems: 'center', justifyContent: 'center' },
   userInfo: { flex: 1 },
   userName: { color: '#e2e8f0', fontSize: 15, fontWeight: '600' },
-  userHandle: { color: '#4a5568', fontSize: 13 },
+  userHandle: { color: TEXT_TERTIARY, fontSize: 13 },
   reqLabel: { color: '#6fe0e6', fontSize: 13, marginTop: 2 },
 
   relationBtn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20 },
@@ -334,7 +335,7 @@ const styles = StyleSheet.create({
   emptyContainer: { flexGrow: 1, justifyContent: 'center' },
   empty: { alignItems: 'center', gap: 10, padding: 40 },
   emptyEmoji: { opacity: 0.5 },
-  emptyTxt: { color: '#4a5568', fontSize: 15, textAlign: 'center' },
+  emptyTxt: { color: TEXT_SECONDARY, fontSize: 15, textAlign: 'center' },
   emptyAction: { fontSize: 15, fontWeight: '600', textAlign: 'center', marginTop: 2 },
 
   inviteRow: {

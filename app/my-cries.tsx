@@ -25,6 +25,7 @@ import { AudioPlayer } from '../components/AudioPlayer';
 import { CryPhoto } from '../components/CryPhoto';
 import { timeAgo, fullDateTime } from '../lib/format';
 import { warning, success, selection } from '../lib/haptics';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 
 // ─── Detail sheet ─────────────────────────────────────────────────────────────
 
@@ -84,7 +85,7 @@ function DetailModal({ cry, onClose, onDelete, onEdit }: {
             </TouchableOpacity>
           </View>
           <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Close">
-            <UiIcon name="x" size={18} color="#4a5568" />
+            <UiIcon name="x" size={18} color={TEXT_TERTIARY} />
           </TouchableOpacity>
         </View>
         <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} showsVerticalScrollIndicator={false}>
@@ -279,8 +280,8 @@ export default function MyCriesScreen() {
                 {cry.note ? <Text style={s.noteSnippet} numberOfLines={1}>{cry.note}</Text> : null}
                 {(cry.photoUri || cry.audioUri) ? (
                   <View style={{ flexDirection: 'row', gap: 4 }}>
-                    {cry.photoUri ? <UiIcon name="camera" size={12} color="#4a5568" /> : null}
-                    {cry.audioUri ? <UiIcon name="mic" size={12} color="#4a5568" /> : null}
+                    {cry.photoUri ? <UiIcon name="camera" size={12} color={TEXT_TERTIARY} /> : null}
+                    {cry.audioUri ? <UiIcon name="mic" size={12} color={TEXT_TERTIARY} /> : null}
                   </View>
                 ) : null}
                 {isQuickLog(cry) && (
@@ -308,7 +309,7 @@ export default function MyCriesScreen() {
             <Text style={s.emptyTxt}>{filter === 'quick' ? 'No quick logs' : 'No cries yet'}</Text>
             <Text style={s.emptySub}>
               {filter === 'quick'
-                ? 'Every cry has details — nice! Quick logs from the map land here.'
+                ? 'Every cry has details. Nice! Quick logs from the map land here.'
                 : 'Go to the Map tab and tap + to log your first cry.'}
             </Text>
           </View>
@@ -357,7 +358,7 @@ const s = StyleSheet.create({
   backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   backTxt: { color: '#6fe0e6', fontSize: 20 },
   title: { flex: 1, color: '#e2e8f0', fontSize: 20, fontWeight: '700' },
-  count: { color: '#4a5568', fontSize: 15, fontFamily: 'monospace' },
+  count: { color: TEXT_TERTIARY, fontSize: 15, fontVariant: ['tabular-nums'] },
 
   filterRow: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
@@ -369,12 +370,12 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: '#1f2937', backgroundColor: '#111827',
   },
   filterChipActive: { borderColor: '#6fe0e6', backgroundColor: '#6fe0e610' },
-  filterChipTxt: { color: '#4a5568', fontSize: 13, fontWeight: '600' },
+  filterChipTxt: { color: TEXT_TERTIARY, fontSize: 13, fontWeight: '600' },
   filterChipTxtActive: { color: '#6fe0e6' },
   sortBtn: { paddingHorizontal: 10, paddingVertical: 6 },
-  sortTxt: { color: '#4a5568', fontSize: 13, fontFamily: 'monospace' },
+  sortTxt: { color: TEXT_TERTIARY, fontSize: 13 },
 
-  quickBadge: { color: '#eab308', fontSize: 11, fontFamily: 'monospace' },
+  quickBadge: { color: '#eab308', fontSize: 11 },
   quickBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
 
   // Bulk select
@@ -390,14 +391,14 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
   emotionName: { fontSize: 15, fontWeight: '600' },
   iconRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  time: { color: '#4a5568', fontSize: 11, fontFamily: 'monospace' },
-  noteSnippet: { color: '#64748b', fontSize: 13 },
+  time: { color: TEXT_TERTIARY, fontSize: 11, fontVariant: ['tabular-nums'] },
+  noteSnippet: { color: TEXT_SECONDARY, fontSize: 13 },
   sep: { height: 1, backgroundColor: '#1f2937', marginLeft: 72 },
 
   emptyWrap: { flexGrow: 1, justifyContent: 'center' },
   empty: { alignItems: 'center', gap: 10, paddingHorizontal: 40 },
-  emptyTxt: { color: '#4a5568', fontSize: 17, fontWeight: '600' },
-  emptySub: { color: '#374151', fontSize: 13, textAlign: 'center', lineHeight: 20 },
+  emptyTxt: { color: TEXT_SECONDARY, fontSize: 17, fontWeight: '600' },
+  emptySub: { color: TEXT_SECONDARY, fontSize: 13, textAlign: 'center', lineHeight: 20 },
 
   backdrop: { flex: 1 },
   sheet: {
@@ -417,11 +418,11 @@ const s = StyleSheet.create({
   editTxt: { color: '#94a3b8', fontSize: 15, fontWeight: '600' },
   emotionHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   emotionLabel: { fontSize: 17, fontWeight: '700' },
-  dateLabel: { color: '#4a5568', fontSize: 13, fontFamily: 'monospace' },
+  dateLabel: { color: TEXT_TERTIARY, fontSize: 13, fontVariant: ['tabular-nums'] },
   photo: { width: '100%', height: 180, borderRadius: 12, backgroundColor: '#0d1117' },
   noteBox: { backgroundColor: '#0d1117', borderRadius: 10, padding: 12, borderWidth: 1, borderColor: '#1f2937' },
   noteText: { color: '#94a3b8', fontSize: 15, lineHeight: 20 },
-  noNote: { color: '#374151', fontSize: 13, fontFamily: 'monospace' },
+  noNote: { color: TEXT_TERTIARY, fontSize: 13 },
   audioBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#0d1117', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, borderWidth: 1, borderColor: '#6fe0e6' },
   audioIcon: { fontSize: 17, color: '#6fe0e6' },
   audioTxt: { color: '#6fe0e6', fontSize: 15, fontWeight: '500' },

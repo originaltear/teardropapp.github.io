@@ -11,6 +11,7 @@ import { View, Text, Switch, TouchableOpacity, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { selection } from '../lib/haptics';
+import { TEXT_TERTIARY } from '../lib/colors';
 
 export function SectionLabel({ text }: { text: string }) {
   return <Text style={s.section}>{text}</Text>;
@@ -89,7 +90,7 @@ const s = StyleSheet.create({
   backTxt: { color: '#e2e8f0', fontSize: 20 },
   headerTitle: { color: '#e2e8f0', fontSize: 17, fontWeight: '700' },
   section: {
-    color: '#4a5568', fontSize: 11, fontFamily: 'monospace',
+    color: TEXT_TERTIARY, fontSize: 11,
     letterSpacing: 1, textTransform: 'uppercase',
     paddingHorizontal: 20, paddingTop: 28, paddingBottom: 8,
   },
@@ -105,11 +106,11 @@ const s = StyleSheet.create({
   rowLabel: { color: '#e2e8f0', fontSize: 15, flexWrap: 'wrap' },
   // Room for a line of explanation under a toggle. Several of these settings
   // are about who can see what, and a bare label leaves people guessing.
-  rowHint: { color: '#4a5568', fontSize: 13, lineHeight: 17, marginTop: 3 },
+  rowHint: { color: TEXT_TERTIARY, fontSize: 13, lineHeight: 17, marginTop: 3 },
   // One step below the label on purpose. The scale pass briefly made these the
   // same size, and the value started competing with the thing it belongs to —
   // "Who can see what" read as loudly as "Visibility". A value is an answer,
   // not a heading.
-  rowValue: { color: '#4a5568', fontSize: 13, maxWidth: '55%', textAlign: 'right' },
-  rowChevron: { color: '#4a5568', fontSize: 20 },
+  rowValue: { color: TEXT_TERTIARY, fontSize: 13, maxWidth: '55%', textAlign: 'right' },
+  rowChevron: { color: TEXT_TERTIARY, fontSize: 20 },
 });

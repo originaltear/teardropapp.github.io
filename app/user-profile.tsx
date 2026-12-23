@@ -3,33 +3,44 @@
  * Opened from friends list, notifications, feed etc.
  * Route: /user-profile?id=UUID
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity,
+  View, Text, SectionList, TouchableOpacity,
   StyleSheet, ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useFocusEffect } from 'expo-router';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { useTheme } from '../lib/themes';
 import { emotionById } from '../lib/emotions';
-import { Avatar } from '../components/Avatar';
-import { timeAgo } from '../lib/format';
+import { countryName } from '../lib/countries';
+import { DATE_LOCALE } from '../lib/format';
+import { groupByMonth, lastThirtyDays, type ProfileCry } from '../lib/profile-cries';
 import {
-  getProfileStats, followUser, unfollowUser,
-  getUserCries, USER_CRIES_PAGE, unblockUser, isUserBlocked, SocialCry,
-  isCryNotifyMuted, setCryNotifyMuted,
+  getProfileStats, getProfileCries, followUser, unfollowUser,
+  unblockUser, isUserBlocked, isCryNotifyMuted, setCryNotifyMuted,
 } from '../lib/social';
-import { ReportSheet } from '../components/ReportSheet';
-import { tapLight } from '../lib/haptics';
-import { EmotionIcon } from '../components/EmotionIcon';
-import { UiIcon } from '../components/UiIcon';
-import { Tear } from '../components/EmotionIcon';
-import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 import { confirm, done, notice } from '../lib/dialogs';
 import { askToBlock } from '../lib/block';
+import { shareProfile } from '../lib/invite';
+import { selection, tapLight } from '../lib/haptics';
+import { TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
+import { ActionSheet } from '../components/ActionSheet';
+import { Avatar } from '../components/Avatar';
+import { CryMap } from '../components/CryMap';
+import { Drops } from '../components/Drops';
+import { EmotionIcon, Tear } from '../components/EmotionIcon';
+import { ReportSheet } from '../components/ReportSheet';
+import { ThirtyDays } from '../components/ThirtyDays';
+import { UiIcon } from '../components/UiIcon';
+
+/** A month shows this many until it is opened. */
+const PER_MONTH = 5;
+
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short' });
 
 interface PublicProfile {
   id: string;
@@ -54,64 +65,46 @@ export default function UserProfileScreen() {
   const router = useRouter();
   const { session } = useAuth();
   const { theme: { accent } } = useTheme();
+  const insets = useSafeAreaInsets();
 
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [stats, setStats] = useState({ cry_count: 0, follower_count: 0, following_count: 0 });
   const [isFollowing, setIsFollowing] = useState(false);
   const [followsMe, setFollowsMe] = useState(false);
-  const [reportOpen, setReportOpen] = useState(false);
   const [isBlocked, setIsBlocked] = useState(false);
   // Whether this person's cries are allowed to notify us. On for everyone you
   // follow; this is the way out for the one friend who cries every day.
   const [criesMuted, setCriesMuted] = useState(false);
-  const [cries, setCries] = useState<SocialCry[]>([]);
-  // The list loads a page at a time; it used to stop at 30 with no way on.
-  const [hasMore, setHasMore] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [cries, setCries] = useState<ProfileCry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
-  async function loadMoreCries() {
-    if (!id || loadingMore || !hasMore || cries.length === 0) return;
-    setLoadingMore(true);
-    try {
-      const last = cries[cries.length - 1];
-      const next = await getUserCries(id, { created_at: last.created_at, id: last.id });
-      setCries(prev => {
-        const seen = new Set(prev.map(c => c.id));
-        return [...prev, ...next.filter(c => !seen.has(c.id))];
-      });
-      setHasMore(next.length === USER_CRIES_PAGE);
-    } finally {
-      setLoadingMore(false);
-    }
-  }
+  const [view, setView] = useState<'list' | 'map'>('list');
+  const [openMonths, setOpenMonths] = useState<Set<string>>(new Set());
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [followMenuOpen, setFollowMenuOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  // Several cries on one spot of the map. Kept while the menu slides away.
+  const [spot, setSpot] = useState<ProfileCry[]>([]);
+  const [spotOpen, setSpotOpen] = useState(false);
 
-  useFocusEffect(useCallback(() => {
+  const load = useCallback(() => {
     if (!id) return;
+    setFailed(false);
     (async () => {
       try {
         const [profileRes, statsRes, criesRes] = await Promise.all([
           supabase.from('profiles')
             .select('id, username, display_name, avatar_uri, bio, is_public, profile_visibility, show_follow_lists')
-            .eq('id', id).single(),
+            .eq('id', id).maybeSingle(),
           getProfileStats(id),
-          getUserCries(id),
+          getProfileCries(id),
         ]);
-        setProfile(profileRes.data as PublicProfile);
+        // No answer is not the same as nobody there.
+        if (profileRes.error) throw new Error(profileRes.error.message);
+        setProfile(profileRes.data as PublicProfile | null);
         if (statsRes) setStats(statsRes);
-        // Coming back from a cry refreshes the first page; keep any older pages
-        // already loaded so the list doesn't shrink under the reader.
-        setCries(prev => {
-          if (prev.length <= criesRes.length) {
-            setHasMore(criesRes.length === USER_CRIES_PAGE);
-            return criesRes;
-          }
-          // Keep the older pages: everything already loaded that is not in the
-          // fresh first page (a cry deleted meanwhile simply stays until the
-          // next full load, which is harmless).
-          const seen = new Set(criesRes.map(c => c.id));
-          return [...criesRes, ...prev.filter(c => !seen.has(c.id))];
-        });
+        setCries(criesRes);
 
         if (session) {
           // Both directions: 'followers' means mutual follows, so knowing that
@@ -131,55 +124,58 @@ export default function UserProfileScreen() {
         }
       } catch (e) {
         console.warn('[user-profile] load failed:', e);
+        setFailed(true);
       } finally {
         setLoading(false);
       }
     })();
-  }, [id, session]));
+  }, [id, session]);
+  useFocusEffect(load);
 
-  async function handleMuteToggle() {
+  const months = useMemo(() => groupByMonth(cries), [cries]);
+  const days = useMemo(() => lastThirtyDays(cries), [cries]);
+
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/'));
+  const openCry = (cry: ProfileCry) => router.push(`/cry-detail?id=${cry.id}`);
+
+  async function toggleMute() {
     const next = !criesMuted;
-    setCriesMuted(next);
-    const ok = await setCryNotifyMuted(id!, next);
-    // Put the switch back rather than lie about what the server holds.
-    if (!ok) setCriesMuted(!next);
-  }
-
-  async function handleFollowToggle() {
-    if (!session) { notice('Log in first', 'You need an account to follow people.', { icon: 'user' }); return; }
-    // Following someone is the moment worth marking; unfollowing isn't.
-    if (!isFollowing) tapLight();
-    if (isFollowing) {
-      if (!(await unfollowUser(id!))) {
-        notice('Could not unfollow', 'Check your connection and try again.');
-        return;
-      }
-      setIsFollowing(false);
-      setStats(s => ({ ...s, follower_count: s.follower_count - 1 }));
-    } else {
-      if (!(await followUser(id!))) {
-        notice('Could not follow', 'Check your connection and try again.');
-        return;
-      }
-      setIsFollowing(true);
-      setStats(s => ({ ...s, follower_count: s.follower_count + 1 }));
-    }
-  }
-
-  function handleReport() {
-    if (!profile) return;
-    setReportOpen(true);
-  }
-
-  async function handleBlock() {
-    if (!profile) return;
-    if (!isBlocked) {
-      if (!(await askToBlock(id!, profile.username))) return;
-      setIsBlocked(true);
-      setIsFollowing(false);
-      router.back();
+    if (!(await setCryNotifyMuted(id!, next))) {
+      notice('Not changed', 'Check your connection and try again.');
       return;
     }
+    setCriesMuted(next);
+    done(next ? `@${profile?.username}'s cries are muted` : `You'll hear about @${profile?.username}'s cries again`);
+  }
+
+  async function follow() {
+    if (!session) { notice('Log in first', 'You need an account to follow people.', { icon: 'user' }); return; }
+    tapLight();
+    setIsFollowing(true);
+    if (!(await followUser(id!))) {
+      setIsFollowing(false);
+      notice('Could not follow', 'Check your connection and try again.');
+      return;
+    }
+    // Following can open a friends-only profile, so ask again for what is on it.
+    load();
+  }
+
+  async function unfollow() {
+    if (!(await unfollowUser(id!))) {
+      notice('Could not unfollow', 'Check your connection and try again.');
+      return;
+    }
+    setIsFollowing(false);
+    load();
+  }
+
+  async function block() {
+    if (profile && await askToBlock(id!, profile.username)) goBack();
+  }
+
+  async function unblock() {
+    if (!profile) return;
     const yes = await confirm({
       title: `Unblock @${profile.username}?`, message: 'They will be able to follow you again.',
       action: 'Unblock', icon: 'ban', destructive: false,
@@ -189,15 +185,41 @@ export default function UserProfileScreen() {
       notice('Not unblocked', "We couldn't reach Teardrop. Try again when you're online.", { icon: 'wifiOff' });
       return;
     }
-    setIsBlocked(false);
     done(`@${profile.username} is unblocked`);
+    load();
+  }
+
+  function toggleMonth(key: string) {
+    selection();
+    setOpenMonths(prev => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    });
   }
 
   const isOwnProfile = session?.user.id === id;
 
+  const topBar = (menu: boolean) => (
+    <View style={s.header}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={goBack} style={s.headerBtn}>
+        <Text style={[s.backTxt, { color: accent }]}>←</Text>
+      </TouchableOpacity>
+      {menu ? (
+        <TouchableOpacity
+          accessibilityRole="button" accessibilityLabel="Options: mute, share, block or report"
+          onPress={() => setMenuOpen(true)} style={s.headerBtn}
+        >
+          <UiIcon name="ellipsis" size={22} color={TEXT_SECONDARY} />
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+
   if (loading) {
     return (
       <SafeAreaView style={s.container} edges={['top']}>
+        {topBar(false)}
         <ActivityIndicator size="large" color={accent} style={{ flex: 1 }} />
       </SafeAreaView>
     );
@@ -206,16 +228,22 @@ export default function UserProfileScreen() {
   if (!profile) {
     return (
       <SafeAreaView style={s.container} edges={['top']}>
-        <View style={s.header}>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/'))} style={s.backBtn}>
-            <Text style={[s.backTxt, { color: accent }]}>←</Text>
-          </TouchableOpacity>
-        </View>
+        {topBar(false)}
         <View style={s.empty}>
-          <View style={s.emptyEmoji}>
-            <Tear size={48} filled={false} color="#4a5568" />
+          <View style={s.emptyIcon}>
+            {failed
+              ? <UiIcon name="wifiOff" size={44} color="#4a5568" strokeWidth={1.5} />
+              : <Tear size={48} filled={false} color="#4a5568" />}
           </View>
-          <Text style={s.emptyTxt}>User not found</Text>
+          <Text style={s.emptyTxt}>{failed ? "Can't reach Teardrop" : 'User not found'}</Text>
+          {failed ? (
+            <TouchableOpacity
+              style={[s.retry, { backgroundColor: accent }]} activeOpacity={0.85} accessibilityRole="button"
+              onPress={() => { setLoading(true); load(); }}
+            >
+              <Text style={s.retryTxt}>Try again</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       </SafeAreaView>
     );
@@ -235,257 +263,263 @@ export default function UserProfileScreen() {
   const canSeeFollowLists =
     canSeeProfile && (isOwnProfile || profile.show_follow_lists !== false);
 
-  return (
-    <SafeAreaView style={s.container} edges={['top']}>
-      <View style={s.header}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/'))} style={s.backBtn}>
-          <Text style={s.backTxt}>←</Text>
-        </TouchableOpacity>
-        <Text style={s.headerTitle}>@{profile.username}</Text>
-        <View style={{ width: 36 }} />
+  const showCries = canSeeProfile && !isBlocked && cries.length > 0;
+  const hasMap = cries.some(c => c.latitude && c.longitude);
+  const onMap = view === 'map' && hasMap;
+  const sections = showCries && !onMap
+    ? months.map(m => ({ ...m, data: openMonths.has(m.key) ? m.cries : m.cries.slice(0, PER_MONTH) }))
+    : [];
+
+  const stat = (value: number, label: string, onPress?: () => void) => (
+    <TouchableOpacity
+      style={s.statCell} disabled={!onPress} onPress={onPress}
+      accessibilityRole={onPress ? 'button' : 'text'} accessibilityLabel={`${value} ${label}`}
+    >
+      <Text style={s.statValue}>{value}</Text>
+      <Text style={s.statLabel}>{label}</Text>
+    </TouchableOpacity>
+  );
+  const followList = (type: 'following' | 'followers') =>
+    (canSeeFollowLists ? () => router.push(`/follow-list?userId=${id}&type=${type}`) : undefined);
+
+  const header = (
+    <>
+      <View style={s.person}>
+        <Avatar uri={profile.avatar_uri} size={88} fallbackColor={accent} />
+        <Text style={s.displayName}>{profile.display_name}</Text>
+        <Text style={s.about}>
+          @{profile.username}{profile.bio ? ` · ${profile.bio}` : ''}
+        </Text>
       </View>
 
-      <ScrollView contentContainerStyle={s.content}>
-        {/* Avatar + name */}
-        <View style={s.avatarSection}>
-          <Avatar uri={profile.avatar_uri} size={88} fallbackColor={accent} />
-          <Text style={s.displayName}>{profile.display_name}</Text>
-          <Text style={s.handle}>@{profile.username}</Text>
-          {profile.bio ? <Text style={s.bio}>{profile.bio}</Text> : null}
-        </View>
+      <View style={s.stats}>
+        {stat(stats.cry_count, 'Cries')}
+        {stat(stats.following_count, 'Following', followList('following'))}
+        {stat(stats.follower_count, 'Followers', followList('followers'))}
+      </View>
 
-        {/* Stats */}
-        <View style={s.statsRow}>
-          <View style={s.statCell}>
-            <Text style={s.statValue}>{stats.cry_count}</Text>
-            <Text style={s.statLabel}>Cries</Text>
-          </View>
-          <View style={s.statDivider} />
-          {/* Follow lists open only on accounts that are public (or your own) —
-              the same gate the cries below use. */}
-          <TouchableOpacity
-            style={s.statCell}
-            disabled={!canSeeFollowLists}
-            onPress={() => router.push(`/follow-list?userId=${id}&type=following`)}
-          >
-            <Text style={s.statValue}>{stats.following_count}</Text>
-            <Text style={[s.statLabel, canSeeFollowLists && { color: accent }]}>Following</Text>
+      {!isOwnProfile && session ? (
+        isBlocked ? (
+          <TouchableOpacity style={[s.btn, s.btnQuiet]} onPress={unblock} activeOpacity={0.85} accessibilityRole="button">
+            <Text style={s.btnQuietTxt}>Unblock</Text>
           </TouchableOpacity>
-          <View style={s.statDivider} />
+        ) : isFollowing ? (
           <TouchableOpacity
-            style={s.statCell}
-            disabled={!canSeeFollowLists}
-            onPress={() => router.push(`/follow-list?userId=${id}&type=followers`)}
+            style={[s.btn, s.btnQuiet]} onPress={() => setFollowMenuOpen(true)} activeOpacity={0.85}
+            accessibilityRole="button" accessibilityLabel={`Following @${profile.username}. Opens a menu to unfollow`}
           >
-            <Text style={s.statValue}>{stats.follower_count}</Text>
-            <Text style={[s.statLabel, canSeeFollowLists && { color: accent }]}>Followers</Text>
+            <Text style={s.btnQuietTxt}>Following</Text>
+            <UiIcon name="chevronDown" size={16} color={TEXT_SECONDARY} />
           </TouchableOpacity>
-        </View>
+        ) : (
+          <TouchableOpacity
+            style={[s.btn, { backgroundColor: accent }]} onPress={follow} activeOpacity={0.85} accessibilityRole="button"
+          >
+            <Text style={s.btnFollowTxt}>{followsMe ? 'Follow back' : 'Follow'}</Text>
+          </TouchableOpacity>
+        )
+      ) : null}
 
-        {/* Follow + Block buttons */}
-        {!isOwnProfile && session && (
-          <View style={s.actionRow}>
-            <TouchableOpacity
-              style={[isFollowing ? s.btnFollowing : [s.btnFollow, { backgroundColor: accent }], { flex: 1 }]}
-              onPress={handleFollowToggle}
-              activeOpacity={0.85}
-            >
-              <Text style={isFollowing ? s.btnFollowingTxt : s.btnFollowTxt}>
-                {isFollowing ? 'Unfollow' : 'Follow'}
-              </Text>
-            </TouchableOpacity>
-            {/* Only while you follow them: there is nothing to mute otherwise. */}
-            {isFollowing && (
-              <TouchableOpacity
-                style={s.btnSecondary}
-                onPress={handleMuteToggle}
-                activeOpacity={0.85}
-                accessibilityRole="button"
-                accessibilityState={{ selected: criesMuted }}
-                accessibilityLabel={criesMuted
-                  ? 'Get notified when they log a cry'
-                  : 'Stop being notified when they log a cry'}
-              >
-                {/* Shape says on or off, colour says how serious it is: red is
-                    kept for Report, so muting a friend is not painted as an
-                    alarm. */}
-                <UiIcon
-                  name={criesMuted ? 'bellOff' : 'bell'}
-                  size={17}
-                  color={criesMuted ? TEXT_TERTIARY : accent}
-                />
-              </TouchableOpacity>
-            )}
-            {/* Both written out. Two bare glyphs sat here before, and a report
-                button that isn't labelled as one is the exact thing Apple
-                calls out under Guideline 1.2. */}
-            <TouchableOpacity
-              style={s.btnSecondary}
-              onPress={handleBlock}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel={isBlocked ? 'Unblock this account' : 'Block this account'}
-            >
-              <Text style={s.btnSecondaryTxt}>{isBlocked ? 'Unblock' : 'Block'}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={s.btnSecondary}
-              onPress={handleReport}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel="Report this account"
-            >
-              <Text style={[s.btnSecondaryTxt, { color: '#ef4444' }]}>Report</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* Cries list */}
-        {canSeeProfile && cries.length > 0 && (
-          <>
-            <View style={s.criesHeader}>
-              <Text style={s.criesTitle}>CRIES</Text>
-              <Text style={s.criesCount}>{stats.cry_count}</Text>
-            </View>
-            {cries.map(cry => {
-              const emotion = emotionById(cry.emotion);
-              const color = emotion?.color ?? '#6fe0e6';
-              return (
+      {showCries ? (
+        <>
+          <ThirtyDays days={days} />
+          {hasMap ? (
+            <View style={s.switch}>
+              {(['list', 'map'] as const).map(v => (
                 <TouchableOpacity
-                  key={cry.id}
-                  style={s.cryRow}
-                  activeOpacity={0.75}
-                  onPress={() => router.push(`/cry-detail?id=${cry.id}`)}
+                  key={v} style={[s.switchBtn, view === v && s.switchOn]}
+                  onPress={() => { selection(); setView(v); }} activeOpacity={0.8}
+                  accessibilityRole="button" accessibilityState={{ selected: view === v }}
                 >
-                  <View style={[s.cryDot, { backgroundColor: color + '22' }]}>
-                    <EmotionIcon emotion={cry.emotion} size={26} label={emotion?.label ?? cry.emotion} />
-                  </View>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={[s.cryEmotion, { color }]}>{emotion?.label ?? cry.emotion}</Text>
-                    {cry.note
-                      ? <Text style={s.cryNote} numberOfLines={1}>{cry.note}</Text>
-                      : null}
-                  </View>
-                  <Text style={s.cryTime}>{timeAgo(cry.created_at)}</Text>
+                  <UiIcon name={v === 'list' ? 'list' : 'mapPin'} size={16} color={view === v ? accent : TEXT_TERTIARY} />
+                  <Text style={[s.switchTxt, view === v && { color: TEXT_PRIMARY }]}>{v === 'list' ? 'List' : 'Map'}</Text>
                 </TouchableOpacity>
-              );
-            })}
-            {hasMore && (
-              <TouchableOpacity
-                style={s.moreBtn}
-                onPress={loadMoreCries}
-                disabled={loadingMore}
-                activeOpacity={0.75}
-                accessibilityRole="button"
-                accessibilityLabel="Show more cries"
-              >
-                {loadingMore
-                  ? <ActivityIndicator size="small" color={accent} />
-                  : <Text style={[s.moreTxt, { color: accent }]}>Show more</Text>}
-              </TouchableOpacity>
-            )}
-          </>
-        )}
-
-        <ReportSheet
-          visible={reportOpen}
-          onClose={() => setReportOpen(false)}
-          target="user"
-          targetId={id!}
-          authorId={id}
-          authorUsername={profile.username}
-        />
-
-        {/* Locked message. Says which door is shut, since "friends only" is a
-            different situation from "nobody" and is one the viewer can act on. */}
-        {!canSeeProfile && (
-          <View style={s.privateBox}>
-            <View style={s.privateEmoji}>
-              <UiIcon name="lock" size={36} color="#4a5568" strokeWidth={1.5} />
+              ))}
             </View>
-            <Text style={s.privateTxt}>
-              {visibility === 'followers'
-                ? 'Only mutual follows can see this account'
-                : 'This account is private'}
-            </Text>
+          ) : null}
+          {onMap ? (
+            <CryMap cries={cries} onOpen={openCry} onOpenMany={many => { setSpot(many); setSpotOpen(true); }} />
+          ) : null}
+        </>
+      ) : isBlocked ? (
+        <View style={s.shut}>
+          <View style={s.emptyIcon}><UiIcon name="ban" size={36} color="#4a5568" strokeWidth={1.5} /></View>
+          <Text style={s.shutTxt}>You blocked this account</Text>
+        </View>
+      ) : !canSeeProfile ? (
+        // Says which door is shut, since "friends only" is a different situation
+        // from "nobody" and is one the viewer can act on.
+        <View style={s.shut}>
+          <View style={s.emptyIcon}><UiIcon name="lock" size={36} color="#4a5568" strokeWidth={1.5} /></View>
+          <Text style={s.shutTxt}>
+            {visibility === 'followers' ? 'Only mutual follows can see this account' : 'This account is private'}
+          </Text>
+        </View>
+      ) : (
+        <View style={s.shut}>
+          <View style={s.emptyIcon}><Tear size={36} filled={false} color="#4a5568" /></View>
+          <Text style={s.shutTxt}>No cries to show</Text>
+        </View>
+      )}
+    </>
+  );
+
+  return (
+    <SafeAreaView style={s.container} edges={['top']}>
+      {topBar(!isOwnProfile && !!session)}
+
+      <SectionList
+        sections={sections}
+        keyExtractor={c => c.id}
+        ListHeaderComponent={header}
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+        renderSectionHeader={({ section }) => (
+          <View style={s.month}>
+            <Text style={s.monthTitle}>{section.title}</Text>
+            <Text style={s.monthCount}>{section.cries.length} {section.cries.length === 1 ? 'cry' : 'cries'}</Text>
           </View>
         )}
-      </ScrollView>
+        renderItem={({ item }) => <CryRow cry={item} onPress={() => openCry(item)} />}
+        renderSectionFooter={({ section }) => (section.cries.length > PER_MONTH ? (
+          <TouchableOpacity
+            style={s.more} onPress={() => toggleMonth(section.key)} activeOpacity={0.75} accessibilityRole="button"
+          >
+            <Text style={[s.moreTxt, { color: accent }]}>
+              {openMonths.has(section.key) ? 'Show fewer' : `Show all ${section.cries.length} in ${section.name}`}
+            </Text>
+          </TouchableOpacity>
+        ) : null)}
+      />
+
+      <ActionSheet
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        title={`@${profile.username}`}
+        actions={[
+          // Only while you follow them: there is nothing to mute otherwise.
+          ...(isFollowing ? [criesMuted
+            ? { icon: 'bell', label: 'Unmute', hint: 'Hear when they log a cry again', onPress: toggleMute }
+            : { icon: 'bellOff', label: 'Mute', hint: 'No notifications when they log a cry', onPress: toggleMute }] : []),
+          { icon: 'share', label: 'Share profile', hint: 'Send their name to a friend', onPress: () => shareProfile(profile.username) },
+          { icon: 'flag', label: 'Report', hint: 'Tell us what is wrong', onPress: () => setReportOpen(true) },
+          isBlocked
+            ? { icon: 'ban', label: 'Unblock', hint: 'Let them reach you again', onPress: unblock }
+            : { icon: 'ban', label: 'Block', hint: "You won't see each other", destructive: true, onPress: block },
+        ]}
+      />
+      <ActionSheet
+        visible={followMenuOpen}
+        onClose={() => setFollowMenuOpen(false)}
+        title={`You follow @${profile.username}`}
+        subtitle={followsMe ? 'They follow you too, so you see each other\'s Friends cries' : undefined}
+        actions={[{
+          icon: 'userMinus', label: 'Unfollow', hint: 'You can follow them again anytime', destructive: true, onPress: unfollow,
+        }]}
+      />
+      <ActionSheet
+        visible={spotOpen}
+        onClose={() => setSpotOpen(false)}
+        title={`${spot.length} cries here`}
+        actions={spot.map(c => ({
+          icon: 'mapPin', label: emotionById(c.emotion)?.label ?? c.emotion, hint: shortDate(c.created_at), onPress: () => openCry(c),
+        }))}
+      />
+      <ReportSheet
+        visible={reportOpen}
+        onClose={() => setReportOpen(false)}
+        target="user"
+        targetId={id!}
+        authorId={id}
+        authorUsername={profile.username}
+      />
     </SafeAreaView>
+  );
+}
+
+function CryRow({ cry, onPress }: { cry: ProfileCry; onPress: () => void }) {
+  const emotion = emotionById(cry.emotion);
+  const label = emotion?.label ?? cry.emotion;
+  const color = emotion?.color ?? '#6fe0e6';
+  const where = countryName(cry.country_code, cry.country);
+  const when = shortDate(cry.created_at) + (where ? ` · ${where}` : '');
+  return (
+    <TouchableOpacity
+      style={s.row} activeOpacity={0.75} onPress={onPress}
+      accessibilityRole="button" accessibilityLabel={`${label}, intensity ${cry.intensity} of 5, ${when}`}
+    >
+      <EmotionIcon emotion={cry.emotion} size={40} />
+      <View style={s.rowBody}>
+        <View style={s.rowTop}>
+          <Text style={[s.rowLabel, { color }]}>{label}</Text>
+          <Drops intensity={cry.intensity} size={11} color={color} />
+        </View>
+        <Text style={s.rowWhen}>{when}</Text>
+        {cry.note ? <Text style={s.rowNote} numberOfLines={1}>{cry.note}</Text> : null}
+      </View>
+      <Text style={s.chevron}>›</Text>
+    </TouchableOpacity>
   );
 }
 
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0d1117' },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 16, paddingVertical: 12,
-    borderBottomWidth: 1, borderBottomColor: '#1f2937',
-  },
-  backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  backTxt: { color: '#6fe0e6', fontSize: 20 },
-  headerTitle: { color: '#e2e8f0', fontSize: 17, fontWeight: '600' },
-  content: { paddingBottom: 48 },
-  avatarSection: { alignItems: 'center', paddingVertical: 28, gap: 6 },
-  displayName: { color: '#e2e8f0', fontSize: 20, fontWeight: '700' },
-  handle: { color: TEXT_TERTIARY, fontSize: 15 },
-  bio: { color: TEXT_SECONDARY, fontSize: 15, textAlign: 'center', paddingHorizontal: 40, lineHeight: 20, marginTop: 4 },
-  statsRow: {
-    flexDirection: 'row', alignItems: 'center',
-    marginHorizontal: 20, marginBottom: 20,
-    backgroundColor: '#111827', borderRadius: 16,
-    borderWidth: 1, borderColor: '#1f2937', paddingVertical: 16,
-  },
-  statCell: { flex: 1, alignItems: 'center', gap: 2 },
-  statValue: { color: '#e2e8f0', fontSize: 20, fontWeight: '700' },
-  statLabel: { color: TEXT_TERTIARY, fontSize: 11 },
-  statDivider: { width: 1, height: 30, backgroundColor: '#1f2937' },
-  actionRow: {
-    flexDirection: 'row', gap: 10, marginHorizontal: 20, marginBottom: 8,
-  },
-  btnFollow: {
-    backgroundColor: '#6fe0e6', borderRadius: 14,
-    paddingVertical: 14, alignItems: 'center',
-  },
-  btnFollowTxt: { color: '#0d1117', fontSize: 17, fontWeight: '700' },
-  btnFollowing: {
-    borderRadius: 14, borderWidth: 1, borderColor: '#ef4444',
-    backgroundColor: '#ef444422',
-    paddingVertical: 14, alignItems: 'center',
-  },
-  btnFollowingTxt: { color: '#ef4444', fontSize: 17, fontWeight: '700' },
-  btnSecondary: {
-    paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: '#1f2937',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  btnSecondaryTxt: { color: '#94a3b8', fontSize: 15, fontWeight: '600' },
+  header: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 6 },
+  headerBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  backTxt: { fontSize: 22 },
 
-  criesHeader: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    marginHorizontal: 20, marginTop: 16, marginBottom: 8,
+  person: { alignItems: 'center', paddingHorizontal: 32, paddingTop: 4 },
+  displayName: { color: TEXT_PRIMARY, fontSize: 24, fontWeight: '700', textAlign: 'center', marginTop: 14 },
+  about: { color: TEXT_SECONDARY, fontSize: 15, lineHeight: 21, textAlign: 'center', marginTop: 4 },
+  stats: { flexDirection: 'row', marginHorizontal: 20, marginTop: 20 },
+  statCell: { flex: 1, alignItems: 'center', gap: 2 },
+  statValue: { color: TEXT_PRIMARY, fontSize: 20, fontWeight: '700' },
+  statLabel: { color: TEXT_SECONDARY, fontSize: 13 },
+
+  btn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    minHeight: 46, borderRadius: 14, marginHorizontal: 20, marginTop: 20,
   },
-  criesTitle: {
-    color: TEXT_TERTIARY, fontSize: 11,
-    letterSpacing: 1, textTransform: 'uppercase',
+  btnFollowTxt: { color: '#0d1117', fontSize: 15, fontWeight: '700' },
+  btnQuiet: { backgroundColor: '#111827', borderWidth: 1, borderColor: '#1f2937' },
+  btnQuietTxt: { color: TEXT_PRIMARY, fontSize: 15, fontWeight: '600' },
+
+  switch: {
+    flexDirection: 'row', marginHorizontal: 20, marginTop: 20, padding: 3,
+    backgroundColor: '#111827', borderRadius: 12, borderWidth: 1, borderColor: '#1f2937',
   },
-  criesCount: { color: TEXT_TERTIARY, fontSize: 13, fontVariant: ['tabular-nums'] },
-  cryRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
+  switchBtn: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
+    minHeight: 38, borderRadius: 9,
+  },
+  switchOn: { backgroundColor: '#1f2937' },
+  switchTxt: { color: TEXT_SECONDARY, fontSize: 15, fontWeight: '600' },
+
+  month: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline',
+    marginHorizontal: 20, marginTop: 24, marginBottom: 2,
+  },
+  monthTitle: { color: TEXT_PRIMARY, fontSize: 17, fontWeight: '700' },
+  monthCount: { color: TEXT_TERTIARY, fontSize: 13 },
+  row: {
+    flexDirection: 'row', alignItems: 'center', gap: 14,
     marginHorizontal: 20, paddingVertical: 12,
     borderBottomWidth: 1, borderBottomColor: '#1f2937',
   },
-  cryDot: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  cryEmotion: { fontSize: 15, fontWeight: '600' },
-  cryNote: { color: TEXT_SECONDARY, fontSize: 13 },
-  cryTime: { color: TEXT_TERTIARY, fontSize: 11, fontVariant: ['tabular-nums'] },
-  moreBtn: { alignItems: 'center', paddingVertical: 16, marginTop: 4 },
+  rowBody: { flex: 1, gap: 3 },
+  rowTop: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 10 },
+  rowLabel: { fontSize: 15, fontWeight: '600' },
+  rowWhen: { color: TEXT_TERTIARY, fontSize: 13 },
+  rowNote: { color: TEXT_SECONDARY, fontSize: 13 },
+  chevron: { color: TEXT_TERTIARY, fontSize: 20 },
+  more: { minHeight: 46, alignItems: 'center', justifyContent: 'center' },
   moreTxt: { fontSize: 15, fontWeight: '600' },
 
-  privateBox: { alignItems: 'center', paddingVertical: 32, gap: 8, marginHorizontal: 20 },
-  privateEmoji: { opacity: 0.4 },
-  privateTxt: { color: TEXT_TERTIARY, fontSize: 15 },
-
+  shut: { alignItems: 'center', paddingVertical: 44, paddingHorizontal: 32, gap: 10 },
+  shutTxt: { color: TEXT_SECONDARY, fontSize: 15, textAlign: 'center' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
-  emptyEmoji: { opacity: 0.4 },
+  emptyIcon: { opacity: 0.5 },
   emptyTxt: { color: TEXT_SECONDARY, fontSize: 17 },
+  retry: { marginTop: 10, borderRadius: 14, paddingVertical: 11, paddingHorizontal: 24 },
+  retryTxt: { color: '#0d1117', fontSize: 15, fontWeight: '700' },
 });

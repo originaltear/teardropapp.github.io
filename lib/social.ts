@@ -5,6 +5,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
 import { pushMoment } from './push-ask';
+import type { ProfileCry } from './profile-cries';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -399,32 +400,24 @@ export async function getCry(cryId: string): Promise<SocialCry | null> {
   return enriched[0] ?? null;
 }
 
-export const USER_CRIES_PAGE = 30;
-
 /**
- * A page of someone's cries, newest first; pass the oldest one seen to get the
- * next page. Ordered by time and then id, so two cries logged for the same
- * moment (a picked time has no seconds) never fall between two pages.
+ * Every cry of theirs you are allowed to see, newest first, with just what the
+ * profile draws. Throws when they could not be fetched.
  */
-export async function getUserCries(
-  userId: string,
-  before?: { created_at: string; id: string },
-): Promise<SocialCry[]> {
-  const { data: { session } } = await supabase.auth.getSession();
-  let query = supabase
-    .from('cries').select(CRY_SELECT)
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false })
-    .order('id', { ascending: false })
-    .limit(USER_CRIES_PAGE);
-  if (before) {
-    query = query.or(
-      `created_at.lt."${before.created_at}",and(created_at.eq."${before.created_at}",id.lt.${before.id})`,
-    );
+export async function getProfileCries(userId: string): Promise<ProfileCry[]> {
+  const PAGE = 1000;   // the most the server answers with at once
+  const all: ProfileCry[] = [];
+  for (;;) {
+    const page = must(await supabase
+      .from('cries')
+      .select('id, created_at, emotion, intensity, note, latitude, longitude, country, country_code')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(all.length, all.length + PAGE - 1));
+    all.push(...page);
+    if (page.length < PAGE) return all;
   }
-  const { data: cries, error } = await query;
-  if (error || !cries) return [];
-  return enrichCries(cries, session?.user.id ?? '');
 }
 
 // ─── Block / unblock ──────────────────────────────────────────────────────────

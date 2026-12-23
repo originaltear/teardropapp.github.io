@@ -187,6 +187,11 @@ export const UI_ICONS: Record<string, UiShape[]> = {
     { r: [3, 3, 18, 18, 2] },
     { d: 'm16 9-5.5 5.5L8 12' },
   ],
+  share: [
+    { d: 'M12 2v13' },
+    { d: 'm16 6-4-4-4 4' },
+    { d: 'M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8' },
+  ],
   logOut: [
     { d: 'm16 17 5-5-5-5' },
     { d: 'M21 12H9' },

@@ -52,3 +52,12 @@ export async function inviteAFriend(): Promise<void> {
     // Sheet dismissed, or the platform refused to open it. Nothing to say.
   }
 }
+
+/** Someone's profile, for a friend who may not have the app yet. */
+export async function shareProfile(username: string): Promise<void> {
+  try {
+    await Share.share({ message: `Find @${username} on Teardrop.\n\n${SITE_URL}` });
+  } catch {
+    // Dismissed, or it would not open.
+  }
+}

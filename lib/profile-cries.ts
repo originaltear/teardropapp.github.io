@@ -1,0 +1,81 @@
+/** How someone's cries are laid out on their profile. No screen code here, so it can be tested. */
+import { DATE_LOCALE, localDayKey } from './format';
+
+/** The little a profile needs about each cry. */
+export interface ProfileCry {
+  id: string;
+  created_at: string;
+  emotion: string;
+  intensity: number;
+  note: string | null;
+  latitude: number;
+  longitude: number;
+  country: string | null;
+  country_code: string | null;
+}
+
+export interface CryMonth {
+  /** "2026-11" */
+  key: string;
+  /** "November", with the year when it is not this one. */
+  title: string;
+  /** Just "November", for "Show all 20 in November". */
+  name: string;
+  cries: ProfileCry[];
+}
+
+/** Newest month first, in the reader's own time zone. Expects newest cry first. */
+export function groupByMonth(cries: ProfileCry[], now = new Date()): CryMonth[] {
+  const months: CryMonth[] = [];
+  for (const cry of cries) {
+    const at = new Date(cry.created_at);
+    const key = localDayKey(at).slice(0, 7);
+    let month = months[months.length - 1];
+    if (month?.key !== key) {
+      const name = at.toLocaleDateString(DATE_LOCALE, { month: 'long' });
+      month = {
+        key, name, cries: [],
+        title: at.getFullYear() === now.getFullYear() ? name : `${name} ${at.getFullYear()}`,
+      };
+      months.push(month);
+    }
+    month.cries.push(cry);
+  }
+  return months;
+}
+
+export interface CryDay {
+  key: string;
+  count: number;
+  /** The feeling of that day's strongest cry; null on a day without any. */
+  emotion: string | null;
+}
+
+/** The last 30 days, today last. */
+export function lastThirtyDays(cries: ProfileCry[], now = new Date()): CryDay[] {
+  const byDay = new Map<string, ProfileCry[]>();
+  for (const cry of cries) {
+    const key = localDayKey(cry.created_at);
+    byDay.set(key, [...(byDay.get(key) ?? []), cry]);
+  }
+  return Array.from({ length: 30 }, (_, i) => {
+    // Counted in dates, not in 24 hours, so the clock change never skips a day.
+    const key = localDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (29 - i), 12));
+    const that = byDay.get(key) ?? [];
+    const strongest = that.reduce<ProfileCry | null>((top, c) => (!top || c.intensity > top.intensity ? c : top), null);
+    return { key, count: that.length, emotion: strongest?.emotion ?? null };
+  });
+}
+
+/** A map view that holds every cry, with some room around them. */
+export function regionFor(cries: Pick<ProfileCry, 'latitude' | 'longitude'>[]) {
+  const lats = cries.map(c => c.latitude), lngs = cries.map(c => c.longitude);
+  const [south, north] = [Math.min(...lats), Math.max(...lats)];
+  const [west, east] = [Math.min(...lngs), Math.max(...lngs)];
+  return {
+    latitude: (south + north) / 2,
+    longitude: (west + east) / 2,
+    latitudeDelta: Math.min(Math.max((north - south) * 1.5, 0.06), 130),
+    longitudeDelta: Math.min(Math.max((east - west) * 1.5, 0.06), 340),
+  };
+}

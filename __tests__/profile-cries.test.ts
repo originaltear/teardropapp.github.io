@@ -1,0 +1,47 @@
+import { groupByMonth, lastThirtyDays, regionFor, type ProfileCry } from '../lib/profile-cries';
+import { localDayKey } from '../lib/format';
+
+let n = 0;
+const cry = (at: Date, over: Partial<ProfileCry> = {}): ProfileCry => ({
+  id: String(n++), created_at: at.toISOString(), emotion: 'relief', intensity: 3, note: null,
+  latitude: 55.6, longitude: 12.5, country: 'Denmark', country_code: 'DK', ...over,
+});
+const now = new Date(2026, 11, 23, 18);
+
+test('months are split where the reader is, newest first', () => {
+  const months = groupByMonth([
+    cry(new Date(2026, 11, 1, 0, 30)), cry(new Date(2026, 10, 30, 23, 30)), cry(new Date(2026, 10, 2)),
+    cry(new Date(2025, 10, 2)),
+  ], now);
+  expect(months.map(m => [m.title, m.name, m.cries.length])).toEqual([
+    ['December', 'December', 1], ['November', 'November', 2], ['November 2025', 'November', 1],
+  ]);
+  expect(groupByMonth([], now)).toEqual([]);
+});
+
+test('thirty days, today last, coloured by the strongest cry', () => {
+  const days = lastThirtyDays([
+    cry(new Date(2026, 11, 23, 9), { emotion: 'joy', intensity: 2 }),
+    cry(new Date(2026, 11, 23, 8), { emotion: 'anxiety', intensity: 5 }),
+    cry(new Date(2026, 10, 24, 1)),    // day 1 of 30
+    cry(new Date(2026, 10, 23, 23)),   // one day too old
+  ], now);
+  expect(days).toHaveLength(30);
+  expect(days[29]).toEqual({ key: localDayKey(now), count: 2, emotion: 'anxiety' });
+  expect(days[0].count).toBe(1);
+  expect(days.reduce((sum, d) => sum + d.count, 0)).toBe(3);
+});
+
+test('no day is skipped or doubled when the clocks change', () => {
+  for (const end of [new Date(2026, 3, 10, 0, 10), new Date(2026, 10, 10, 23, 50)]) {
+    expect(new Set(lastThirtyDays([], end).map(d => d.key)).size).toBe(30);
+  }
+});
+
+test('the map holds every cry, and one cry is not zoomed in to the doorstep', () => {
+  const one = regionFor([{ latitude: 55, longitude: 12 }]);
+  expect(one).toEqual({ latitude: 55, longitude: 12, latitudeDelta: 0.06, longitudeDelta: 0.06 });
+  const world = regionFor([{ latitude: -80, longitude: -170 }, { latitude: 80, longitude: 170 }]);
+  expect(world.latitudeDelta).toBeLessThanOrEqual(130);
+  expect(world.longitudeDelta).toBeLessThanOrEqual(340);
+});

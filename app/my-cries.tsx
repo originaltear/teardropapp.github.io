@@ -13,7 +13,7 @@ import { loadCries, deleteCry, deleteCries, updateCriesVisibility, Cry } from '.
 import { isQuickLog } from '../lib/quick-log';
 import { TagPills } from '../components/TagPills';
 import {
-  BulkActionsBar, promptBulkVisibility, promptBulkDelete,
+  BulkActionsBar, BulkVisibilitySheet, promptBulkDelete,
   visibilityLabel, type CryVisibility,
 } from '../components/BulkActionsBar';
 import { emotionById } from '../lib/emotions';
@@ -47,8 +47,12 @@ function DetailModal({ cry, onClose, onDelete, onEdit }: {
           text: 'Delete', style: 'destructive', onPress: async () => {
             warning();
             setDeleting(true);
-            await deleteCry(cry.id);
+            const ok = await deleteCry(cry.id);
             setDeleting(false);
+            if (!ok) {
+              Alert.alert('Not deleted', "We couldn't reach Teardrop, so this cry is still there. Try again when you're online.");
+              return;
+            }
             onDelete(cry.id);
             onClose();
           },
@@ -116,8 +120,13 @@ export default function MyCriesScreen() {
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [applying, setApplying] = useState(false);
+  const [visibilityMenu, setVisibilityMenu] = useState(false);
 
-  useFocusEffect(useCallback(() => { loadCries().then(setCries); }, []));
+  // False until the first answer, so an unread list is not called empty.
+  const [loaded, setLoaded] = useState(false);
+  useFocusEffect(useCallback(() => {
+    loadCries().then(c => { setCries(c); setLoaded(true); });
+  }, []));
 
   const quickCount = useMemo(() => cries.filter(isQuickLog).length, [cries]);
 
@@ -286,7 +295,10 @@ export default function MyCriesScreen() {
         }}
         ItemSeparatorComponent={() => <View style={s.sep} />}
         contentContainerStyle={cries.length === 0 ? s.emptyWrap : undefined}
-        ListEmptyComponent={
+        ListEmptyComponent={!loaded ? (
+          // Not "No cries yet": we do not know that before the answer is in.
+          <View style={s.empty}><ActivityIndicator color="#6fe0e6" /></View>
+        ) : (
           <View style={s.empty}>
             <View style={{ opacity: 0.3 }}>
               {filter === 'quick'
@@ -300,7 +312,7 @@ export default function MyCriesScreen() {
                 : 'Go to the Map tab and tap + to log your first cry.'}
             </Text>
           </View>
-        }
+        )}
       />
 
       {/* Bulk action bar — visibility + delete for everything selected */}
@@ -308,10 +320,16 @@ export default function MyCriesScreen() {
         <BulkActionsBar
           count={selectedIds.size}
           applying={applying}
-          onChangeVisibility={() => promptBulkVisibility(selectedIds.size, applyBulkVisibility)}
+          onChangeVisibility={() => setVisibilityMenu(true)}
           onDelete={() => promptBulkDelete(selectedIds.size, applyBulkDelete)}
         />
       )}
+      <BulkVisibilitySheet
+        visible={visibilityMenu}
+        count={selectedIds.size}
+        onPick={applyBulkVisibility}
+        onClose={() => setVisibilityMenu(false)}
+      />
 
       {selected && (
         <DetailModal

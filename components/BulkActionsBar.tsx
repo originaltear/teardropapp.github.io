@@ -1,37 +1,43 @@
 /**
  * Bulk-edit action bar + prompts, shared by My Cries and the feed's Mine tab.
  * The screens own the selection state and the post-apply list updates; this
- * module owns the bar UI and the two confirmation dialogs.
+ * module owns the bar UI, the visibility menu and the delete confirmation.
  */
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Alert } from 'react-native';
 import type { Cry } from '../lib/storage';
 import { UiIcon } from './UiIcon';
+import { ActionSheet } from './ActionSheet';
 
 export type CryVisibility = NonNullable<Cry['visibility']>;
 
-export const CRY_VISIBILITY_OPTIONS: { value: CryVisibility; label: string }[] = [
-  { value: 'everyone',      label: '🌍 Everyone' },
-  { value: 'followers',     label: '👥 Friends' },
-  { value: 'close_friends', label: '🔒 Close friends' },
-  { value: 'only_me',       label: '🫥 Only me' },
+export const CRY_VISIBILITY_OPTIONS: { value: CryVisibility; icon: string; label: string; hint: string }[] = [
+  { value: 'everyone',      icon: 'globe',  label: 'Everyone',      hint: 'Anyone on Teardrop' },
+  { value: 'followers',     icon: 'users',  label: 'Friends',       hint: 'People who follow you' },
+  { value: 'close_friends', icon: 'lock',   label: 'Close friends', hint: 'Only the ones you picked' },
+  { value: 'only_me',       icon: 'eyeOff', label: 'Only me',       hint: 'Private, nobody else sees it' },
 ];
 
 export function visibilityLabel(v: CryVisibility): string {
   return CRY_VISIBILITY_OPTIONS.find(o => o.value === v)?.label ?? v;
 }
 
-/** "Who can see these cries?" picker → onPick with the chosen level. */
-export function promptBulkVisibility(count: number, onPick: (v: CryVisibility) => void) {
-  Alert.alert(
-    'Who can see these cries?',
-    `${count} ${count === 1 ? 'cry' : 'cries'} selected`,
-    [
-      ...CRY_VISIBILITY_OPTIONS.map(opt => ({
-        text: opt.label,
-        onPress: () => onPick(opt.value),
-      })),
-      { text: 'Cancel', style: 'cancel' as const },
-    ],
+/** "Who can see these cries?" menu → onPick with the chosen level. */
+export function BulkVisibilitySheet({ visible, count, onPick, onClose }: {
+  visible: boolean;
+  count: number;
+  onPick: (v: CryVisibility) => void;
+  onClose: () => void;
+}) {
+  return (
+    <ActionSheet
+      visible={visible}
+      onClose={onClose}
+      title={count === 1 ? 'Who can see this cry?' : 'Who can see these cries?'}
+      subtitle={`${count} ${count === 1 ? 'cry' : 'cries'} selected`}
+      actions={CRY_VISIBILITY_OPTIONS.map(o => ({
+        icon: o.icon, label: o.label, hint: o.hint, onPress: () => onPick(o.value),
+      }))}
+    />
   );
 }
 

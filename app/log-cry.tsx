@@ -18,11 +18,12 @@ import {
 import { EMOTIONS } from '../lib/emotions';
 import { EmotionIcon, Tear } from '../components/EmotionIcon';
 import { UiIcon } from '../components/UiIcon';
+import { ActionSheet } from '../components/ActionSheet';
 import { saveCry, updateCry, loadCries, getOwnCry, generateCryId, Cry } from '../lib/storage';
 import { PRESET_TAGS, MAX_TAGS, MAX_TAG_LEN, normalizeTag } from '../lib/tags';
 import { clockTime, DATE_LOCALE } from '../lib/format';
 import { reverseCountry } from '../lib/geo';
-import { getDefaultCryVisibility, getCloseFriends } from '../lib/social';
+import { getDefaultCryVisibility, rememberedCryVisibility, getCloseFriends } from '../lib/social';
 import { checkAndSaveAchievements } from '../lib/achievements';
 import { useAchievementToast } from '../components/AchievementToastProvider';
 import { useAuth } from '../lib/auth';
@@ -108,7 +109,7 @@ export default function LogCryScreen() {
   const [picker, setPicker] = useState<'date' | 'time' | null>(null);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
-  const [visibility, setVisibility] = useState<Visibility>('followers');
+  const [visibility, setVisibility] = useState<Visibility>('only_me');
   const [tags, setTags] = useState<string[]>([]);
   // Tags are the least used field in the app: one cry in ten carries one.
   // Folded away rather than removed, because the people who do use them use
@@ -124,11 +125,16 @@ export default function LogCryScreen() {
   // visibility is picked. null = still loading.
   const [closeFriendCount, setCloseFriendCount] = useState<number | null>(null);
 
+  const pickedVisibility = useRef(false);
+
   // Load user's default visibility from profile (create mode only — an edit
   // must keep the cry's own visibility)
   useEffect(() => {
     if (isEdit) return;
-    getDefaultCryVisibility().then(setVisibility);
+    // It can take seconds on a bad connection, and must not undo a choice made
+    // in the meantime.
+    const apply = (v: Visibility) => { if (!pickedVisibility.current) setVisibility(v); };
+    rememberedCryVisibility().then(v => { apply(v); return getDefaultCryVisibility(); }).then(apply);
   }, [isEdit]);
 
   // Edit mode: prefill every field from the existing cry
@@ -222,6 +228,7 @@ export default function LogCryScreen() {
 
   // ── Photo state ──
   const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [photoMenu, setPhotoMenu] = useState(false);
 
   // ── Audio state ──
   // expo-audio hooks manage the native recorder/player lifecycle — both are
@@ -308,14 +315,6 @@ export default function LogCryScreen() {
       });
       if (!res.canceled) setPhotoUri(res.assets[0].uri);
     }
-  }
-
-  function handleAddPhoto() {
-    Alert.alert('Add Photo', undefined, [
-      { text: '📷  Take Photo', onPress: () => pickFromSource('camera') },
-      { text: '🖼  Choose from Library', onPress: () => pickFromSource('library') },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
   }
 
   // ── Audio helpers ──
@@ -768,7 +767,7 @@ export default function LogCryScreen() {
               </TouchableOpacity>
             </View>
           ) : (
-            <TouchableOpacity style={styles.photoAdd} onPress={handleAddPhoto} activeOpacity={0.75}>
+            <TouchableOpacity style={styles.photoAdd} onPress={() => setPhotoMenu(true)} activeOpacity={0.75}>
               <UiIcon name="camera" size={26} color="#4a5568" />
               <Text style={styles.photoAddTxt}>Add Photo</Text>
             </TouchableOpacity>
@@ -822,7 +821,7 @@ export default function LogCryScreen() {
                 <TouchableOpacity
                   key={opt.value}
                   style={[styles.visibilityBtn, selected && { borderColor: accent, backgroundColor: accent + '10' }]}
-                  onPress={() => setVisibility(opt.value)}
+                  onPress={() => { pickedVisibility.current = true; setVisibility(opt.value); }}
                   activeOpacity={0.75}
                 >
                   <UiIcon name={opt.icon} size={20} color={selected ? accent : '#4a5568'} />
@@ -878,6 +877,15 @@ export default function LogCryScreen() {
           </PressableScale>
         </View>
       </KeyboardAvoidingView>
+      <ActionSheet
+        visible={photoMenu}
+        onClose={() => setPhotoMenu(false)}
+        title="Add a photo"
+        actions={[
+          { icon: 'camera', label: 'Take a photo', onPress: () => pickFromSource('camera') },
+          { icon: 'image', label: 'Choose from library', onPress: () => pickFromSource('library') },
+        ]}
+      />
     </SafeAreaView>
   );
 }

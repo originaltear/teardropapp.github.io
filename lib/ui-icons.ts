@@ -22,6 +22,11 @@ export type UiShape =
 export const UI_VIEWBOX = '0 0 24 24';
 
 export const UI_ICONS: Record<string, UiShape[]> = {
+  image: [
+    { r: [3, 3, 18, 18, 2] },
+    { c: [9, 9, 2] },
+    { d: 'm21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21' },
+  ],
   globe: [
     { c: [12, 12, 10] },
     { d: 'M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20' },

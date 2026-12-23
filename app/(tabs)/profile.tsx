@@ -25,6 +25,7 @@ import {
 import { TearProgress } from '../../components/TearProgress';
 import { supabase } from '../../lib/supabase';
 import { UiIcon } from '../../components/UiIcon';
+import { ActionSheet } from '../../components/ActionSheet';
 import { Tear } from '../../components/EmotionIcon';
 import { AchievementIcon } from '../../components/AchievementIcon';
 
@@ -64,6 +65,7 @@ function EditModal({ profile, earnedTears, selectedTears: initTears, onSave, onC
   const [avatarUri, setAvatarUri] = useState(profile.avatarUri);
   const [chosenTears, setChosenTears] = useState<string[]>(initTears);
   const [saving, setSaving] = useState(false);
+  const [photoMenu, setPhotoMenu] = useState(false);
 
   async function pickFromSource(source: 'camera' | 'library') {
     if (source === 'camera') {
@@ -77,16 +79,6 @@ function EditModal({ profile, earnedTears, selectedTears: initTears, onSave, onC
       const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: 'images', quality: 0.8, allowsEditing: true, aspect: [1, 1] });
       if (!res.canceled) setAvatarUri(res.assets[0].uri);
     }
-  }
-
-  function handleChangePhoto() {
-    const options: { text: string; onPress?: () => void; style?: 'cancel' | 'destructive' }[] = [
-      { text: '📷  Take Photo', onPress: () => pickFromSource('camera') },
-      { text: '🖼  Choose from Library', onPress: () => pickFromSource('library') },
-    ];
-    if (avatarUri) options.push({ text: 'Use Default (Teardrop)', onPress: () => setAvatarUri(undefined), style: 'destructive' });
-    options.push({ text: 'Cancel', style: 'cancel' });
-    Alert.alert('Change Profile Photo', undefined, options);
   }
 
   return (
@@ -136,7 +128,7 @@ function EditModal({ profile, earnedTears, selectedTears: initTears, onSave, onC
             {/* Avatar */}
             <View style={{ alignItems: 'center', gap: 12, marginBottom: 8 }}>
               <Avatar uri={avatarUri} size={88} />
-              <TouchableOpacity style={ls.changePhotoBtn} onPress={handleChangePhoto} activeOpacity={0.8}>
+              <TouchableOpacity style={ls.changePhotoBtn} onPress={() => setPhotoMenu(true)} activeOpacity={0.8}>
                 <Text style={ls.changePhotoTxt}>Change Photo</Text>
               </TouchableOpacity>
             </View>
@@ -200,6 +192,16 @@ function EditModal({ profile, earnedTears, selectedTears: initTears, onSave, onC
         </SafeAreaView>
       </KeyboardAvoidingView>
       </View>
+      <ActionSheet
+        visible={photoMenu}
+        onClose={() => setPhotoMenu(false)}
+        title="Profile photo"
+        actions={[
+          { icon: 'camera', label: 'Take a photo', onPress: () => pickFromSource('camera') },
+          { icon: 'image', label: 'Choose from library', onPress: () => pickFromSource('library') },
+          ...(avatarUri ? [{ icon: 'trash', label: 'Remove photo', destructive: true, onPress: () => setAvatarUri(undefined) }] : []),
+        ]}
+      />
     </Modal>
   );
 }
@@ -236,14 +238,16 @@ export default function ProfileScreen() {
       return;
     }
 
-    loadProfile().then(setProfile);
+    // Keep what is on screen when it cannot be fetched again.
+    loadProfile().then(p => setProfile(prev => (p.unknown ? { ...prev, unknown: true } : p)));
     isWrappedEnabled().then(setWrappedOn).catch(() => {});
 
     if (session) {
       getProfileStats(session.user.id).then(setStats);
 
       supabase.from('profiles').select('username, selected_tears').eq('id', session.user.id).single()
-        .then(({ data }) => {
+        .then(({ data, error }) => {
+          if (error) { setProfile(p => ({ ...p, unknown: true })); return; }
           setUsername(data?.username ?? null);
           setSelectedTearsState(data?.selected_tears ?? []);
         });
@@ -267,6 +271,16 @@ export default function ProfileScreen() {
       );
     }
   }, [session]));
+
+  // Editing starts from what is on screen, so without the real profile a save
+  // would replace the person's name, bio and photo with blanks.
+  function openEdit() {
+    if (profile.unknown) {
+      Alert.alert("You're offline", 'Connect to the internet to edit your profile.');
+      return;
+    }
+    setEditOpen(true);
+  }
 
   async function handleSave(updated: Profile, newTears: string[]) {
     await saveProfile(updated);
@@ -299,7 +313,7 @@ export default function ProfileScreen() {
           <TouchableOpacity onPress={() => router.push('/calendar')} style={styles.editBtn} accessibilityRole="button" accessibilityLabel="Calendar">
             <UiIcon name="calendar" size={19} color="#6fe0e6" />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => setEditOpen(true)} style={styles.editBtn}>
+          <TouchableOpacity onPress={openEdit} style={styles.editBtn}>
             <Text style={styles.editTxt}>Edit</Text>
           </TouchableOpacity>
         </View>
@@ -308,7 +322,7 @@ export default function ProfileScreen() {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* Avatar + name */}
         <View style={styles.avatarSection}>
-          <TouchableOpacity onPress={() => setEditOpen(true)}>
+          <TouchableOpacity onPress={openEdit}>
             <Avatar uri={profile.avatarUri} size={88} />
           </TouchableOpacity>
           <Text style={styles.displayName}>{profile.displayName}</Text>
@@ -320,7 +334,7 @@ export default function ProfileScreen() {
           )}
           {profile.bio
             ? <Text style={styles.bio}>{profile.bio}</Text>
-            : <TouchableOpacity onPress={() => setEditOpen(true)}>
+            : <TouchableOpacity onPress={openEdit}>
                 <Text style={styles.bioPlaceholder}>Add a bio…</Text>
               </TouchableOpacity>
           }

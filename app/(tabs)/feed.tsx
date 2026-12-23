@@ -26,7 +26,7 @@ import { maybeShowFeedInterstitial } from '../../lib/ads';
 import { inviteAFriend } from '../../lib/invite';
 import { updateCriesVisibility, deleteCries } from '../../lib/storage';
 import {
-  BulkActionsBar, promptBulkVisibility, promptBulkDelete,
+  BulkActionsBar, BulkVisibilitySheet, promptBulkDelete,
   visibilityLabel, type CryVisibility,
 } from '../../components/BulkActionsBar';
 import { success, warning } from '../../lib/haptics';
@@ -188,6 +188,8 @@ export default function FeedScreen() {
   const [authGate, setAuthGate] = useState(false);
   const [tab, setTab] = useState<FeedTab>('following');
   const [loading, setLoading] = useState(false);
+  /** The last try did not get through. Only shown when there is nothing else to show. */
+  const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [endReached, setEndReached] = useState(false);
@@ -199,6 +201,7 @@ export default function FeedScreen() {
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [applying, setApplying] = useState(false);
+  const [visibilityMenu, setVisibilityMenu] = useState(false);
 
   async function loadFeed(isRefresh = false) {
     if (!session) return;
@@ -213,11 +216,13 @@ export default function FeedScreen() {
       if (cacheGeneration.current !== generation) return; // another account now
       feedCache.current[requested] = feed;
       if (currentTab.current !== requested) return; // the user has moved on
+      setFailed(false);
       setAllCries(feed);
       setEndReached(feed.length < FEED_PAGE_SIZE);
       prefetchOtherTab(requested);
     } catch (e) {
       console.warn('[feed] loadFeed failed:', e);
+      if (currentTab.current === requested) setFailed(true);
     } finally {
       if (currentTab.current === requested) {
         isRefresh ? setRefreshing(false) : setLoading(false);
@@ -583,7 +588,25 @@ export default function FeedScreen() {
               colors={[accent]}
             />
           }
-          ListEmptyComponent={
+          ListEmptyComponent={session && failed && allCries.length === 0 ? (
+            <View style={styles.empty}>
+              <View style={{ opacity: 0.4 }}>
+                <Tear size={52} filled={false} color="#94a3b8" />
+              </View>
+              <Text style={styles.offlineTitle}>Can't reach Teardrop</Text>
+              <Text style={styles.offlineSub}>
+                Check your connection. You can still log cries, they are sent when you're back online.
+              </Text>
+              <TouchableOpacity
+                style={[styles.emptyBtn, { backgroundColor: accent }]}
+                onPress={() => loadFeed()}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+              >
+                <Text style={styles.emptyBtnTxt}>Try again</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
             <View style={styles.empty}>
               <View style={{ opacity: 0.4 }}>
                 <Tear size={52} filled={false} color="#4a5568" />
@@ -631,7 +654,7 @@ export default function FeedScreen() {
                 </TouchableOpacity>
               )}
             </View>
-          }
+          )}
         />
       )}
 
@@ -640,10 +663,16 @@ export default function FeedScreen() {
         <BulkActionsBar
           count={selectedIds.size}
           applying={applying}
-          onChangeVisibility={() => promptBulkVisibility(selectedIds.size, applyBulkVisibility)}
+          onChangeVisibility={() => setVisibilityMenu(true)}
           onDelete={() => promptBulkDelete(selectedIds.size, applyBulkDelete)}
         />
       )}
+      <BulkVisibilitySheet
+        visible={visibilityMenu}
+        count={selectedIds.size}
+        onPick={applyBulkVisibility}
+        onClose={() => setVisibilityMenu(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -708,6 +737,8 @@ const styles = StyleSheet.create({
   emptyContainer: { flexGrow: 1, justifyContent: 'center' },
   empty: { alignItems: 'center', gap: 10, paddingHorizontal: 40 },
   emptyEmoji: { fontSize: 48, opacity: 0.4 },
+  offlineTitle: { color: '#e2e8f0', fontSize: 17, fontWeight: '600' },
+  offlineSub: { color: '#94a3b8', fontSize: 15, textAlign: 'center', lineHeight: 21 },
   emptyTitle: { color: '#4a5568', fontSize: 17, fontWeight: '600' },
   emptySub: { color: '#374151', fontSize: 13, textAlign: 'center', lineHeight: 20 },
   emptyBtn: {

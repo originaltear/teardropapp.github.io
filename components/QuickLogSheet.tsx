@@ -18,7 +18,7 @@ import { useRouter } from 'expo-router';
 import { EMOTIONS, QUICK_EMOTION } from '../lib/emotions';
 import { scheduleQuickFollowup } from '../lib/quick-log';
 import { saveCry, loadCries, generateCryId, Cry } from '../lib/storage';
-import { getDefaultCryVisibility } from '../lib/social';
+import { getDefaultCryVisibility, rememberedCryVisibility } from '../lib/social';
 import { reverseCountry } from '../lib/geo';
 import { checkAndSaveAchievements } from '../lib/achievements';
 import { useAchievementToast } from './AchievementToastProvider';
@@ -43,10 +43,12 @@ export function QuickLogSheet({ visible, coords, onClose, onLogged }: {
   const [savingId, setSavingId] = useState<string | null>(null);
 
   // Default visibility mirrors the full log screen (profile setting)
-  const visibilityRef = useRef<Cry['visibility']>('followers');
+  const visibilityRef = useRef<Cry['visibility']>('only_me');
   useEffect(() => {
     if (!visible) return;
-    getDefaultCryVisibility().then(v => { visibilityRef.current = v; });
+    rememberedCryVisibility()
+      .then(v => { visibilityRef.current = v; return getDefaultCryVisibility(); })
+      .then(v => { visibilityRef.current = v; });
   }, [visible]);
 
   async function quickLog(emotionId: string) {

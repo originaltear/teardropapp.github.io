@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  saveCry, loadCries, syncLocalToSupabase, updateCry, deleteCry, getOwnCry, getWaitingMedia,
+  saveCry, loadCries, syncLocalToSupabase, updateCry, deleteCry, getOwnCry, getWaitingMedia, clearCriesCache,
 } from '../lib/storage';
 import { uploadLocalFile, findLocalFile } from '../lib/upload';
 import { supabase } from '../lib/supabase';
@@ -39,9 +39,11 @@ function server(fail: (call: number) => boolean = () => false) {
   /** Collects .eq() filters until the query is awaited or asked for its rows. */
   const query = (run: (match: any[]) => any) => {
     const where: [string, any][] = [];
-    const done = async () => run(rows.filter(r => where.every(([k, v]) => r[k] === v)));
+    const ins: [string, any[]][] = [];
+    const done = async () => run(rows.filter(r => where.every(([k, v]) => r[k] === v) && ins.every(([k, vs]) => vs.includes(r[k]))));
     const q: any = {
       eq: (k: string, v: any) => { where.push([k, v]); return q; },
+      in: (k: string, vs: any[]) => { ins.push([k, vs]); return q; },
       select: () => q,
       order: done,
       maybeSingle: async () => ({ data: (await done()).data[0] ?? null, error: null }),
@@ -278,4 +280,82 @@ test('an edit to a cry still waiting to be sent goes with it', async () => {
   expect(await queue()).toHaveLength(1);
   await syncLocalToSupabase('me');
   expect(rows[0].note).toBe('new');
+});
+
+describe('without a connection', () => {
+  const noAnswer = () => from.mockImplementation(() => {
+    const q: any = { select: () => q, eq: () => q, order: async () => ({ data: null, error: { message: 'offline' } }) };
+    return { ...q, insert: async () => ({ error: { message: 'offline' } }), upsert: async () => ({ error: { message: 'offline' } }) };
+  });
+
+  test('cries seen before are still there, together with a new one', async () => {
+    server();
+    const old = cryAt(2026, 5, 1), fresh = cryAt(2026, 5, 2);
+    await saveCry(old);
+    await loadCries();
+    noAnswer();
+    await saveCry(fresh);
+    expect((await loadCries()).map(c => c.id)).toEqual([fresh.id, old.id]);
+  });
+
+  test('also when the login has expired and cannot be renewed', async () => {
+    server();
+    const old = cryAt(2026, 5, 1);
+    await saveCry(old);
+    await loadCries();
+    session.mockResolvedValue({ data: { session: null }, error: { message: 'offline' } });
+    expect((await loadCries()).map(c => c.id)).toEqual([old.id]);
+  });
+
+  test('another account or a guest never sees them', async () => {
+    server();
+    await saveCry(cryAt(2026, 5, 1));
+    await loadCries();
+    noAnswer();
+    session.mockResolvedValue({ data: { session: { user: { id: 'someone-else' } } }, error: null });
+    expect(await loadCries()).toEqual([]);
+    session.mockResolvedValue({ data: { session: null }, error: null });
+    expect(await loadCries()).toEqual([]);
+  });
+
+  test('deleting fails honestly, and the cry stays', async () => {
+    server();
+    const old = cryAt(2026, 5, 1);
+    await saveCry(old);
+    await loadCries();
+    server(() => true);
+    from.mockImplementation(() => {
+      const q: any = { eq: () => q, in: () => q, then: (ok: any) => ok({ error: { message: 'offline' } }) };
+      return { delete: () => q, select: () => ({ eq: () => ({ order: async () => ({ data: null, error: {} }) }) }) };
+    });
+    expect(await deleteCry(old.id)).toBe(false);
+    expect((await loadCries()).map(c => c.id)).toEqual([old.id]);
+  });
+
+  test('a cry that was never sent can be deleted', async () => {
+    noAnswer();
+    const c = cryAt(2026, 5, 1);
+    await saveCry(c);
+    from.mockImplementation(() => {
+      const q: any = { eq: () => q, in: () => q, then: (ok: any) => ok({ error: { message: 'offline' } }) };
+      return { delete: () => q };
+    });
+    expect(await deleteCry(c.id)).toBe(true);
+    expect(await queue()).toEqual([]);
+  });
+
+  test('they are gone after signing out', async () => {
+    server();
+    await saveCry(cryAt(2026, 5, 1));
+    await loadCries();
+    await clearCriesCache();
+    noAnswer();
+    expect(await loadCries()).toEqual([]);
+  });
+});
+
+test('a cry with no visibility is private', async () => {
+  const rows = server();
+  await saveCry(cryAt(2026, 5, 1, 12, 0, { visibility: undefined }));
+  expect(rows[0].visibility).toBe('only_me');
 });

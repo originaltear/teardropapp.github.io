@@ -6,6 +6,11 @@ import { cancelQuickFollowup } from './quick-log';
 
 const LOCAL_KEY = 'teardrop_cries';
 
+/** The account's own cries as last seen, so they do not vanish without a connection. */
+const CACHE_KEY = 'teardrop_cries_seen';
+/** Android refuses to read back a value over about 2 MB. */
+const CACHE_MAX = 500;
+
 /**
  * Cry photos / voice notes live in this public-read bucket under
  * `{userId}/{cryId}/...`. Public read mirrors the avatars bucket: the file URL
@@ -209,7 +214,7 @@ function toRow(cry: Cry, userId: string) {
     audio_uri:  isLocalUri(cry.audioUri) ? null : cry.audioUri ?? null,
     country:      cry.country     ?? null,
     country_code: cry.countryCode ?? null,
-    visibility: cry.visibility ?? 'everyone',
+    visibility: cry.visibility ?? 'only_me',   // unknown is private
     tags:       cry.tags       ?? [],
   };
 }
@@ -245,8 +250,29 @@ export async function saveCry(cry: Cry): Promise<void> {
   await settle(synced, session.user.id);
 }
 
+export function clearCriesCache(): Promise<void> {
+  return AsyncStorage.removeItem(CACHE_KEY).catch(() => {});
+}
+
+async function uncache(ids: string[]): Promise<void> {
+  const seen = await cachedCries();
+  if (!seen) return;
+  const gone = new Set(ids);
+  await AsyncStorage.setItem(CACHE_KEY, JSON.stringify({
+    ...seen, cries: seen.cries.filter(c => !gone.has(c.id)),
+  })).catch(() => {});
+}
+
+async function cachedCries(): Promise<{ userId: string; cries: Cry[] } | null> {
+  try {
+    return JSON.parse((await AsyncStorage.getItem(CACHE_KEY)) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
 export async function loadCries(): Promise<Cry[]> {
-  const { data: sessionData } = await supabase.auth.getSession();
+  const { data: sessionData, error: sessionErr } = await supabase.auth.getSession();
   const session = sessionData?.session;
 
   if (session) {
@@ -261,6 +287,10 @@ export async function loadCries(): Promise<Cry[]> {
       // Merge in local cries the server doesn't have yet (offline saves waiting
       // for sync + legacy device-only entries) so nothing ever disappears.
       const local = await localLoad();
+      AsyncStorage.setItem(CACHE_KEY, JSON.stringify({
+        userId: session.user.id, cries: data.slice(0, CACHE_MAX).map(fromRow),
+      })).catch(() => { /* only a convenience */ });
+
       const server = data.map(r => withWaitingMedia(fromRow(r), local, session.user.id));
       const serverIds = new Set(server.map(c => c.id));
       const pending = notSent(local).filter(c => !serverIds.has(c.id));
@@ -273,11 +303,22 @@ export async function loadCries(): Promise<Cry[]> {
     }
   }
 
-  // Guest or offline → local. An entry that only carries files belongs to one
-  // account, so it is never shown to a guest or to someone else.
-  return (await localLoad())
-    .filter(c => !c.mediaOwner || c.mediaOwner === session?.user.id)
+  // Guest: only what is on this phone. An entry that only carries files belongs
+  // to one account, so it is never shown to a guest or to someone else.
+  const local = await localLoad();
+  if (!session && !sessionErr) return notSent(local);
+
+  // Logged in, but the server did not answer. An expired login that could not
+  // be renewed counts too: it comes back as an error and no session.
+  const seen = await cachedCries();
+  const owner = session?.user.id ?? seen?.userId;
+  const mine = owner && seen?.userId === owner ? seen.cries : [];
+  const ids = new Set(mine.map(c => c.id));
+  const waiting = local
+    .filter(c => !ids.has(c.id) && (!c.mediaOwner || c.mediaOwner === owner))
     .map(({ mediaOwner, ...cry }) => cry);
+  return [...waiting, ...(owner ? mine.map(c => withWaitingMedia(c, local, owner)) : [])]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 // ─── Single-cry fetch (edit screen) ──────────────────────────────────────────
@@ -345,7 +386,7 @@ export async function updateCry(cry: Cry): Promise<void> {
     emotion:    synced.emotion,
     intensity:  synced.intensity,
     note:       synced.note ?? null,
-    visibility: synced.visibility ?? 'everyone',
+    visibility: synced.visibility ?? 'only_me',
     tags:       synced.tags ?? [],
     // The edit screen can move a cry back in time, so this is user data, not a
     // server timestamp — the feed and the year recap both order on it.
@@ -446,14 +487,25 @@ export async function updateCriesVisibility(
  */
 export async function deleteCries(ids: string[]): Promise<boolean> {
   if (ids.length === 0) return true;
-  await localRemove(ids);
+  const forget = async () => { await localRemove(ids); await uncache(ids); };
 
-  const { data: sessionData } = await supabase.auth.getSession();
-  if (!sessionData?.session) return true;           // guest → local only
+  // Cries never sent exist only here, so they can go without a connection. The
+  // rest stay untouched until the server has really deleted them.
+  const unsent = new Set(notSent(await localLoad()).map(c => c.id));
+  const onlyHere = ids.every(id => unsent.has(id));
+  if (onlyHere) await forget();
+
+  const { data: sessionData, error: sessionErr } = await supabase.auth.getSession();
+  if (!sessionData?.session) {
+    // Guest: everything is on this phone. A login that could not be renewed is not a guest.
+    if (sessionErr && !onlyHere) return false;
+    await forget();
+    return true;
+  }
   const userId = sessionData.session.user.id;
 
   const serverIds = ids.filter(isValidUuid);
-  if (serverIds.length === 0) return true;
+  if (serverIds.length === 0) { await forget(); return true; }
 
   const { error } = await supabase
     .from('cries')
@@ -463,8 +515,9 @@ export async function deleteCries(ids: string[]): Promise<boolean> {
 
   if (error) {
     console.warn('[deleteCries] failed:', error.message);
-    return false;
+    return onlyHere;
   }
+  await forget();
 
   // Best-effort: remove uploaded media folders — never blocks the UI.
   (async () => {
@@ -490,40 +543,11 @@ function isValidUuid(id: string): boolean { return UUID_RE.test(id); }
 
 // ─── Delete ───────────────────────────────────────────────────────────────────
 
-export async function deleteCry(id: string): Promise<void> {
-  cancelQuickFollowup(id);
-  // Remove from local storage
-  await localRemove([id]);
-
-  // Remove from Supabase (only if logged in and UUID is valid)
-  const { data: sessionData } = await supabase.auth.getSession();
-  if (!sessionData?.session) return;
-  if (!isValidUuid(id)) return;
-  const userId = sessionData.session.user.id;
-
-  const { error } = await supabase
-    .from('cries')
-    .delete()
-    .eq('id', id)
-    .eq('user_id', userId);
-
-  if (error) {
-    console.warn('[deleteCry] Supabase delete failed:', error.message);
-    return;
-  }
-
-  // Best-effort: clean up uploaded media so deleted cries don't leave
-  // photos/audio behind in Storage. Fire-and-forget — never blocks the UI.
-  (async () => {
-    try {
-      const folder = `${userId}/${id}`;
-      const { data: files } = await supabase.storage.from(MEDIA_BUCKET).list(folder);
-      if (files?.length) {
-        await supabase.storage.from(MEDIA_BUCKET)
-          .remove(files.map(f => `${folder}/${f.name}`));
-      }
-    } catch { /* non-fatal */ }
-  })();
+/** Deletes one cry. False when the server could not be reached; the cry is then still there. */
+export async function deleteCry(id: string): Promise<boolean> {
+  const ok = await deleteCries([id]);
+  if (ok) cancelQuickFollowup(id);
+  return ok;
 }
 
 // ─── Sync local cries to Supabase (login + app start) ────────────────────────

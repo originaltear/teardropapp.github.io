@@ -2,6 +2,7 @@
  * Social layer — friend requests, follows, search, likes, comments.
  * All calls require an active Supabase session.
  */
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
 import { pushMoment } from './push-ask';
 
@@ -266,6 +267,12 @@ const CRY_SELECT = `
   profile:profiles!cries_user_id_fkey(username, display_name, avatar_uri, is_public, selected_tears, allow_comments)
 `;
 
+/** Feeds throw when they cannot be read, so a lost connection never looks like an empty feed. */
+function must<T>({ data, error }: { data: T | null; error: { message: string } | null }): T {
+  if (error || !data) throw new Error(error?.message ?? 'No answer');
+  return data;
+}
+
 // ─── Following feed ───────────────────────────────────────────────────────────
 
 export const FEED_PAGE_SIZE = 30;
@@ -283,8 +290,8 @@ export async function getSocialFeed(before?: string): Promise<SocialCry[]> {
     supabase.from('blocks').select('blocked_id').eq('blocker_id', session.user.id),
   ]);
 
-  const followingIds = (followData.data ?? []).map(f => f.following_id);
-  const blockedIds = new Set((blocksData.data ?? []).map(b => b.blocked_id));
+  const followingIds = must(followData).map(f => f.following_id);
+  const blockedIds = new Set(must(blocksData).map(b => b.blocked_id));
   // Only followed users — own cries shown separately in "Mine" tab
   const allIds = followingIds.filter(id => !blockedIds.has(id));
   if (allIds.length === 0) return [];
@@ -296,8 +303,7 @@ export async function getSocialFeed(before?: string): Promise<SocialCry[]> {
     .limit(FEED_PAGE_SIZE);
   if (before) query = query.lt('created_at', before);
 
-  const { data: cries, error } = await query;
-  if (error || !cries) return [];
+  const cries = must(await query);
   // RLS already enforces visibility + block rules — no client-side is_public filter needed
   return enrichCries(cries, session.user.id);
 }
@@ -314,9 +320,7 @@ export async function getMineFeed(before?: string): Promise<SocialCry[]> {
     .limit(FEED_PAGE_SIZE);
   if (before) query = query.lt('created_at', before);
 
-  const { data: cries, error } = await query;
-  if (error || !cries) return [];
-  return enrichCries(cries, session.user.id);
+  return enrichCries(must(await query), session.user.id);
 }
 
 // ─── Global feed (public profiles) ───────────────────────────────────────────
@@ -325,16 +329,13 @@ export async function getGlobalFeed(): Promise<SocialCry[]> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return [];
 
-  const { data: blocksData } = await supabase
-    .from('blocks').select('blocked_id').eq('blocker_id', session.user.id);
-  const blockedIds = new Set((blocksData ?? []).map(b => b.blocked_id));
+  const blockedIds = new Set(must(await supabase
+    .from('blocks').select('blocked_id').eq('blocker_id', session.user.id)).map(b => b.blocked_id));
 
-  const { data: cries, error } = await supabase
+  const cries = must(await supabase
     .from('cries').select(CRY_SELECT)
     .order('created_at', { ascending: false })
-    .limit(60);
-
-  if (error || !cries) return [];
+    .limit(60));
   // Only public profiles; never show blocked users; own cries always visible
   const visible = cries.filter(c =>
     !blockedIds.has(c.user_id) &&
@@ -352,12 +353,12 @@ export async function getMapCries(filter: MapFilter): Promise<SocialCry[]> {
   if (!session) return [];
 
   if (filter === 'mine') {
-    const { data: cries } = await supabase
+    const cries = must(await supabase
       .from('cries').select(CRY_SELECT)
       .eq('user_id', session.user.id)
       .order('created_at', { ascending: false })
-      .limit(500); // cap the map payload — heavy criers were downloading everything
-    return enrichCries(cries ?? [], session.user.id);
+      .limit(500)); // cap the map payload — heavy criers were downloading everything
+    return enrichCries(cries, session.user.id);
   }
 
   if (filter === 'following') {
@@ -365,16 +366,16 @@ export async function getMapCries(filter: MapFilter): Promise<SocialCry[]> {
       supabase.from('follows').select('following_id').eq('follower_id', session.user.id),
       supabase.from('blocks').select('blocked_id').eq('blocker_id', session.user.id),
     ]);
-    const blockedIds = new Set((blocksData.data ?? []).map(b => b.blocked_id));
-    const followingIds = (followData.data ?? []).map(f => f.following_id).filter(id => !blockedIds.has(id));
+    const blockedIds = new Set(must(blocksData).map(b => b.blocked_id));
+    const followingIds = must(followData).map(f => f.following_id).filter(id => !blockedIds.has(id));
     // Exclude own cries — use 'mine' filter for those
     if (followingIds.length === 0) return [];
-    const { data: cries } = await supabase
+    const cries = must(await supabase
       .from('cries').select(CRY_SELECT).in('user_id', followingIds)
       .order('created_at', { ascending: false })
-      .limit(500); // cap the map payload
+      .limit(500)); // cap the map payload
     // RLS already enforces visibility + block rules
-    return enrichCries(cries ?? [], session.user.id);
+    return enrichCries(cries, session.user.id);
   }
 
   // global
@@ -845,13 +846,31 @@ export async function getProfileSettings(): Promise<ProfileSettings | null> {
 /**
  * The user's default visibility for NEW cries, derived from their profile
  * setting. close_friends doesn't exist at profile level, so the mapping is
- * everyone/followers/only_me with 'followers' (Friends) as fallback. Shared by the full
- * log screen and the quick-log sheet.
+ * everyone/followers/only_me, where 'everyone' starts at Friends. Shared by the
+ * full log screen and the quick-log sheet.
+ *
+ * When the setting cannot be read the last one seen counts, and with none
+ * remembered the cry is private: sharing must never happen by accident.
  */
 export async function getDefaultCryVisibility(): Promise<'everyone' | 'followers' | 'only_me'> {
   const s = await getProfileSettings();
-  const v = s?.profile_visibility;
-  return v === 'followers' || v === 'only_me' ? v : 'followers';
+  if (!s) return rememberedCryVisibility();
+  const v = s.profile_visibility === 'only_me' ? 'only_me' : 'followers';
+  await AsyncStorage.setItem(VISIBILITY_KEY, v).catch(() => {});
+  return v;
+}
+
+const VISIBILITY_KEY = 'teardrop_default_visibility';
+
+/** The last known default, at once and without the network. */
+export async function rememberedCryVisibility(): Promise<'followers' | 'only_me'> {
+  const v = await AsyncStorage.getItem(VISIBILITY_KEY).catch(() => null);
+  return v === 'followers' ? 'followers' : 'only_me';
+}
+
+/** On sign-out: the next account must not inherit this one's setting. */
+export function forgetCryVisibility(): Promise<void> {
+  return AsyncStorage.removeItem(VISIBILITY_KEY).catch(() => {});
 }
 
 export async function updateProfileSettings(settings: Partial<ProfileSettings>): Promise<void> {

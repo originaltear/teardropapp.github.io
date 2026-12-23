@@ -335,8 +335,14 @@ export async function checkAndSaveAchievements(
 ): Promise<Achievement[]> {
   const userId = session.user.id;
 
-  // Already unlocked
-  const already = new Set((await getUnlockedAchievements(userId)).map(a => a.id));
+  // Already unlocked. Without an answer everything would look new, and old
+  // achievements would be celebrated again.
+  const { data: unlocked, error: unlockedErr } = await supabase
+    .from('achievements_unlocked')
+    .select('achievement_id')
+    .eq('user_id', userId);
+  if (unlockedErr || !unlocked) return [];
+  const already = new Set(unlocked.map(a => a.achievement_id));
 
   // Local check
   const toUnlock = new Set(checkLocalConditions(cries));
@@ -408,11 +414,12 @@ export async function checkAndSaveAchievements(
 
   if (newTears.length > 0) {
     // Fetch current earned_tears first
-    const { data: profData } = await supabase
+    const { data: profData, error: profErr } = await supabase
       .from('profiles').select('earned_tears').eq('id', userId).single();
     const current: string[] = profData?.earned_tears ?? [];
     const merged = [...new Set([...current, ...newTears])];
-    await supabase.from('profiles').update({ earned_tears: merged }).eq('id', userId);
+    // Writing without knowing what was there would throw away earned tears.
+    if (!profErr) await supabase.from('profiles').update({ earned_tears: merged }).eq('id', userId);
   }
 
   return newIds.map(id => ACHIEVEMENTS.find(a => a.id === id)).filter(Boolean) as Achievement[];

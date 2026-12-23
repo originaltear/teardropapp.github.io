@@ -1,0 +1,85 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { autoProvisionAppleProfile, lookupUsername } from '../lib/account-setup';
+import { checkAndSaveAchievements } from '../lib/achievements';
+import { getDefaultCryVisibility, rememberedCryVisibility } from '../lib/social';
+import { loadProfile } from '../lib/profile';
+import { supabase } from '../lib/supabase';
+import { cryAt } from './helpers';
+
+jest.mock('../lib/upload', () => ({ uploadLocalFile: jest.fn(async () => null) }));
+jest.mock('../lib/image', () => ({ compressForUpload: jest.fn(async (u: string) => u) }));
+
+const from = supabase.from as jest.Mock;
+const rpc = supabase.rpc as jest.Mock;
+const offline = { data: null, error: { message: 'fetch failed', code: '' } };
+const user: any = { id: 'me', app_metadata: { provider: 'apple' }, user_metadata: { name: 'Ann Lee' } };
+
+/** Every query ends in `reads`, and every update is recorded and ends in `writes`. */
+function database(reads: any, writes: any = { data: null, error: null }) {
+  const written: any[] = [];
+  const chain = (answer: any): any => new Proxy({}, {
+    get: (_t, key) => key === 'then'
+      ? (ok: any, bad: any) => Promise.resolve(answer).then(ok, bad)
+      : (arg: any) => {
+        if (key === 'update' || key === 'insert') { written.push(arg); return chain(writes); }
+        return chain(answer);
+      },
+  });
+  from.mockImplementation(() => chain(reads));
+  return written;
+}
+
+beforeEach(async () => {
+  await AsyncStorage.clear();
+  (supabase.auth as any).getUser = jest.fn(async () => ({ data: { user } }));
+  (supabase.auth.getSession as jest.Mock).mockResolvedValue({ data: { session: { user } }, error: null });
+  rpc.mockImplementation(async () => ({ data: false, error: null }));
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+});
+
+test('no connection is not the same as having no username', async () => {
+  database(offline);
+  expect(await lookupUsername('me')).toBe('unknown');
+  database({ data: { username: null }, error: null });
+  expect(await lookupUsername('me')).toBe('no');
+  database({ data: { username: 'ann' }, error: null });
+  expect(await lookupUsername('me')).toBe('yes');
+});
+
+test('an Apple account that cannot be reached is left alone', async () => {
+  rpc.mockImplementation(async () => offline);
+  const written = database(offline);
+  expect(await autoProvisionAppleProfile(user)).toBe('unknown');
+  expect(written).toEqual([]);
+});
+
+test('a new Apple account gets a name', async () => {
+  const written = database({ data: null, error: null });
+  expect(await autoProvisionAppleProfile(user)).toBe('yes');
+  expect(written[0].username).toMatch(/^annlee_\d{4}$/);
+});
+
+test('old achievements are not celebrated again without a connection', async () => {
+  const written = database(offline);
+  expect(await checkAndSaveAchievements([cryAt(2026, 5, 1)], { user } as any)).toEqual([]);
+  expect(written).toEqual([]);
+});
+
+test('an unknown default is private, and a known one is remembered', async () => {
+  database(offline);
+  expect(await getDefaultCryVisibility()).toBe('only_me');
+  database({ data: { profile_visibility: 'followers' }, error: null });
+  expect(await getDefaultCryVisibility()).toBe('followers');
+  database(offline);
+  expect(await getDefaultCryVisibility()).toBe('followers');
+  database({ data: { profile_visibility: 'only_me' }, error: null });
+  await getDefaultCryVisibility();
+  expect(await rememberedCryVisibility()).toBe('only_me');
+});
+
+test('a profile that could not be read is marked, so it is never saved over', async () => {
+  database(offline);
+  expect((await loadProfile()).unknown).toBe(true);
+  database({ data: { display_name: 'Ann', bio: null, avatar_uri: null }, error: null });
+  expect((await loadProfile()).unknown).toBeUndefined();
+});

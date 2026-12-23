@@ -10,6 +10,8 @@ export interface Profile {
   // Kept for backward compat with old stored data — not editable in UI
   avatarColor: string;
   avatarEmoji: string;
+  /** Set when the server could not be asked. Never save over the real profile then. */
+  unknown?: boolean;
 }
 
 const LOCAL_KEY = 'teardrop_profile';
@@ -42,8 +44,9 @@ export async function loadProfile(): Promise<Profile> {
   }
 
   // Fall back to local AsyncStorage
+  const unknown = session ? { unknown: true } : {};
   const raw = await AsyncStorage.getItem(LOCAL_KEY);
-  return raw ? { ...DEFAULT_PROFILE, ...JSON.parse(raw) } : { ...DEFAULT_PROFILE };
+  return { ...DEFAULT_PROFILE, ...(raw && !session ? JSON.parse(raw) : {}), ...unknown };
 }
 
 // ─── Save ─────────────────────────────────────────────────────────────────────

@@ -1,55 +1,19 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Session, User } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
 import { supabase } from './supabase';
-import { syncLocalToSupabase } from './storage';
+import { clearCriesCache, syncLocalToSupabase } from './storage';
+import { forgetCryVisibility } from './social';
+import { autoProvisionAppleProfile, lookupUsername } from './account-setup';
 
-/**
- * Auto-provision a profile for a Sign in with Apple user who has no username yet.
- *
- * App Store Review Guideline 4 (Sign in with Apple) forbids asking the user to
- * re-enter their name/email after authenticating with Apple — that data is
- * already supplied by Apple. So instead of routing Apple users to the profile-
- * setup screen, we generate a username and seed the display name from the Apple
- * credential. The display name stays editable later in the Profile tab.
- *
- * Returns true if a username was set (caller then skips the setup screen).
- */
-async function autoProvisionAppleProfile(user: User): Promise<boolean> {
-  // Re-fetch the user first: apple-auth.ts writes the Apple-provided name to
-  // user_metadata via updateUser() right after sign-in, which races with the
-  // SIGNED_IN event that got us here. A fresh read usually sees the name.
-  const { data: freshData } = await supabase.auth.getUser();
-  const meta = ((freshData?.user ?? user).user_metadata ?? {}) as Record<string, unknown>;
-  const rawName = String(meta.display_name ?? meta.full_name ?? meta.name ?? '').trim();
-  const base = rawName.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 14) || 'tear';
-
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const candidate = `${base}_${Math.floor(1000 + Math.random() * 9000)}`.slice(0, 20);
-    const { data: taken, error: rpcErr } = await supabase.rpc('is_username_taken', { uname: candidate });
-    if (rpcErr) return false;
-    if (taken) continue;
-
-    const { error } = await supabase
-      .from('profiles')
-      .update({
-        username: candidate,
-        // The database caps names at 40 characters; a longer Apple name would
-        // fail the whole update and send the person to the setup screen.
-        display_name: Array.from(rawName).slice(0, 40).join('').trim() || candidate,
-        profile_visibility: 'followers',
-      })
-      .eq('id', user.id);
-    if (!error) return true;
-    if (error.code !== '23505') return false; // not a uniqueness clash → give up
-  }
-  return false;
-}
+/** The last account known to have a username, so opening offline goes straight in. */
+const KNOWN_KEY = 'teardrop_username_known';
 
 type AuthCtx = {
   session: Session | null;
   loading: boolean;
-  hasUsername: boolean | null; // null = still checking
+  hasUsername: boolean | null; // null = still checking, or could not ask
   refreshUsername: () => Promise<void>;
 };
 
@@ -65,25 +29,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [hasUsername, setHasUsername] = useState<boolean | null>(null);
 
-  async function checkUsername(user: User) {
-    const { data } = await supabase
-      .from('profiles')
-      .select('username')
-      .eq('id', user.id)
-      .single();
+  const checkingFor = useRef<string | null>(null);
+  const retry = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    if (data?.username) { setHasUsername(true); return; }
+  function stopChecking() {
+    checkingFor.current = null;
+    if (retry.current) clearTimeout(retry.current);
+  }
 
-    // No username yet. Sign in with Apple users must not be sent to a profile-
-    // setup screen that re-asks for their name (Guideline 4). Auto-provision and
-    // skip straight into the app; everyone else sets a username manually.
-    if (user.app_metadata?.provider === 'apple') {
-      const provisioned = await autoProvisionAppleProfile(user);
-      setHasUsername(provisioned);
+  async function checkUsername(user: User, attempt = 0) {
+    stopChecking();
+    checkingFor.current = user.id;
+
+    let state = await lookupUsername(user.id);
+    // Sign in with Apple users must not be sent to a profile-setup screen that
+    // re-asks for their name (Guideline 4). Everyone else picks a username.
+    if (state === 'no' && user.app_metadata?.provider === 'apple') {
+      state = await autoProvisionAppleProfile(user);
+    }
+    const known = state === 'unknown'
+      && (await AsyncStorage.getItem(KNOWN_KEY).catch(() => null)) === user.id;
+
+    // Signed out or switched account while we asked.
+    if (checkingFor.current !== user.id) return;
+
+    if (state === 'unknown') {
+      // Not reached. Nobody is sent to set up a profile on a guess: they stay
+      // where they are, and we ask again until there is an answer.
+      if (known) setHasUsername(true);
+      retry.current = setTimeout(
+        () => checkUsername(user, attempt + 1), Math.min(3000 * 2 ** attempt, 60000),
+      );
       return;
     }
-
-    setHasUsername(false);
+    setHasUsername(state === 'yes');
+    if (state === 'yes') AsyncStorage.setItem(KNOWN_KEY, user.id).catch(() => {});
   }
 
   async function refreshUsername() {
@@ -117,8 +97,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           syncLocalToSupabase(session.user.id, session.user.email ?? undefined)
             .catch(e => console.warn('[auth] sync-on-login failed:', e));
         }
+        // Opened offline with an expired login: the session only comes back now.
+        if (event === 'TOKEN_REFRESHED' && session && !checkingFor.current) {
+          checkUsername(session.user);
+          syncLocalToSupabase(session.user.id, session.user.email ?? undefined)
+            .catch(e => console.warn('[auth] sync-on-refresh failed:', e));
+        }
         if (event === 'SIGNED_OUT') {
+          stopChecking();
           setHasUsername(null);
+          clearCriesCache();
+          forgetCryVisibility();
         }
       }
     );
@@ -163,6 +152,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     return () => {
+      stopChecking();
       subscription.unsubscribe();
       linkingSub.remove();
     };

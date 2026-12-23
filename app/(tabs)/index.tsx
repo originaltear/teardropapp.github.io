@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, TouchableOpacity, Text,
   ActivityIndicator, Modal, FlatList, ScrollView, Linking,
-  useWindowDimensions,
+  useWindowDimensions, Pressable, type GestureResponderEvent,
 } from 'react-native';
 import MapView, { Region } from 'react-native-maps';
 import Supercluster from 'supercluster';
@@ -26,6 +26,7 @@ import { Avatar } from '../../components/Avatar';
 import { Drops } from '../../components/Drops';
 import { EmotionIcon } from '../../components/EmotionIcon';
 import { UiIcon } from '../../components/UiIcon';
+import { ActionSheet } from '../../components/ActionSheet';
 import { AudioPlayer } from '../../components/AudioPlayer';
 import { CryPhoto } from '../../components/CryPhoto';
 import { fullDateTime, timeAgo } from '../../lib/format';
@@ -33,6 +34,7 @@ import { tapLight, tapMedium, selection } from '../../lib/haptics';
 import { useTheme, themedStyles } from '../../lib/themes';
 import { Tear } from '../../components/EmotionIcon';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../../lib/colors';
+import { askToDeleteCry } from '../../lib/delete-cry';
 import { notice, openSettingsNotice } from '../../lib/dialogs';
 
 // ─── Normalize Cry | SocialCry → common shape ─────────────────────────────────
@@ -71,6 +73,12 @@ function normalizeCry(c: Cry | SocialCry): NormalizedCry {
   };
 }
 
+/** Cries read from the phone or from Mine carry no owner: they are always one's own. */
+function isOwn(c: Cry | SocialCry, me?: string): boolean {
+  const owner = (c as SocialCry).user_id;
+  return !owner || owner === me;
+}
+
 const FAB_SIZE = 64;
 /** How much of a note the card on the map shows before it hands over. */
 const NOTE_PREVIEW = 500;
@@ -86,7 +94,13 @@ const FILTER_A11Y: Record<MapFilter, string> = {
 
 // ─── Cry detail card ──────────────────────────────────────────────────────────
 
-function CryDetailCard({ cry: rawCry, onClose }: { cry: Cry | SocialCry; onClose: () => void }) {
+function CryDetailCard({ cry: rawCry, own, onClose, onDeleted }: {
+  cry: Cry | SocialCry;
+  /** Theirs to edit and delete. */
+  own: boolean;
+  onClose: () => void;
+  onDeleted: (id: string) => void;
+}) {
   const styles = useStyles();
   const cry = normalizeCry(rawCry);
   const emotion = emotionById(cry.emotion);
@@ -97,6 +111,14 @@ function CryDetailCard({ cry: rawCry, onClose }: { cry: Cry | SocialCry; onClose
   const noteChars = cry.note ? Array.from(cry.note) : [];
   const noteIsLong = noteChars.length > NOTE_PREVIEW;
   const [noteExpanded, setNoteExpanded] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  async function handleDelete() {
+    if (deleting || !(await askToDeleteCry(cry, setDeleting))) return;
+    onClose();
+    onDeleted(cry.id);
+  }
 
   return (
     <>
@@ -130,7 +152,21 @@ function CryDetailCard({ cry: rawCry, onClose }: { cry: Cry | SocialCry; onClose
             {emotion?.label ?? cry.emotion}
           </Text>
         </View>
-        <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Close">
+        {own && (
+          <TouchableOpacity
+            onPress={() => setMenu(true)}
+            disabled={deleting}
+            style={styles.closeBtn}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Options: edit or delete"
+          >
+            {deleting
+              ? <ActivityIndicator size="small" color={TEXT_TERTIARY} />
+              : <UiIcon name="ellipsis" size={20} color={TEXT_TERTIARY} />}
+          </TouchableOpacity>
+        )}
+        <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close">
           <UiIcon name="x" size={18} color={TEXT_TERTIARY} />
         </TouchableOpacity>
       </View>
@@ -188,6 +224,18 @@ function CryDetailCard({ cry: rawCry, onClose }: { cry: Cry | SocialCry; onClose
           <Text style={styles.fullCryTxt}>See full cry</Text>
           <Text style={styles.fullCryArrow}>›</Text>
         </TouchableOpacity>
+      )}
+
+      {own && (
+        <ActionSheet
+          visible={menu}
+          onClose={() => setMenu(false)}
+          title="Your cry"
+          actions={[
+            { icon: 'pencil', label: 'Edit', onPress: () => { onClose(); router.push(`/log-cry?editId=${cry.id}`); } },
+            { icon: 'trash', label: 'Delete', destructive: true, onPress: handleDelete },
+          ]}
+        />
       )}
     </>
   );
@@ -367,6 +415,44 @@ export default function MapScreen() {
     reloadCries();
     isWrappedEnabled().then(setWrappedOn).catch(() => {});
   }, [reloadCries]));
+
+  function forgetCry(id: string) {
+    const without = (list: (Cry | SocialCry)[]) => list.filter(c => c.id !== id);
+    for (const f of FILTERS) {
+      const list = criesByFilter.current[f];
+      if (list) criesByFilter.current[f] = without(list);
+    }
+    setCries(without);
+  }
+
+  const segmentRefs = useRef<Partial<Record<MapFilter, View | null>>>({});
+  const backdropRef = useRef<View>(null);
+
+  /**
+   * An open sheet lies over the whole screen, so a tap on Mine, Following or
+   * Global lands on the empty space above it. It used to only close the sheet,
+   * and the filter needed a second tap. Now that tap does both.
+   */
+  function handleBackdropPress(e: GestureResponderEvent) {
+    const { locationX, locationY } = e.nativeEvent;
+    const close = () => { setSelectedCry(null); setClusterView(null); };
+    if (!session || !backdropRef.current) { close(); return; }
+    backdropRef.current.measureInWindow((bx, by) => {
+      const x = bx + locationX, y = by + locationY;
+      for (const f of FILTERS) {
+        segmentRefs.current[f]?.measureInWindow((sx, sy, w, h) => {
+          if (x >= sx && x < sx + w && y >= sy && y < sy + h) chooseFilter(f);
+        });
+      }
+      close();
+    });
+  }
+
+  function chooseFilter(f: MapFilter) {
+    if (f === mapFilterRef.current) return;
+    selection();
+    setMapFilter(f);
+  }
 
   /**
    * Coordinates to log against, fetching a fresh fix when the one from mount
@@ -686,7 +772,8 @@ export default function MapScreen() {
                       active && { backgroundColor: accent },
                       i < FILTERS.length - 1 && styles.segmentBorder,
                     ]}
-                    onPress={() => { if (!active) { selection(); setMapFilter(f); } }}
+                    ref={r => { segmentRefs.current[f] = r as unknown as View | null; }}
+                    onPress={() => chooseFilter(f)}
                     activeOpacity={0.75}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
@@ -802,10 +889,12 @@ export default function MapScreen() {
       {/* Cluster contents sheet — list of every cry inside the tapped cluster */}
       {clusterView && (
         <Modal transparent animationType="slide" onRequestClose={() => setClusterView(null)}>
-          <TouchableOpacity
+          <Pressable
+            ref={backdropRef}
             style={styles.backdrop}
-            activeOpacity={1}
-            onPress={() => setClusterView(null)}
+            onPress={handleBackdropPress}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
           />
           <SafeAreaView edges={['bottom']} style={styles.clusterCard}>
             <View style={styles.handle} />
@@ -842,10 +931,12 @@ export default function MapScreen() {
 
       {selectedCry && (
         <Modal transparent animationType="slide" onRequestClose={() => setSelectedCry(null)}>
-          <TouchableOpacity
+          <Pressable
+            ref={backdropRef}
             style={styles.backdrop}
-            activeOpacity={1}
-            onPress={() => setSelectedCry(null)}
+            onPress={handleBackdropPress}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
           />
           <SafeAreaView edges={['bottom']} style={styles.card}>
             {/* Scrolls, and stops short of the top: notes can now run to 2000
@@ -857,7 +948,13 @@ export default function MapScreen() {
               showsVerticalScrollIndicator={false}
             >
               {/* Keyed so tapping another pin starts folded again. */}
-              <CryDetailCard key={selectedCry.id} cry={selectedCry} onClose={() => setSelectedCry(null)} />
+              <CryDetailCard
+                key={selectedCry.id}
+                cry={selectedCry}
+                own={isOwn(selectedCry, session?.user.id)}
+                onClose={() => setSelectedCry(null)}
+                onDeleted={forgetCry}
+              />
             </ScrollView>
           </SafeAreaView>
         </Modal>
@@ -977,7 +1074,7 @@ const useStyles = themedStyles(accent => ({
   profileName: { color: '#e2e8f0', fontSize: 15, fontWeight: '600' },
   profileHandle: { color: TEXT_TERTIARY, fontSize: 13 },
   profileArrow: { color: TEXT_TERTIARY, fontSize: 20, fontWeight: '300' },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   emotionHead: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
   badgeLabel: { fontSize: 17, fontWeight: '700' },
   closeBtn: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },

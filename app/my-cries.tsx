@@ -9,7 +9,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { loadCries, withEarly, deleteCry, deleteCries, updateCriesVisibility, Cry } from '../lib/storage';
+import { askToDeleteCry } from '../lib/delete-cry';
+import { loadCries, withEarly, deleteCries, updateCriesVisibility, Cry } from '../lib/storage';
 import { isQuickLog } from '../lib/quick-log';
 import { TagPills } from '../components/TagPills';
 import {
@@ -23,7 +24,7 @@ import { EmotionIcon, Tear } from '../components/EmotionIcon';
 import { UiIcon } from '../components/UiIcon';
 import { AudioPlayer } from '../components/AudioPlayer';
 import { CryPhoto } from '../components/CryPhoto';
-import { confirm, notice, done } from '../lib/dialogs';
+import { notice, done } from '../lib/dialogs';
 import { timeAgo, fullDateTime } from '../lib/format';
 import { placeLabel } from '../lib/city';
 import { warning, success, selection } from '../lib/haptics';
@@ -43,21 +44,7 @@ function DetailModal({ cry, onClose, onDelete, onEdit }: {
   const [deleting, setDeleting] = useState(false);
 
   async function confirmDelete() {
-    const extras = [cry.photoUri && 'photo', cry.audioUri && 'voice note'].filter(Boolean).join(' and ');
-    const yes = await confirm({
-      title: 'Delete this cry?',
-      message: `It will be gone for good${extras ? `, with its ${extras}` : ''}.`,
-      action: 'Delete', cancel: 'Keep it', icon: 'trash',
-    });
-    if (!yes) return;
-    warning();
-    setDeleting(true);
-    const ok = await deleteCry(cry.id);
-    setDeleting(false);
-    if (!ok) {
-      notice('Not deleted', "We couldn't reach Teardrop, so this cry is still there. Try again when you're online.", { icon: 'wifiOff' });
-      return;
-    }
+    if (!(await askToDeleteCry(cry, setDeleting))) return;
     onDelete(cry.id);
     onClose();
   }

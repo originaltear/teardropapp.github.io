@@ -54,7 +54,9 @@ export function CryMap({ cries, height, onOpen, onOpenMany }: {
       onOpenMany(index.getLeaves(id, Infinity).map(l => l.properties.cry));
       return;
     }
-    const delta = 360 / Math.pow(2, zoom);
+    // One step further than where they split: the map widens the view to fit its
+    // own shape, and landing exactly on the edge left them together.
+    const delta = 360 / Math.pow(2, zoom + 1);
     mapRef.current?.animateToRegion({ latitude, longitude, latitudeDelta: delta, longitudeDelta: delta }, 400);
   }
 

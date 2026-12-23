@@ -40,7 +40,7 @@ const PERKS = [
   { icon: 'ban', label: 'Ad-free experience' },
   { icon: 'gem', label: 'Crystal Tear emblem' },
   { icon: 'chartColumn', label: 'Pro Analytics' },
-  { icon: 'palette', label: 'Custom themes (Crimson, Forest, Dusk)' },
+  { icon: 'palette', label: 'Themes: Crimson, Forest, Dusk' },
 ];
 
 export default function PaywallScreen() {
@@ -202,12 +202,13 @@ const s = StyleSheet.create({
   scroll: { paddingHorizontal: 24, paddingBottom: 40, alignItems: 'center' },
 
   closeBtn: {
-    position: 'absolute', top: 56, right: 20, zIndex: 10,
+    // Its own row above the list, so prices never scroll underneath it.
+    alignSelf: 'flex-end', marginTop: 12, marginRight: 20, marginBottom: 4,
     width: 34, height: 34, borderRadius: 17,
     backgroundColor: '#1f2937', alignItems: 'center', justifyContent: 'center',
   },
 
-  crown: { marginTop: 36, marginBottom: 12 },
+  crown: { marginTop: 4, marginBottom: 12 },
   heroTitle: { color: '#e2e8f0', fontSize: 30, fontWeight: '800', marginBottom: 6 },
   heroSub: { color: TEXT_TERTIARY, fontSize: 15, marginBottom: 28, textAlign: 'center' },
 
@@ -219,7 +220,7 @@ const s = StyleSheet.create({
     gap: 4,
   },
   perkRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
-  perkLabel: { color: '#94a3b8', fontSize: 15 },
+  perkLabel: { flex: 1, color: '#94a3b8', fontSize: 15 },
 
   plans: { width: '100%', gap: 10, marginBottom: 24 },
   planCard: {

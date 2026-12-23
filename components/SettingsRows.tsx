@@ -34,7 +34,14 @@ export function SettingsRow({ label, value, danger, onPress, children }: {
       <Text style={[s.rowLabel, danger && { color: '#ef6f6f' }]}>{label}</Text>
       {children ?? (
         value !== undefined
-          ? <Text style={[s.rowValue, danger && { color: '#ef6f6f' }]}>{value}</Text>
+          ? (
+            <Text
+              style={[s.rowValue, danger && { color: '#ef6f6f' }]}
+              numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
+            >
+              {value}
+            </Text>
+          )
           : <Text style={[s.rowChevron, danger && { color: '#ef6f6f' }]}>›</Text>
       )}
     </TouchableOpacity>
@@ -111,6 +118,6 @@ const s = StyleSheet.create({
   // same size, and the value started competing with the thing it belongs to —
   // "Who can see what" read as loudly as "Visibility". A value is an answer,
   // not a heading.
-  rowValue: { color: TEXT_TERTIARY, fontSize: 13, maxWidth: '55%', textAlign: 'right' },
+  rowValue: { color: TEXT_TERTIARY, fontSize: 13, maxWidth: '65%', textAlign: 'right' },
   rowChevron: { color: TEXT_TERTIARY, fontSize: 20 },
 });

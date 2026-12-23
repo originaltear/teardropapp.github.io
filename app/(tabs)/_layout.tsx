@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Tabs } from 'expo-router';
-import { View, Text, AppState, type ColorValue } from 'react-native';
+import { View, Text, AppState, Platform, type ColorValue } from 'react-native';
 import { useAuth } from '../../lib/auth';
 import { getUnreadCount, subscribeUnreadCount } from '../../lib/social';
 import { useTheme } from '../../lib/themes';
@@ -13,7 +13,7 @@ const TAB_BAR_BG = '#111827';
 const INACTIVE = TEXT_TERTIARY;
 
 function TabIcon({ name, color }: { name: string; color: ColorValue }) {
-  return <UiIcon name={name} size={22} color={String(color)} />;
+  return <UiIcon name={name} size={24} color={String(color)} />;
 }
 
 function NotifIcon({ color }: { color: ColorValue }) {
@@ -39,7 +39,7 @@ function NotifIcon({ color }: { color: ColorValue }) {
 
   return (
     <View>
-      <UiIcon name="bell" size={22} color={String(color)} />
+      <UiIcon name="bell" size={24} color={String(color)} />
       {count > 0 && (
         <View style={{
           position: 'absolute', top: -4, right: -6,
@@ -63,6 +63,10 @@ export default function TabLayout() {
   // using gesture navigation, around 48 on one using three buttons, which
   // is why a fixed height put the buttons on top of the tab labels.
   const insets = useSafeAreaInsets();
+  // iPhones without a button reserve 34 points for a line that is 13 points
+  // from the edge. Keeping clear of the line is enough; the rest was a band of
+  // nothing under the labels. Android's buttons need every point they ask for.
+  const below = Platform.OS === 'ios' && insets.bottom > 0 ? insets.bottom - 12 : insets.bottom + 6;
   return (
     <Tabs
       screenListeners={{ tabPress: () => selection() }}
@@ -72,9 +76,10 @@ export default function TabLayout() {
           backgroundColor: TAB_BAR_BG,
           borderTopColor: '#1f2937',
           borderTopWidth: 1,
-          height: 60 + insets.bottom,
-          paddingBottom: 8 + insets.bottom,
+          height: 52 + below,
+          paddingBottom: below,
         },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '500' },
         tabBarActiveTintColor: accent,
         tabBarInactiveTintColor: INACTIVE,
       }}

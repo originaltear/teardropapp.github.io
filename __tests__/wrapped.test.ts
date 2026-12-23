@@ -1,3 +1,4 @@
+import { closingComment } from '../lib/wrapped-comments';
 import {
   computeWrapped, criesInYear, currentWrappedYear, daysUntilWrapped, isWrappedEnabled, getWrappedRank,
 } from '../lib/wrapped';
@@ -122,4 +123,10 @@ describe('server answers', () => {
   test('development builds always open the recap', async () => {
     expect(await isWrappedEnabled()).toBe(true);
   });
+});
+
+test('two cries on one day are not called two days', () => {
+  const seed: any = { year: 2026, userId: 'me' };
+  expect(closingComment(seed, { total: 2, days: 1, heavy: false })).toMatch(/one day/);
+  expect(closingComment(seed, { total: 2, days: 2, heavy: false })).toMatch(/^Two days/);
 });

@@ -94,9 +94,9 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'thousand_cries', title: 'One Thousand', emoji: '🏛️', category: 'quantity', isTear: false,
     howToUnlock: "Log 1000 cries in total.", unlockMessage: "A thousand. This is your life's work." },
   { id: 'ugly_cry', title: 'Ugly Cry', emoji: '😭', category: 'quantity', isTear: false,
-    howToUnlock: "Log 5 cries with maximum intensity (💧💧💧💧💧).", unlockMessage: "No half measures. Respect." },
+    howToUnlock: "Log 5 cries with maximum intensity (5 of 5).", unlockMessage: "No half measures. Respect." },
   { id: 'single_tear', title: 'A Single Tear', emoji: '😔', category: 'quantity', isTear: false,
-    howToUnlock: "Log 10 cries with minimum intensity (💧).", unlockMessage: "Dignified. Controlled. Suspicious." },
+    howToUnlock: "Log 10 cries with minimum intensity (1 of 5).", unlockMessage: "Dignified. Controlled. Suspicious." },
 
   // ── Timing ──
   { id: 'midnight_tear', title: 'Midnight Tear', emoji: '🌙', category: 'timing', isTear: true, tearEmoji: '🌙',

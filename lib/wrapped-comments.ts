@@ -123,9 +123,11 @@ export function timeComment(bucketId: string | null, seed: CommentSeed): string 
  * "you felt it all" is not true of a single day, and it should never sound like
  * a year that was too small.
  */
-export function closingComment(seed: CommentSeed, opts: { total: number; heavy: boolean }): string {
+export function closingComment(seed: CommentSeed, opts: { total: number; days: number; heavy: boolean }): string {
   if (opts.total === 1) return 'One day is enough to count.';
-  if (opts.total === 2) return 'Two days, and both of them counted.';
+  if (opts.total === 2) {
+    return opts.days === 1 ? 'Two tears in one day, and both of them counted.' : 'Two days, and both of them counted.';
+  }
   if (opts.heavy) return CLOSING_HEAVY;
   return pick(CLOSING_BANK, seedFor(seed, 'closing'));
 }

@@ -86,10 +86,10 @@ const FeedItem = memo(function FeedItem({ cry, onSelect, quickBadge, selectMode,
               <Drops intensity={cry.intensity} size={13} color={color} />
             </View>
           ) : (
-            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <Avatar uri={cry.profile.avatar_uri} size={22} />
-              <Text style={styles.itemUser}>{cry.profile.display_name}</Text>
-              <Text style={styles.itemHandle}>@{cry.profile.username}</Text>
+              <Text style={styles.itemUser} numberOfLines={1}>{cry.profile.display_name}</Text>
+              <Text style={styles.itemHandle} numberOfLines={1}>@{cry.profile.username}</Text>
               {cry.profile.selected_tears && cry.profile.selected_tears.length > 0 && (
                 <TearsBadge tears={cry.profile.selected_tears} />
               )}
@@ -762,8 +762,9 @@ const styles = StyleSheet.create({
   // The name block is flex:1, so without a gap it grows flush against the
   // timestamp and long handles end up touching the date.
   itemTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
-  itemUser: { color: '#e2e8f0', fontSize: 15, fontWeight: '600', flex: 1 },
-  itemHandle: { color: TEXT_TERTIARY, fontWeight: '400' },
+  itemUser: { color: '#e2e8f0', fontSize: 15, fontWeight: '600', flexShrink: 1 },
+  // Gives way long before the name does: the name is who it is.
+  itemHandle: { color: TEXT_TERTIARY, fontWeight: '400', flexShrink: 20 },
   timeAgo: { color: TEXT_TERTIARY, fontSize: 11, fontVariant: ['tabular-nums'], flexShrink: 0 },
   // The icon carries the colour now, so the label does not need a pill.
   emotionName: { fontSize: 15, fontWeight: '700', letterSpacing: 0.2 },

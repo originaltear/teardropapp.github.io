@@ -869,7 +869,7 @@ export default function WrappedScreen() {
       key: 'closing', accent, ms: 0,
       render: (active, a) => (
         <FinaleCard active={active} accent={a} year={year}
-          caption={closingComment(seed, { total: data.total, heavy })}
+          caption={closingComment(seed, { total: data.total, days: data.daysLogged, heavy })}
           poster={(
             <View style={{ transform: [{ scale: posterScale }], transformOrigin: 'top left', width, height: width * 16 / 9 }}>
               {shareCard}

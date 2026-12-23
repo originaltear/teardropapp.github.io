@@ -108,7 +108,7 @@ export default function LoginScreen() {
             transform: [{ translateY: intro.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }],
           }]}>
             <View style={[styles.logoCircle, { backgroundColor: accent, shadowColor: accent }]}>
-              <Tear size={36} filled color="#6fe0e6" />
+              <Tear size={36} filled color="#0d1117" />
             </View>
             <Text style={styles.appName}>Teardrop</Text>
             <Text style={styles.tagline}>Your emotional atlas</Text>

@@ -18,7 +18,7 @@
 import React, {
   createContext, useCallback, useContext, useEffect, useRef, useState,
 } from 'react';
-import { View, StyleSheet, Animated, Easing, ImageBackground } from 'react-native';
+import { View, StyleSheet, Animated, Easing, ImageBackground, useWindowDimensions } from 'react-native';
 import { useAuth } from '../lib/auth';
 
 const TEAR_BLUE = '#6fe0e6';
@@ -28,9 +28,24 @@ const TEAR_BLUE = '#6fe0e6';
 const SplashCtx = createContext<{ markMapReady: () => void }>({ markMapReady: () => {} });
 export function useSplashGate() { return useContext(SplashCtx); }
 
+/** The artwork's size, and where in it the bar belongs: just under the tagline. */
+const ART = { width: 853, height: 1844, barAt: 0.665 };
+
+/**
+ * Where that spot ends up on screen. The artwork fills the screen and is cropped
+ * equally at top and bottom on short ones, so a fixed share of the screen height
+ * put the bar straight through the tagline on an iPhone SE.
+ */
+export function barTop(width: number, height: number): number {
+  const scale = Math.max(width / ART.width, height / ART.height);
+  return height / 2 + (ART.barAt - 0.5) * ART.height * scale;
+}
+
 // ─── Visual content (artwork + progress bar) ──────────────────────────────────
 
 function SplashContent({ progress }: { progress: Animated.Value }) {
+  const screen = useWindowDimensions();
+  const [box, setBox] = useState({ width: screen.width, height: screen.height });
   const width = progress.interpolate({
     inputRange: [0, 1],
     outputRange: ['0%', '100%'],
@@ -41,9 +56,10 @@ function SplashContent({ progress }: { progress: Animated.Value }) {
       source={require('../assets/splash-bg.png')}
       style={s.bg}
       resizeMode="cover"
+      onLayout={e => setBox(e.nativeEvent.layout)}
     >
       {/* Loading bar — sits in the dark space just below the baked-in tagline */}
-      <View style={s.barTrack}>
+      <View style={[s.barTrack, { top: barTop(box.width, box.height) }]}>
         <Animated.View style={[s.barFill, { width }]} />
       </View>
     </ImageBackground>
@@ -131,7 +147,6 @@ const s = StyleSheet.create({
   },
   barTrack: {
     position: 'absolute',
-    top: '66%',
     alignSelf: 'center',
     width: 200,
     height: 3,

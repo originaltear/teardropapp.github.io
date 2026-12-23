@@ -162,7 +162,7 @@ export default function SetupProfileScreen() {
           {/* Logo */}
           <View style={s.logoArea}>
             <View style={[s.logoCircle, { backgroundColor: accent, shadowColor: accent }]}>
-              <Tear size={36} filled color="#6fe0e6" />
+              <Tear size={36} filled color="#0d1117" />
             </View>
             <Text style={s.title}>Set up your profile</Text>
             <Text style={s.sub}>Choose a unique username to get started</Text>

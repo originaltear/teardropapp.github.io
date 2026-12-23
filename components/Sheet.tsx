@@ -59,6 +59,9 @@ export function Sheet({ visible, onClose, onClosed, children }: {
   }, [mounted]);
 
   const pan = useMemo(() => PanResponder.create({
+    // Buttons still get the touch first. Without this, a swipe that starts on the
+    // handle or the title is never picked up.
+    onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: (_, g) => g.dy > 8 && g.dy > Math.abs(g.dx),
     onPanResponderMove: (_, g) => drag.setValue(Math.max(0, g.dy)),
     onPanResponderRelease: (_, g) => {

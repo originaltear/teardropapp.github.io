@@ -19,6 +19,8 @@ import {
   SubScreen, SectionLabel, SettingsGroup, SettingsRow, ToggleRow,
 } from '../components/SettingsRows';
 import { UiIcon } from '../components/UiIcon';
+import { Unreachable } from '../components/Unreachable';
+import { notice } from '../lib/dialogs';
 import { TEXT_TERTIARY } from '../lib/colors';
 
 const VISIBILITY_LABELS: Record<ProfileSettings['profile_visibility'], string> = {
@@ -48,8 +50,11 @@ export default function VisibilitySettingsScreen() {
   const [showFollowLists, setShowFollowLists] = useState(true);
   const [blockedCount, setBlockedCount] = useState<number | null>(null);
   const [picking, setPicking] = useState(false);
+  // Until the real choices are here nothing is shown: a guess on this page
+  // reads as "this is how you are protected".
+  const [state, setState] = useState<'loading' | 'failed' | 'ready'>('loading');
 
-  useFocusEffect(useCallback(() => {
+  const load = useCallback(() => {
     if (!session) return;
     (async () => {
       const [settings, blocked] = await Promise.all([
@@ -62,16 +67,34 @@ export default function VisibilitySettingsScreen() {
         setShowReactions(settings.show_reactions);
         setShowFollowLists(settings.show_follow_lists);
       }
+      setState(prev => (settings || prev === 'ready' ? 'ready' : 'failed'));
       if (blocked) setBlockedCount(blocked.length);
     })();
-  }, [session]));
+  }, [session]);
+  useFocusEffect(load);
+
+  /** Shows the change at once, and takes it back if it was not saved. */
+  async function save(change: Partial<ProfileSettings>, undo: () => void) {
+    if (await updateProfileSettings(change)) return;
+    undo();
+    notice('Not saved', "Your setting has not changed. Check your connection and try again.", { icon: 'wifiOff' });
+  }
 
   // Saved as they are touched — a Save button on a screen of switches is a way
   // to lose someone's privacy choice to a forgotten tap.
   async function pick(v: ProfileSettings['profile_visibility']) {
+    const before = visibility;
     setVisibility(v);
     setPicking(false);
-    await updateProfileSettings({ profile_visibility: v });
+    await save({ profile_visibility: v }, () => setVisibility(before));
+  }
+
+  if (state !== 'ready') {
+    return (
+      <SubScreen title="Visibility">
+        <Unreachable loading={state === 'loading'} onRetry={() => { setState('loading'); load(); }} />
+      </SubScreen>
+    );
   }
 
   return (
@@ -88,7 +111,7 @@ export default function VisibilitySettingsScreen() {
             label="Show my followers and following"
             hint="Others can open the lists. Counts stay visible either way."
             value={showFollowLists}
-            onChange={v => { setShowFollowLists(v); updateProfileSettings({ show_follow_lists: v }); }}
+            onChange={v => { setShowFollowLists(v); save({ show_follow_lists: v }, () => setShowFollowLists(!v)); }}
           />
         </SettingsGroup>
 
@@ -98,13 +121,13 @@ export default function VisibilitySettingsScreen() {
             label="Allow comments"
             hint="Turning this off hides the comment box on all your cries."
             value={allowComments}
-            onChange={v => { setAllowComments(v); updateProfileSettings({ allow_comments: v }); }}
+            onChange={v => { setAllowComments(v); save({ allow_comments: v }, () => setAllowComments(!v)); }}
           />
           <ToggleRow
             label="Show who reacted"
             hint="Others can see who liked or hugged. Counts stay visible either way."
             value={showReactions}
-            onChange={v => { setShowReactions(v); updateProfileSettings({ show_reactions: v }); }}
+            onChange={v => { setShowReactions(v); save({ show_reactions: v }, () => setShowReactions(!v)); }}
           />
         </SettingsGroup>
 

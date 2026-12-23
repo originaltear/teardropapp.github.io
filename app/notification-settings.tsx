@@ -13,6 +13,8 @@ import { useTheme } from '../lib/themes';
 import { registerPushToken } from '../lib/notifications';
 import { getProfileSettings, updateProfileSettings, ProfileSettings } from '../lib/social';
 import { SubScreen, SectionLabel, SettingsGroup, ToggleRow } from '../components/SettingsRows';
+import { Unreachable } from '../components/Unreachable';
+import { notice } from '../lib/dialogs';
 import { TEXT_TERTIARY } from '../lib/colors';
 
 const DEFAULTS: ProfileSettings['notification_preferences'] = {
@@ -27,6 +29,9 @@ export default function NotificationSettingsScreen() {
   const { session } = useAuth();
   const { theme: { accent } } = useTheme();
   const [prefs, setPrefs] = useState(DEFAULTS);
+  // One switch saves all of them, so nothing may be touched before the real
+  // ones are here: it would write the defaults over the rest.
+  const [state, setState] = useState<'loading' | 'failed' | 'ready'>('loading');
   // The toggles below only decide what Teardrop sends. If the phone itself has
   // notifications off, none of it arrives, and the page used to say so only in
   // a footnote. After a reinstall that is easy to miss for weeks.
@@ -41,13 +46,15 @@ export default function NotificationSettingsScreen() {
     if (granted) registerPushToken({ ask: false });
   }, []);
 
-  useFocusEffect(useCallback(() => {
+  const load = useCallback(() => {
     if (!session) return;
     getProfileSettings().then(s => {
       if (s) setPrefs({ ...DEFAULTS, ...s.notification_preferences });
+      setState(prev => (s || prev === 'ready' ? 'ready' : 'failed'));
     });
     checkPhone();
-  }, [session, checkPhone]));
+  }, [session, checkPhone]);
+  useFocusEffect(load);
 
   // Coming back from the phone's settings doesn't refocus the screen.
   useEffect(() => {
@@ -68,10 +75,20 @@ export default function NotificationSettingsScreen() {
 
   const phoneOff = phone !== null && !phone.granted;
 
-  function toggle(key: keyof ProfileSettings['notification_preferences'], v: boolean) {
+  async function toggle(key: keyof ProfileSettings['notification_preferences'], v: boolean) {
     const next = { ...prefs, [key]: v };
     setPrefs(next);
-    updateProfileSettings({ notification_preferences: next });
+    if (await updateProfileSettings({ notification_preferences: next })) return;
+    setPrefs(prev => ({ ...prev, [key]: !v }));
+    notice('Not saved', 'Your setting has not changed. Check your connection and try again.', { icon: 'wifiOff' });
+  }
+
+  if (state !== 'ready') {
+    return (
+      <SubScreen title="Notifications">
+        <Unreachable loading={state === 'loading'} onRetry={() => { setState('loading'); load(); }} />
+      </SubScreen>
+    );
   }
 
   return (

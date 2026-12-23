@@ -887,16 +887,24 @@ export function forgetCryVisibility(): Promise<void> {
   return AsyncStorage.removeItem(VISIBILITY_KEY).catch(() => {});
 }
 
-export async function updateProfileSettings(settings: Partial<ProfileSettings>): Promise<void> {
+/** False when it was not saved. A privacy choice must never only look saved. */
+export async function updateProfileSettings(settings: Partial<ProfileSettings>): Promise<boolean> {
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session) return;
+  if (!session) return false;
   const update: Record<string, any> = {};
   if (settings.profile_visibility !== undefined) update.profile_visibility = settings.profile_visibility;
   if (settings.allow_comments !== undefined) update.allow_comments = settings.allow_comments;
   if (settings.show_reactions !== undefined) update.show_reactions = settings.show_reactions;
   if (settings.show_follow_lists !== undefined) update.show_follow_lists = settings.show_follow_lists;
   if (settings.notification_preferences !== undefined) update.notification_preferences = settings.notification_preferences;
-  await supabase.from('profiles').update(update).eq('id', session.user.id);
+  const { error } = await supabase.from('profiles').update(update).eq('id', session.user.id);
+  if (error) return false;
+  if (settings.profile_visibility !== undefined) {
+    // New cries start from this, also when the next one is logged offline.
+    const v = settings.profile_visibility === 'only_me' ? 'only_me' : 'followers';
+    await AsyncStorage.setItem(VISIBILITY_KEY, v).catch(() => {});
+  }
+  return true;
 }
 
 // ─── Blocked users ────────────────────────────────────────────────────────────
@@ -937,15 +945,15 @@ export async function getBlockedUsers(): Promise<BlockedUser[]> {
 
 // ─── Close friends ────────────────────────────────────────────────────────────
 
+/** Throws when the list could not be fetched. */
 export async function getCloseFriends(): Promise<CloseFriend[]> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return [];
-  const { data } = await supabase
+  const data = must(await supabase
     .from('close_friends')
     .select('id, friend_id, profile:profiles!close_friends_friend_id_fkey(username, display_name, avatar_uri)')
     .eq('user_id', session.user.id)
-    .order('created_at', { ascending: false });
-  if (!data) return [];
+    .order('created_at', { ascending: false }));
   return data.map((r: any) => ({
     id: r.id,
     friend_id: r.friend_id,
@@ -955,22 +963,25 @@ export async function getCloseFriends(): Promise<CloseFriend[]> {
   }));
 }
 
-export async function addCloseFriend(friendId: string): Promise<void> {
+export async function addCloseFriend(friendId: string): Promise<boolean> {
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session) return;
-  await supabase.from('close_friends').upsert(
+  if (!session) return false;
+  const { error } = await supabase.from('close_friends').upsert(
     { user_id: session.user.id, friend_id: friendId },
     { onConflict: 'user_id,friend_id', ignoreDuplicates: true }
   );
+  return !error;
 }
 
-export async function removeCloseFriend(friendId: string): Promise<void> {
+/** False when they were not removed, and so can still see Close friends cries. */
+export async function removeCloseFriend(friendId: string): Promise<boolean> {
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session) return;
-  await supabase.from('close_friends')
+  if (!session) return false;
+  const { error } = await supabase.from('close_friends')
     .delete()
     .eq('user_id', session.user.id)
     .eq('friend_id', friendId);
+  return !error;
 }
 
 export async function getUnreadCount(): Promise<number> {

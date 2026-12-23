@@ -21,6 +21,8 @@ import {
 import { UiIcon } from '../components/UiIcon';
 import { Avatar } from '../components/Avatar';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
+import { Unreachable } from '../components/Unreachable';
+import { notice } from '../lib/dialogs';
 
 
 export default function CloseFriendsScreen() {
@@ -32,36 +34,56 @@ export default function CloseFriendsScreen() {
   const [closeFriendIds, setCloseFriendIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [toggling, setToggling] = useState<Set<string>>(new Set());
+  const [failed, setFailed] = useState(false);
 
-  useFocusEffect(useCallback(() => {
+  const load = useCallback(() => {
     if (!session) { setLoading(false); return; }
     (async () => {
       setLoading(true);
+      setFailed(false);
       try {
         const [cf, fl] = await Promise.all([
           getCloseFriends(),
           getFollowList(session.user.id, 'followers'),
         ]);
         setCloseFriendIds(new Set(cf.map(c => c.friend_id)));
-        setFollowers(fl.filter(f => f.id !== session.user.id));
+        // Someone can be a close friend without following you anymore. They still
+        // see these cries, so they must be on the page to be taken off it.
+        const known = new Set(fl.map(f => f.id));
+        const gone: UserResult[] = cf.filter(c => !known.has(c.friend_id)).map(c => ({
+          id: c.friend_id, username: c.username, display_name: c.display_name,
+          avatar_uri: c.avatar_uri, is_public: false, relation: 'none',
+        }));
+        setFollowers([...gone, ...fl].filter(f => f.id !== session.user.id));
       } catch (e) {
         console.warn('[close-friends] load failed:', e);
+        setFailed(true);
       } finally {
         setLoading(false);
       }
     })();
-  }, [session]));
+  }, [session]);
+  useFocusEffect(load);
 
   async function toggle(userId: string) {
     if (toggling.has(userId)) return;
     setToggling(prev => new Set([...prev, userId]));
     const isClose = closeFriendIds.has(userId);
-    if (isClose) {
-      await removeCloseFriend(userId);
-      setCloseFriendIds(prev => { const s = new Set(prev); s.delete(userId); return s; });
+    const saved = await (isClose ? removeCloseFriend(userId) : addCloseFriend(userId));
+    if (!saved) {
+      notice(
+        isClose ? 'Not removed' : 'Not added',
+        isClose
+          ? 'They can still see your Close Friends cries. Check your connection and try again.'
+          : 'Check your connection and try again.',
+        { icon: 'wifiOff' },
+      );
     } else {
-      await addCloseFriend(userId);
-      setCloseFriendIds(prev => new Set([...prev, userId]));
+      setCloseFriendIds(prev => {
+        const s = new Set(prev);
+        if (isClose) s.delete(userId); else s.add(userId);
+        return s;
+      });
     }
     setToggling(prev => { const s = new Set(prev); s.delete(userId); return s; });
   }
@@ -97,6 +119,8 @@ export default function CloseFriendsScreen() {
         <View style={styles.centered}>
           <ActivityIndicator color={accent} />
         </View>
+      ) : failed ? (
+        <Unreachable loading={false} onRetry={load} />
       ) : followers.length === 0 ? (
         <View style={styles.centered}>
           <View style={styles.emptyEmoji}>

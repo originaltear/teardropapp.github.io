@@ -238,6 +238,7 @@ export default function LogCryScreen() {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(recorder);
   const isRecording = recorderState.isRecording;
+  const scrollRef = useRef<ScrollView>(null);
   const tooLong = isRecording && (recorderState.durationMillis ?? 0) >= MAX_RECORDING_MS;
   useEffect(() => { if (tooLong) stopRecording(); }, [tooLong]);
 
@@ -494,6 +495,12 @@ export default function LogCryScreen() {
     ? placeLabel(editingCry?.placeName ?? here?.city, editingCry?.countryCode ?? here?.code, editingCry?.country ?? here?.name)
     : placeLabel(here?.city, here?.code, here?.name)) || 'Pinned on your map';
 
+  // They open under the edge of the screen, where a tap seemed to do nothing.
+  const toggleTags = () => {
+    setTagsOpen(!tagsOpen);
+    if (!tagsOpen) setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
+  };
+
   const extra = (icon: string, label: string, onPress: () => void, on = false) => (
     <TouchableOpacity
       style={[styles.extraBtn, on && { borderColor: accent }]}
@@ -548,7 +555,7 @@ export default function LogCryScreen() {
           <View style={{ width: 36 }} />
         </View>
 
-        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scrollRef} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
 
           {/* Where and when */}
           <TouchableOpacity
@@ -750,7 +757,7 @@ export default function LogCryScreen() {
           <View style={styles.extras}>
             {!photoUri ? extra('camera', 'Photo', () => setPhotoMenu(true)) : null}
             {!audioUri && !isRecording ? extra('mic', 'Voice note', startRecording) : null}
-            {extra('tag', tags.length && !tagsOpen ? `${tags.length} ${tags.length === 1 ? 'tag' : 'tags'}` : 'Tags', () => setTagsOpen(o => !o), tagsOpen || tags.length > 0)}
+            {extra('tag', tags.length && !tagsOpen ? `${tags.length} ${tags.length === 1 ? 'tag' : 'tags'}` : 'Tags', toggleTags, tagsOpen || tags.length > 0)}
           </View>
 
           {tagsOpen && (

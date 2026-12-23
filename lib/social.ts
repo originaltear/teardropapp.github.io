@@ -770,18 +770,25 @@ export async function getNotifications(): Promise<Notification[] | null> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return [];
 
-  const { data } = await supabase
-    .from('notifications')
-    .select(`
-      *,
-      actor:profiles!notifications_actor_id_fkey(username, display_name, avatar_uri),
-      cry:cries(emotion, intensity)
-    `)
-    .eq('user_id', session.user.id)
-    .order('created_at', { ascending: false })
-    .limit(50);
+  const [{ data: rows }, { data: blocks }] = await Promise.all([
+    supabase
+      .from('notifications')
+      .select(`
+        *,
+        actor:profiles!notifications_actor_id_fkey(username, display_name, avatar_uri),
+        cry:cries(emotion, intensity)
+      `)
+      .eq('user_id', session.user.id)
+      .order('created_at', { ascending: false })
+      .limit(50),
+    supabase.from('blocks').select('blocked_id').eq('blocker_id', session.user.id),
+  ]);
 
-  if (!data) return null;
+  if (!rows) return null;
+  // Blocking someone takes their old notifications away too. Reports stay: the
+  // moderator has to see them no matter who sent them.
+  const blocked = new Set((blocks ?? []).map(b => b.blocked_id));
+  const data = rows.filter(n => n.type === 'report' || !blocked.has(n.actor_id));
 
   // Fetch comment content for comment-type notifications
   const commentNotifIds = data

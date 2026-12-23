@@ -20,6 +20,7 @@ import { UiIcon } from '../components/UiIcon';
 import { ActionSheet } from '../components/ActionSheet';
 import { VisibilityPill } from '../components/VisibilityPill';
 import { AudioPlayer } from '../components/AudioPlayer';
+import { visibilityLabel } from '../components/BulkActionsBar';
 import { saveCry, updateCry, loadCries, getOwnCry, generateCryId, Cry } from '../lib/storage';
 import { PRESET_TAGS, MAX_TAGS, MAX_TAG_LEN, normalizeTag } from '../lib/tags';
 import { clockTime, DATE_LOCALE, minutes } from '../lib/format';
@@ -857,7 +858,11 @@ export default function LogCryScreen() {
           >
             {saving
               ? <ActivityIndicator color="#0d1117" />
-              : <Text style={styles.saveTxt}>{isEdit ? 'Save changes' : 'Save cry'}</Text>
+              : <Text style={styles.saveTxt} numberOfLines={1}>
+                  {isEdit ? 'Save changes' : 'Save cry'}
+                  {/* The choice itself has made way for the keyboard. */}
+                  {typing ? ` · ${visibilityLabel(visibility)}` : ''}
+                </Text>
             }
           </PressableScale>
         </View>

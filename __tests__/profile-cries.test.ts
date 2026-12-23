@@ -1,4 +1,4 @@
-import { groupByMonth, lastThirtyDays, regionFor, type ProfileCry } from '../lib/profile-cries';
+import { byCountry, fitsOneMap, groupByMonth, lastThirtyDays, regionFor, startRegion, type ProfileCry } from '../lib/profile-cries';
 import { localDayKey } from '../lib/format';
 
 let n = 0;
@@ -44,4 +44,29 @@ test('the map holds every cry, and one cry is not zoomed in to the doorstep', ()
   const world = regionFor([{ latitude: -80, longitude: -170 }, { latitude: 80, longitude: 170 }]);
   expect(world.latitudeDelta).toBeLessThanOrEqual(130);
   expect(world.longitudeDelta).toBeLessThanOrEqual(340);
+});
+
+const dk = () => cry(now);
+const us = () => cry(now, { latitude: 40.7, longitude: -74, country: 'USA', country_code: 'US' });
+const jp = () => cry(now, { latitude: 35.7, longitude: 139.7, country: 'Japan', country_code: 'JP' });
+const es = () => cry(now, { latitude: 41.4, longitude: 2.2, country: 'Spanien', country_code: 'ES' });
+
+test('countries come most cries first, and a tie goes to the latest', () => {
+  expect(byCountry([us(), jp(), dk(), dk()]).map(c => [c.name, c.cries.length]))
+    .toEqual([['Denmark', 2], ['United States', 1], ['Japan', 1]]);
+  expect(byCountry([cry(now, { country: null, country_code: null })])).toEqual([]);
+});
+
+test('the map opens where they cried, never in the sea between', () => {
+  expect(fitsOneMap([dk(), es()])).toBe(true);
+  expect(startRegion([dk(), es()]).latitude).toBeCloseTo(48.5);
+  const world = [us(), jp(), dk(), dk()];
+  expect(fitsOneMap(world)).toBe(false);
+  expect(startRegion(world)).toMatchObject({ latitude: 55.6, longitude: 12.5 });
+  expect(startRegion([jp(), us()])).toMatchObject({ longitude: 139.7 });
+});
+
+test('it still opens on a cry when no country is known', () => {
+  const nowhere = (lng: number) => cry(now, { longitude: lng, country: null, country_code: null });
+  expect(startRegion([nowhere(-120), nowhere(120)])).toMatchObject({ longitude: -120 });
 });

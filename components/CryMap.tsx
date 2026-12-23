@@ -1,11 +1,13 @@
 /** A small map of one person's cries, for their profile. */
 import { useMemo, useRef, useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import MapView, { type Region } from 'react-native-maps';
 import Supercluster from 'supercluster';
 import { DARK_MAP_STYLE } from '../lib/map-style';
 import { isQuickEmotion } from '../lib/emotions';
-import { regionFor, type ProfileCry } from '../lib/profile-cries';
+import { selection } from '../lib/haptics';
+import { byCountry, fitsOneMap, regionFor, startRegion, type ProfileCry } from '../lib/profile-cries';
+import { TEXT_PRIMARY, TEXT_SECONDARY } from '../lib/colors';
 import { ClusterPin, EmotionPin } from './MapMarkers';
 
 /** Closest it zooms by itself: past this, cries at one address never come apart. */
@@ -22,7 +24,7 @@ export function CryMap({ cries, height, onOpen, onOpenMany }: {
 }) {
   const mapRef = useRef<MapView>(null);
   const placed = useMemo(() => cries.filter(c => c.latitude && c.longitude), [cries]);
-  const [first] = useState(() => regionFor(placed));
+  const [first] = useState(() => startRegion(placed));
   const [region, setRegion] = useState<Region>(first);
 
   const index = useMemo(() => {
@@ -62,6 +64,12 @@ export function CryMap({ cries, height, onOpen, onOpenMany }: {
     mapRef.current?.animateToRegion({ latitude, longitude, latitudeDelta: delta, longitudeDelta: delta }, 400);
   }
 
+  // More than one country: a way to each, so none is out of sight unnoticed.
+  const countries = useMemo(() => byCountry(placed), [placed]);
+  const chips = countries.length < 2 ? [] : [
+    ...(fitsOneMap(placed) ? [{ name: 'All', cries: placed }] : []), ...countries,
+  ];
+
   return (
     <View style={[s.box, { height }]}>
       <MapView
@@ -95,11 +103,38 @@ export function CryMap({ cries, height, onOpen, onOpenMany }: {
           );
         })}
       </MapView>
+      {chips.length ? (
+        <ScrollView
+          horizontal showsHorizontalScrollIndicator={false}
+          style={s.chips} contentContainerStyle={s.chipsRow}
+        >
+          {chips.map(c => (
+            <TouchableOpacity
+              key={c.name} style={s.chip} activeOpacity={0.8}
+              onPress={() => { selection(); mapRef.current?.animateToRegion(regionFor(c.cries), 700); }}
+              accessibilityRole="button"
+              accessibilityLabel={`Show ${c.name}, ${c.cries.length} ${c.cries.length === 1 ? 'cry' : 'cries'}`}
+            >
+              <Text style={s.chipName}>{c.name}</Text>
+              <Text style={s.chipCount}>{c.cries.length}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      ) : null}
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  chips: { position: 'absolute', top: 0, left: 0, right: 0, flexGrow: 0 },
+  chipsRow: { gap: 8, padding: 12 },
+  chip: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36,
+    paddingHorizontal: 13, borderRadius: 18,
+    backgroundColor: 'rgba(13,17,23,0.92)', borderWidth: 1, borderColor: '#1f2937',
+  },
+  chipName: { color: TEXT_PRIMARY, fontSize: 13, fontWeight: '600' },
+  chipCount: { color: TEXT_SECONDARY, fontSize: 13 },
   box: {
     marginHorizontal: 20, marginTop: 14, overflow: 'hidden',
     borderRadius: 16, borderWidth: 1, borderColor: '#1f2937', backgroundColor: '#1a2233',

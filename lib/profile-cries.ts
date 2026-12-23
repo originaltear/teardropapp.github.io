@@ -1,4 +1,5 @@
 /** How someone's cries are laid out on their profile. No screen code here, so it can be tested. */
+import { countryName } from './countries';
 import { DATE_LOCALE, localDayKey } from './format';
 
 /** The little a profile needs about each cry. */
@@ -78,4 +79,42 @@ export function regionFor(cries: Pick<ProfileCry, 'latitude' | 'longitude'>[]) {
     latitudeDelta: Math.min(Math.max((north - south) * 1.5, 0.06), 130),
     longitudeDelta: Math.min(Math.max((east - west) * 1.5, 0.06), 340),
   };
+}
+
+export interface CryCountry {
+  name: string;
+  cries: ProfileCry[];
+}
+
+/** The countries they cried in, most cries first; a tie goes to the latest. Expects newest cry first. */
+export function byCountry(cries: ProfileCry[]): CryCountry[] {
+  const found = new Map<string, CryCountry>();
+  for (const cry of cries) {
+    const name = countryName(cry.country_code, cry.country);
+    if (!name) continue;
+    const country = found.get(name) ?? { name, cries: [] };
+    country.cries.push(cry);
+    found.set(name, country);
+  }
+  // Sorting keeps the order of equals, which is newest first already.
+  return [...found.values()].sort((a, b) => b.cries.length - a.cries.length);
+}
+
+/**
+ * Whether a phone can show all of these at once. Held upright, it shows about
+ * 110 degrees of the world from side to side however far out it goes, and the
+ * outermost drops need some room.
+ */
+export function fitsOneMap(cries: Pick<ProfileCry, 'latitude' | 'longitude'>[]): boolean {
+  const lats = cries.map(c => c.latitude), lngs = cries.map(c => c.longitude);
+  return Math.max(...lngs) - Math.min(...lngs) <= 85 && Math.max(...lats) - Math.min(...lats) <= 100;
+}
+
+/**
+ * Where the map opens: on everything when that fits, otherwise on the country
+ * with the most cries. The middle of Denmark and Japan is a place nobody cried.
+ */
+export function startRegion(cries: ProfileCry[]) {
+  if (fitsOneMap(cries)) return regionFor(cries);
+  return regionFor(byCountry(cries)[0]?.cries ?? cries.slice(0, 1));
 }

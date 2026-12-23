@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, TextInput,
   ScrollView, ActivityIndicator,
-  Image, Platform,
+  Image, Keyboard, Platform,
 } from 'react-native';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -244,6 +244,24 @@ export default function LogCryScreen() {
   const recorderState = useAudioRecorderState(recorder);
   const isRecording = recorderState.isRecording;
   const scrollRef = useRef<ScrollView>(null);
+
+  // On a small phone the keyboard leaves room for a few lines, and the field
+  // being written in was not among them. It is brought up once the keyboard is
+  // in place, and what can wait makes way for it.
+  const [typing, setTyping] = useState(false);
+  const noteY = useRef(0);
+  const writingIn = useRef<'note' | 'tag' | null>(null);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => {
+      setTyping(true);
+      setTimeout(() => {
+        if (writingIn.current === 'note') scrollRef.current?.scrollTo({ y: noteY.current, animated: true });
+        else if (writingIn.current === 'tag') scrollRef.current?.scrollToEnd({ animated: true });
+      }, 80);
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => setTyping(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
   const [pro, setPro] = useState(false);
   useEffect(() => { checkPremium().then(setPro).catch(() => {}); }, []);
   const maxSecs = pro ? VOICE_SECONDS.pro : VOICE_SECONDS.free;
@@ -695,19 +713,22 @@ export default function LogCryScreen() {
           </View>
 
           {/* Note */}
-          <Text style={styles.sectionLabel}>
-            Note <Text style={styles.optional}>(optional)</Text>
-          </Text>
-          <TextInput
-            style={styles.noteInput}
-            value={note}
-            onChangeText={setNote}
-            placeholder="What happened…"
-            placeholderTextColor={TEXT_TERTIARY}
-            multiline
-            maxLength={NOTE_MAX}
-            textAlignVertical="top"
-          />
+          <View onLayout={e => { noteY.current = e.nativeEvent.layout.y; }}>
+            <Text style={styles.sectionLabel}>
+              Note <Text style={styles.optional}>(optional)</Text>
+            </Text>
+            <TextInput
+              style={styles.noteInput}
+              value={note}
+              onChangeText={setNote}
+              onFocus={() => { writingIn.current = 'note'; }}
+              placeholder="What happened…"
+              placeholderTextColor={TEXT_TERTIARY}
+              multiline
+              maxLength={NOTE_MAX}
+              textAlignVertical="top"
+            />
+          </View>
           {/* Only near the end: a counter above every note would make a field
               meant for feelings look like a form. */}
           {note.length > NOTE_MAX - NOTE_COUNTER_FROM && (
@@ -819,6 +840,7 @@ export default function LogCryScreen() {
               style={styles.tagInput}
               value={tagInput}
               onChangeText={setTagInput}
+              onFocus={() => { writingIn.current = 'tag'; }}
               placeholder="Add your own tag…"
               placeholderTextColor={TEXT_TERTIARY}
               autoCapitalize="none"
@@ -843,14 +865,14 @@ export default function LogCryScreen() {
 
         {/* Save button */}
         <View style={styles.footer}>
-          <VisibilityPill
+          {typing ? null : <VisibilityPill
             value={visibility}
             onPick={v => { pickedVisibility.current = true; setVisibility(v); }}
-          />
+          />}
           {/* Close-friends hint: who's actually on the list + a shortcut to
               manage it. Especially catches the "list is empty → nobody sees
               this cry" case. */}
-          {visibility === 'close_friends' && (
+          {visibility === 'close_friends' && !typing && (
             <TouchableOpacity
               style={styles.closeFriendsHint}
               onPress={() => router.push('/close-friends')}

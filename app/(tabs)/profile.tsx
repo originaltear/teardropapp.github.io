@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { loadCries, Cry } from '../../lib/storage';
+import { countCountries } from '../../lib/countries';
 import { loadProfile, saveProfile, uploadAvatar, Profile, DEFAULT_PROFILE } from '../../lib/profile';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../lib/auth';
@@ -285,7 +286,7 @@ export default function ProfileScreen() {
   const yearCount = criesInYear(cries);
   const roadReady = yearCount >= MIN_CRIES_FOR_WRAPPED;
 
-  const countryCount = new Set(cries.filter(c => c.country).map(c => c.country!)).size;
+  const countryCount = countCountries(cries);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>

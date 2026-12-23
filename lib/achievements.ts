@@ -9,6 +9,7 @@ import type { Session } from '@supabase/supabase-js';
 
 import { localDayKey } from './format';
 import { isQuickEmotion } from './emotions';
+import { countCountries } from './countries';
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface Achievement {
@@ -273,9 +274,9 @@ function checkLocalConditions(cries: Cry[]): Set<string> {
   if (regions.size >= 5) ok.add('city_hopper');
 
   // Geography — countries
-  const countries = new Set(cries.filter(c => c.country).map(c => c.country!));
-  if (countries.size >= 5) ok.add('world_tear');
-  if (countries.size >= 10) ok.add('globetrotter');
+  const countries = countCountries(cries);
+  if (countries >= 5) ok.add('world_tear');
+  if (countries >= 10) ok.add('globetrotter');
 
   // Emotion
   // A one-tap log has no feeling yet, so it can't count as one of the ten.

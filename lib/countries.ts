@@ -34,3 +34,10 @@ export function countryName(code: string | null | undefined, fallback?: string |
   if (c && NAMES[c]) return NAMES[c];
   return fallback?.trim() || c || '';
 }
+
+/** How many countries the cries are from. Counts codes, as names vary with the phone's language. */
+export function countCountries(cries: { country?: string; countryCode?: string }[]): number {
+  return new Set(
+    cries.map(c => c.countryCode?.trim().toUpperCase() || c.country?.trim()).filter(Boolean),
+  ).size;
+}

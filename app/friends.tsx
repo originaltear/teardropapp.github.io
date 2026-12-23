@@ -225,6 +225,7 @@ export default function FriendsScreen() {
           </TouchableOpacity>
 
           <FlatList
+            keyboardShouldPersistTaps="handled"
             data={results}
             keyExtractor={u => u.id}
             renderItem={({ item }) => <UserRow user={item} onAction={handleAction} />}
@@ -263,6 +264,7 @@ export default function FriendsScreen() {
         </>
       ) : (
         <FlatList
+          keyboardShouldPersistTaps="handled"
           data={pendingRequests}
           keyExtractor={r => r.id}
           renderItem={({ item }) => <RequestRow req={item} onRespond={handleRespond} />}

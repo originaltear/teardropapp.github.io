@@ -11,7 +11,6 @@ import { usePreventRemove } from 'expo-router/react-navigation';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import {
-  useAudioPlayer, useAudioPlayerStatus,
   useAudioRecorder, useAudioRecorderState, RecordingPresets,
   requestRecordingPermissionsAsync, setAudioModeAsync,
 } from 'expo-audio';
@@ -20,9 +19,10 @@ import { EmotionIcon, Tear } from '../components/EmotionIcon';
 import { UiIcon } from '../components/UiIcon';
 import { ActionSheet } from '../components/ActionSheet';
 import { VisibilityPill } from '../components/VisibilityPill';
+import { AudioPlayer } from '../components/AudioPlayer';
 import { saveCry, updateCry, loadCries, getOwnCry, generateCryId, Cry } from '../lib/storage';
 import { PRESET_TAGS, MAX_TAGS, MAX_TAG_LEN, normalizeTag } from '../lib/tags';
-import { clockTime, DATE_LOCALE } from '../lib/format';
+import { clockTime, DATE_LOCALE, minutes } from '../lib/format';
 import { reverseCountry, type ReverseCountry } from '../lib/geo';
 import { placeLabel } from '../lib/city';
 import { getDefaultCryVisibility, rememberedCryVisibility, getCloseFriends } from '../lib/social';
@@ -314,17 +314,6 @@ export default function LogCryScreen() {
     return () => { gone = true; };
   }, [atLat, atLng, editingCry?.placeName]);
 
-  // Preview player — the source swaps whenever a note is recorded, replaced,
-  // or loaded from an existing cry in edit mode.
-  const player = useAudioPlayer(null);
-  const playerStatus = useAudioPlayerStatus(player);
-  const isPlaying = playerStatus.playing;
-
-  useEffect(() => {
-    if (audioUri) player.replace({ uri: audioUri });
-    // `player` is a stable reference across renders (managed by the hook)
-  }, [audioUri]); // eslint-disable-line react-hooks/exhaustive-deps
-
   // Leaving the screen must never keep the mic session claimed
   useEffect(() => () => {
     setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
@@ -392,36 +381,10 @@ export default function LogCryScreen() {
     }
   }
 
-  async function playAudio() {
-    if (!audioUri) return;
-    try {
-      // Restart from the top when the previous playback ran to the end
-      if (playerStatus.didJustFinish
-        || (playerStatus.duration > 0 && playerStatus.currentTime >= playerStatus.duration)) {
-        await player.seekTo(0);
-      }
-      player.play();
-    } catch {
-      notice('Could not play the voice note', 'Check your connection and try again.');
-    }
-  }
-
-  async function stopAudio() {
-    player.pause();
-    await player.seekTo(0);
-  }
-
   function deleteAudio() {
     setRanOut(false);
-    player.pause();
     setAudioUri(null);
     setRecordSecs(0);
-  }
-
-  function fmt(secs: number) {
-    const m = Math.floor(secs / 60).toString().padStart(2, '0');
-    const s = (secs % 60).toString().padStart(2, '0');
-    return `${m}:${s}`;
   }
 
   // ── Save ──
@@ -755,8 +718,8 @@ export default function LogCryScreen() {
             <View style={[styles.recordingActive, styles.added]}>
               <View style={styles.recordingDot} />
               <Text style={styles.recordingTime}>
-                {fmt(Math.floor((recorderState.durationMillis ?? 0) / 1000))}
-                <Text style={styles.recordingMax}> / {fmt(maxSecs)}</Text>
+                {minutes((recorderState.durationMillis ?? 0) / 1000)}
+                <Text style={styles.recordingMax}> / {minutes(maxSecs)}</Text>
               </Text>
               <TouchableOpacity
                 style={styles.stopBtn} onPress={stopRecording} hitSlop={6}
@@ -769,16 +732,7 @@ export default function LogCryScreen() {
           )}
           {audioUri && !isRecording && (
             <View style={[styles.audioRow, styles.added]}>
-              <TouchableOpacity
-                style={[styles.playBtn, { borderColor: accent }]}
-                onPress={isPlaying ? stopAudio : playAudio}
-                activeOpacity={0.8}
-              >
-                <UiIcon name={isPlaying ? 'square' : 'play'} size={17} color={accent} strokeWidth={2.2} />
-                <Text style={[styles.playTxt, { color: accent }]}>
-                  {isPlaying ? 'Stop' : 'Play'}{recordSecs > 0 ? ` · ${fmt(recordSecs)}` : ''}
-                </Text>
-              </TouchableOpacity>
+              <View style={{ flex: 1 }}><AudioPlayer key={audioUri} uri={audioUri} seconds={recordSecs} /></View>
               <TouchableOpacity
                 style={styles.deleteAudioBtn} onPress={deleteAudio}
                 accessibilityRole="button" accessibilityLabel="Delete voice note"
@@ -1051,12 +1005,6 @@ const styles = StyleSheet.create({
   },
   stopTxt: { color: '#ef6f6f', fontSize: 13, fontWeight: '600' },
   audioRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  playBtn: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: '#111827', borderWidth: 1, borderColor: '#6fe0e6',
-    borderRadius: 12, padding: 14,
-  },
-  playTxt: { color: '#6fe0e6', fontSize: 15, fontWeight: '500' },
   deleteAudioBtn: {
     width: 46, height: 46, borderRadius: 12,
     backgroundColor: '#111827', borderWidth: 1, borderColor: '#1f2937',

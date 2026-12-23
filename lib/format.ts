@@ -56,3 +56,9 @@ export function localDayKey(at: Date | string): string {
   const d = typeof at === 'string' ? new Date(at) : at;
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+
+/** Seconds as "0:07" or "12:30", for sound. */
+export function minutes(secs: number): string {
+  const whole = Math.max(0, Math.floor(secs));
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}

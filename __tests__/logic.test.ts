@@ -100,3 +100,8 @@ describe('feelings', () => {
     expect(isQuickLog(cryAt(2026, 5, 1, 12, 0, { tags: [] }))).toBe(true);
   });
 });
+
+test('sound is counted in minutes and seconds', () => {
+  const { minutes } = require('../lib/format');
+  expect([0, 7.9, 59.99, 60, 300, 750, -1].map(minutes)).toEqual(['0:00', '0:07', '0:59', '1:00', '5:00', '12:30', '0:00']);
+});

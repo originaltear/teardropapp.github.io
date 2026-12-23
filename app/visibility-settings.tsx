@@ -20,7 +20,8 @@ import {
 } from '../components/SettingsRows';
 import { UiIcon } from '../components/UiIcon';
 import { Unreachable } from '../components/Unreachable';
-import { notice } from '../lib/dialogs';
+import { confirm, done, notice } from '../lib/dialogs';
+import { loadCries, updateCriesVisibility } from '../lib/storage';
 import { TEXT_TERTIARY } from '../lib/colors';
 
 const VISIBILITY_LABELS: Record<ProfileSettings['profile_visibility'], string> = {
@@ -74,10 +75,29 @@ export default function VisibilitySettingsScreen() {
   useFocusEffect(load);
 
   /** Shows the change at once, and takes it back if it was not saved. */
-  async function save(change: Partial<ProfileSettings>, undo: () => void) {
-    if (await updateProfileSettings(change)) return;
+  async function save(change: Partial<ProfileSettings>, undo: () => void): Promise<boolean> {
+    if (await updateProfileSettings(change)) return true;
     undo();
     notice('Not saved', "Your setting has not changed. Check your connection and try again.", { icon: 'wifiOff' });
+    return false;
+  }
+
+  /**
+   * "Only me" closes the profile, not what was shared before it. Those cries
+   * stay in the feed and on the map, which is not what most would expect.
+   */
+  async function offerToHideCries() {
+    const shared = (await loadCries()).filter(c => c.visibility && c.visibility !== 'only_me').map(c => c.id);
+    if (!shared.length) return;
+    const one = shared.length === 1;
+    const yes = await confirm({
+      title: one ? 'Hide the cry you shared too?' : `Hide the ${shared.length} cries you shared too?`,
+      message: `Your profile is closed, but ${one ? 'it is' : 'they are'} still in the feed and on the map for the people you shared ${one ? 'it' : 'them'} with.`,
+      action: one ? 'Hide it' : 'Hide them', cancel: 'Keep sharing', icon: 'lock', destructive: false,
+    });
+    if (!yes) return;
+    if (await updateCriesVisibility(shared, 'only_me')) done(one ? 'Only you can see it now' : 'Only you can see them now');
+    else notice('Not hidden', 'Others can still see them. Check your connection and try again.', { icon: 'wifiOff' });
   }
 
   // Saved as they are touched — a Save button on a screen of switches is a way
@@ -86,7 +106,7 @@ export default function VisibilitySettingsScreen() {
     const before = visibility;
     setVisibility(v);
     setPicking(false);
-    await save({ profile_visibility: v }, () => setVisibility(before));
+    if (await save({ profile_visibility: v }, () => setVisibility(before)) && v === 'only_me') offerToHideCries();
   }
 
   if (state !== 'ready') {

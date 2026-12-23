@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   saveCry, loadCries, syncLocalToSupabase, updateCry, deleteCry, getOwnCry, getWaitingMedia, clearCriesCache, withEarly,
+  updateCriesVisibility, sharedWithFewer,
 } from '../lib/storage';
 import { uploadLocalFile, findLocalFile } from '../lib/upload';
 import { supabase } from '../lib/supabase';
@@ -65,7 +66,7 @@ function server(fail: (call: number) => boolean = () => false) {
         match.forEach(r => rows.splice(rows.indexOf(r), 1));
         return { data: null, error: null };
       }),
-      select: () => query(match => ({ data: match, error: null })),
+      select: () => query(match => ({ data: match.map(r => ({ ...r })), error: null })),
     });
   return rows;
 }
@@ -380,4 +381,74 @@ test('a cry with no visibility is private', async () => {
   const rows = server();
   await saveCry(cryAt(2026, 5, 1, 12, 0, { visibility: undefined }));
   expect(rows[0].visibility).toBe('only_me');
+});
+
+// ─── Files get a new address when fewer people may see them ──────────────────
+
+describe('a cry shared with fewer people', () => {
+  const ID = '11111111-1111-4111-8111-111111111111';
+  const OLD = `me/${ID}/photo.jpg`;
+  let files: Set<string>;
+  let copyWorks: boolean;
+
+  function shared(visibility: string) {
+    const rows = server();
+    rows.push({ id: ID, user_id: 'me', visibility, photo_uri: `https://x/cry-media/${OLD}`, audio_uri: null });
+    session.mockResolvedValue({ data: { session: { user: { id: 'me' } } } });
+    return rows;
+  }
+
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    files = new Set([OLD]);
+    copyWorks = true;
+    (supabase as any).storage = {
+      from: () => ({
+        copy: async (a: string, b: string) => {
+          if (!copyWorks) return { error: { message: 'offline' } };
+          if (files.has(a)) files.add(b);
+          return { error: null };
+        },
+        remove: async (list: string[]) => { list.forEach(f => files.delete(f)); return { error: null }; },
+        list: async () => ({ data: [] }),
+        getPublicUrl: (p: string) => ({ data: { publicUrl: `https://x/cry-media/${p}` } }),
+      }),
+    };
+  });
+
+  test('the old link stops working and the cry points at the new file', async () => {
+    const rows = shared('everyone');
+    expect(await updateCriesVisibility([ID], 'only_me')).toBe(true);
+    expect(files.has(OLD)).toBe(false);
+    expect(files.size).toBe(1);
+    expect(rows[0].visibility).toBe('only_me');
+    expect(rows[0].photo_uri).toBe(`https://x/cry-media/${[...files][0]}`);
+  });
+
+  test('nothing moves when more people may see it', async () => {
+    const rows = shared('only_me');
+    await updateCriesVisibility([ID], 'followers');
+    expect([...files]).toEqual([OLD]);
+    expect(rows[0].photo_uri).toContain(OLD);
+  });
+
+  test('a move that fails keeps the photo, and is finished at the next start', async () => {
+    const rows = shared('followers');
+    copyWorks = false;
+    expect(await updateCriesVisibility([ID], 'only_me')).toBe(true);
+    expect(rows[0].photo_uri).toContain(OLD);
+    expect(files.has(OLD)).toBe(true);
+    copyWorks = true;
+    await syncLocalToSupabase('me');
+    expect(files.has(OLD)).toBe(false);
+    expect(rows[0].photo_uri).not.toContain(OLD);
+  });
+
+  test('fewer is fewer, and unknown is treated as fewer', () => {
+    expect(sharedWithFewer('everyone', 'followers')).toBe(true);
+    expect(sharedWithFewer('close_friends', 'only_me')).toBe(true);
+    expect(sharedWithFewer('only_me', 'only_me')).toBe(false);
+    expect(sharedWithFewer('followers', 'everyone')).toBe(false);
+    expect(sharedWithFewer(undefined, 'everyone')).toBe(true);
+  });
 });

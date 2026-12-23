@@ -401,6 +401,9 @@ export async function updateCry(cry: Cry): Promise<void> {
   if (!isValidUuid(cry.id)) return;           // legacy device-only entry
   const userId = sessionData.session.user.id;
 
+  const { data: was } = await supabase
+    .from('cries').select('visibility').eq('id', cry.id).eq('user_id', userId).maybeSingle();
+
   // 2. Upload any newly picked media under a fresh filename — reusing the old
   //    name would let image caches keep showing the replaced photo.
   const media = await uploadCryMedia(cry, userId, `_${Date.now()}`);
@@ -442,8 +445,10 @@ export async function updateCry(cry: Cry): Promise<void> {
 
   // 4. Best-effort: remove replaced/removed media files from Storage. Skipped
   //    when an upload failed (a local URI would make old files look stale).
-  if (isLocalUri(synced.photoUri) || isLocalUri(synced.audioUri)) return;
-  removeStaleMedia(userId, cry.id, [synced.photoUri, synced.audioUri]);
+  if (!isLocalUri(synced.photoUri) && !isLocalUri(synced.audioUri)) {
+    await removeStaleMedia(userId, cry.id, [synced.photoUri, synced.audioUri]);
+  }
+  if (sharedWithFewer(was?.visibility, synced.visibility ?? 'only_me')) await moveMedia(userId, [cry.id]);
 }
 
 /**
@@ -464,6 +469,75 @@ async function removeStaleMedia(
       await supabase.storage.from(MEDIA_BUCKET).remove(stale.map(f => `${folder}/${f.name}`));
     }
   } catch { /* non-fatal */ }
+}
+
+// ─── New addresses for files, when fewer people may see them ─────────────────
+//
+// A photo or voice note opens for anyone who has its link, and a link that was
+// seen once can be kept. So when a cry is shared with fewer people than before,
+// its files move to an address nobody has seen, and the old one stops working.
+
+const moveKey = (userId: string) => `teardrop_media_to_move_${userId}`;
+const REACH = { only_me: 0, close_friends: 1, followers: 2, everyone: 3 };
+
+/** Whether some who could see the cry before cannot anymore. Unknown counts as yes. */
+export function sharedWithFewer(before: string | null | undefined, after: NonNullable<Cry['visibility']>): boolean {
+  return (REACH[before as keyof typeof REACH] ?? 4) > REACH[after];
+}
+
+async function mediaToMove(userId: string): Promise<string[]> {
+  try { return JSON.parse((await AsyncStorage.getItem(moveKey(userId))) ?? '[]'); } catch { return []; }
+}
+
+/**
+ * Remembered first, so a move cut short by a lost connection is finished at the
+ * next start. Never throws.
+ */
+async function moveMedia(userId: string, ids: string[] = []): Promise<void> {
+  const waiting = [...new Set([...await mediaToMove(userId), ...ids])];
+  if (!waiting.length) return;
+  try {
+    await AsyncStorage.setItem(moveKey(userId), JSON.stringify(waiting));
+    const { data: rows, error } = await supabase
+      .from('cries').select('id, photo_uri, audio_uri').in('id', waiting).eq('user_id', userId);
+    if (error || !rows) return;
+    const left = new Set(waiting);
+    for (const row of rows) {
+      if (await moveFiles(userId, row)) left.delete(row.id);
+    }
+    // Not there anymore: deleted since.
+    for (const id of waiting) if (!rows.some(x => x.id === id)) left.delete(id);
+    await AsyncStorage.setItem(moveKey(userId), JSON.stringify([...left]));
+  } catch (e) {
+    console.warn('[moveMedia] will try again:', e);
+  }
+}
+
+/** Copy, point the cry at the copy, delete the old: the cry never points at nothing. */
+async function moveFiles(
+  userId: string, row: { id: string; photo_uri: string | null; audio_uri: string | null },
+): Promise<boolean> {
+  const bucket = supabase.storage.from(MEDIA_BUCKET);
+  const folder = `${userId}/${row.id}/`;
+  const update: { photo_uri?: string; audio_uri?: string } = {};
+  const old: string[] = [];
+  for (const [column, name] of [['photo_uri', 'photo'], ['audio_uri', 'audio']] as const) {
+    const url = row[column];
+    const at = url?.indexOf(folder) ?? -1;
+    if (!url || at < 0) continue;
+    const from = url.slice(at).split('?')[0];
+    const to = `${folder}${name}_${generateCryId()}_${Date.now()}.${from.split('.').pop()}`;
+    const { error } = await bucket.copy(from, to);
+    if (error) return false;
+    update[column] = bucket.getPublicUrl(to).data.publicUrl;
+    old.push(from);
+  }
+  if (!old.length) return true;
+  const { error } = await supabase.from('cries').update(update).eq('id', row.id).eq('user_id', userId);
+  if (error) return false;
+  await uncache([row.id]);
+  const { error: notRemoved } = await bucket.remove(old);
+  return !notRemoved;
 }
 
 // ─── Bulk visibility update ──────────────────────────────────────────────────
@@ -491,16 +565,22 @@ export async function updateCriesVisibility(
   const serverIds = ids.filter(isValidUuid);
   if (serverIds.length === 0) return true;          // legacy device-only entries
 
+  const userId = sessionData.session.user.id;
+  const { data: before } = await supabase
+    .from('cries').select('id, visibility').in('id', serverIds).eq('user_id', userId);
+
   const { error } = await supabase
     .from('cries')
     .update({ visibility })
     .in('id', serverIds)
-    .eq('user_id', sessionData.session.user.id);
+    .eq('user_id', userId);
 
   if (error) {
     console.warn('[updateCriesVisibility] failed:', error.message);
     return false;
   }
+  await moveMedia(userId, serverIds.filter(id =>
+    sharedWithFewer(before?.find(b => b.id === id)?.visibility, visibility)));
   return true;
 }
 
@@ -583,6 +663,7 @@ export function syncLocalToSupabase(userId: string, userEmail?: string): Promise
   if (syncing?.userId === userId) return syncing.done;
   const done = sendPendingCries(userId, userEmail)
     .then(() => sendWaitingMedia(userId))
+    .then(() => moveMedia(userId))
     .finally(() => { if (syncing?.done === done) syncing = null; });
   syncing = { userId, done };
   return done;

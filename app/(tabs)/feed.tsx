@@ -320,6 +320,7 @@ export default function FeedScreen() {
     const idSet = new Set(ids);
     updateRows('mine', prev => prev.map(c => (idSet.has(c.id) ? { ...c, visibility } : c)));
     exitSelectMode();
+    loadFeed();   // their photos may have a new address
     done(`${ids.length === 1 ? 'Now' : `${ids.length} cries now`} visible to: ${visibilityLabel(visibility)}`);
   }
 

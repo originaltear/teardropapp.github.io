@@ -122,9 +122,10 @@ export default function MyCriesScreen() {
 
   // False until the first answer, so an unread list is not called empty.
   const [loaded, setLoaded] = useState(false);
-  useFocusEffect(useCallback(() => {
+  const reload = useCallback(() => {
     loadCries(early => { setCries(p => withEarly(p, early)); setLoaded(true); }).then(c => { setCries(c); setLoaded(true); });
-  }, []));
+  }, []);
+  useFocusEffect(reload);
 
   const quickCount = useMemo(() => cries.filter(isQuickLog).length, [cries]);
 
@@ -175,6 +176,7 @@ export default function MyCriesScreen() {
     const idSet = new Set(ids);
     setCries(prev => prev.map(c => (idSet.has(c.id) ? { ...c, visibility } : c)));
     exitSelectMode();
+    reload();   // their photos may have a new address
     done(`${ids.length === 1 ? 'Now' : `${ids.length} cries now`} visible to: ${visibilityLabel(visibility)}`);
   }
 

@@ -30,7 +30,15 @@ export const DEFAULT_PROFILE: Profile = {
 
 const SEEN_KEY = 'teardrop_profile_seen';
 
-type Seen = { userId: string; profile?: Profile; username?: string };
+interface Seen {
+  userId: string;
+  profile?: Profile;
+  username?: string;
+  stats?: { cry_count: number; follower_count: number; following_count: number };
+  selectedTears?: string[];
+  earnedTears?: string[];
+  achievements?: { id: string; unlocked_at: string }[];
+}
 
 async function seen(userId: string): Promise<Seen> {
   try {
@@ -41,18 +49,14 @@ async function seen(userId: string): Promise<Seen> {
 }
 
 let lastWrite: Promise<unknown> = Promise.resolve();
-function remember(userId: string, what: Partial<Seen>): void {
+export function rememberProfile(userId: string, what: Omit<Partial<Seen>, 'userId'>): void {
   lastWrite = lastWrite.then(async () => {
     await AsyncStorage.setItem(SEEN_KEY, JSON.stringify({ ...(await seen(userId)), ...what }));
   }).catch(() => { /* only a convenience */ });
 }
 
-export const rememberUsername = (userId: string, username: string) => remember(userId, { username });
 /** What was last seen of this person, at once and without the network. */
-export async function seenProfile(userId: string): Promise<{ profile?: Profile; username?: string }> {
-  const { profile, username } = await seen(userId);
-  return { profile, username };
-}
+export const seenProfile = (userId: string): Promise<Seen> => seen(userId);
 export function forgetProfile(): Promise<void> {
   return AsyncStorage.removeItem(SEEN_KEY).catch(() => {});
 }
@@ -74,7 +78,7 @@ export async function loadProfile(): Promise<Profile> {
         bio: data.bio ?? '',
         avatarUri: data.avatar_uri ?? undefined,
       };
-      remember(session.user.id, { profile });
+      rememberProfile(session.user.id, { profile });
       return profile;
     }
     return { ...DEFAULT_PROFILE, ...(await seen(session.user.id)).profile, unknown: true };

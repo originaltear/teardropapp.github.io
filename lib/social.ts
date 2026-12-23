@@ -960,12 +960,14 @@ export async function getProfileStats(userId: string): Promise<{
   cry_count: number;
   follower_count: number;
   following_count: number;
-}> {
+} | null> {
   const [criesRes, followersRes, followingRes] = await Promise.all([
     supabase.from('cries').select('*', { count: 'exact', head: true }).eq('user_id', userId),
     supabase.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', userId),
     supabase.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', userId),
   ]);
+  // Null, not zeros: no answer does not mean no friends.
+  if (criesRes.error || followersRes.error || followingRes.error) return null;
   return {
     cry_count: criesRes.count ?? 0,
     follower_count: followersRes.count ?? 0,

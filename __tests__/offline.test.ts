@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { autoProvisionAppleProfile, lookupUsername } from '../lib/account-setup';
-import { checkAndSaveAchievements } from '../lib/achievements';
-import { getDefaultCryVisibility, rememberedCryVisibility } from '../lib/social';
-import { loadProfile } from '../lib/profile';
+import { checkAndSaveAchievements, getEarnedTears, getUnlockedAchievements } from '../lib/achievements';
+import { getDefaultCryVisibility, getProfileStats, rememberedCryVisibility } from '../lib/social';
+import { forgetProfile, loadProfile, rememberProfile, seenProfile } from '../lib/profile';
 import { errorText, NEEDS_CONNECTION } from '../lib/reach';
 import { supabase } from '../lib/supabase';
 import { cryAt } from './helpers';
@@ -91,4 +91,21 @@ test('a missing connection is explained, a real answer is passed on', () => {
   expect(errorText({ name: 'AuthRetryableFetchError', message: 'Network request failed', status: 0 })).toBe(NEEDS_CONNECTION);
   expect(errorText({ message: 'TypeError: Network request failed' })).toBe(NEEDS_CONNECTION);
   expect(errorText({ name: 'AuthApiError', message: 'Invalid login credentials', status: 400 })).toBe('Invalid login credentials');
+});
+
+test('numbers and badges that could not be read are not zero', async () => {
+  database(offline);
+  expect(await getProfileStats('me')).toBeNull();
+  expect(await getEarnedTears('me')).toBeNull();
+  expect(await getUnlockedAchievements('me')).toBeNull();
+});
+
+test('what was seen last is kept, for that account only', async () => {
+  rememberProfile('me', { username: 'ann' });
+  rememberProfile('me', { stats: { cry_count: 3, follower_count: 2, following_count: 1 } });
+  await new Promise(r => setTimeout(r, 20));
+  expect(await seenProfile('me')).toMatchObject({ username: 'ann', stats: { follower_count: 2 } });
+  expect((await seenProfile('someone-else')).username).toBeUndefined();
+  await forgetProfile();
+  expect((await seenProfile('me')).username).toBeUndefined();
 });

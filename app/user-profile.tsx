@@ -95,7 +95,7 @@ export default function UserProfileScreen() {
           getUserCries(id),
         ]);
         setProfile(profileRes.data as PublicProfile);
-        setStats(statsRes);
+        if (statsRes) setStats(statsRes);
         // Coming back from a cry refreshes the first page; keep any older pages
         // already loaded so the list doesn't shrink under the reader.
         setCries(prev => {

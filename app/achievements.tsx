@@ -12,6 +12,7 @@ import { useTheme } from '../lib/themes';
 import { useFocusEffect } from 'expo-router';
 import { useAuth } from '../lib/auth';
 import { DATE_LOCALE } from '../lib/format';
+import { seenProfile } from '../lib/profile';
 import { ACHIEVEMENTS, getUnlockedAchievements, getTearInfo, type Achievement } from '../lib/achievements';
 import { supabase } from '../lib/supabase';
 import { UiIcon } from '../components/UiIcon';
@@ -32,7 +33,10 @@ export default function AchievementsScreen() {
 
   useFocusEffect(useCallback(() => {
     if (!session) { setLoading(false); return; }
-    getUnlockedAchievements(session.user.id)
+    const userId = session.user.id;
+    getUnlockedAchievements(userId)
+      // Without a connection: the ones seen last, not a page where all are locked.
+      .then(async list => list ?? (await seenProfile(userId)).achievements ?? [])
       .then(list => {
         const map: Record<string, string> = {};
         for (const a of list) map[a.id] = a.unlocked_at;

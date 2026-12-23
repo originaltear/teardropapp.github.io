@@ -9,7 +9,7 @@ import { useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { loadCries, withEarly, Cry } from '../../lib/storage';
 import { countCountries } from '../../lib/countries';
-import { loadProfile, saveProfile, seenProfile, rememberUsername, uploadAvatar, Profile, DEFAULT_PROFILE } from '../../lib/profile';
+import { loadProfile, saveProfile, seenProfile, rememberProfile, uploadAvatar, Profile, DEFAULT_PROFILE } from '../../lib/profile';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../lib/auth';
 import { getProfileStats } from '../../lib/social';
@@ -20,7 +20,7 @@ import {
 import { TearsBadge } from '../../components/TearsBadge';
 import { useAchievementToast } from '../../components/AchievementToastProvider';
 import {
-  isWrappedEnabled, currentWrappedYear, criesInYear, MIN_CRIES_FOR_WRAPPED,
+  isWrappedEnabled, wasWrappedEnabled, currentWrappedYear, criesInYear, MIN_CRIES_FOR_WRAPPED,
 } from '../../lib/wrapped';
 import { TearProgress } from '../../components/TearProgress';
 import { supabase } from '../../lib/supabase';
@@ -240,16 +240,28 @@ export default function ProfileScreen() {
 
     // Theirs at once, instead of "You" until the server has answered. Marked
     // unknown so it cannot be edited and saved before that.
-    seenProfile(session.user.id).then(({ profile: p, username: u }) => {
+    const userId = session.user.id;
+    seenProfile(userId).then(s => {
+      const { profile: p, username: u, stats: st } = s;
       if (p) setProfile(prev => (prev === DEFAULT_PROFILE ? { ...p, unknown: true } : prev));
       if (u) setUsername(prev => prev ?? u);
+      if (st) setStats(prev => (prev.cry_count || prev.follower_count || prev.following_count ? prev : st));
+      if (s.selectedTears) setSelectedTearsState(prev => (prev.length ? prev : s.selectedTears!));
+      if (s.earnedTears) setEarnedTears(prev => (prev.length ? prev : s.earnedTears!));
+      if (s.achievements) setRecentAchievements(prev => (prev.length ? prev : s.achievements!.slice(0, 4)));
     });
+    wasWrappedEnabled().then(on => { if (on) setWrappedOn(true); });
     // Keep what is on screen when it cannot be fetched again.
     loadProfile().then(p => setProfile(prev => (p.unknown && prev !== DEFAULT_PROFILE ? { ...prev, unknown: true } : p)));
     isWrappedEnabled().then(setWrappedOn).catch(() => {});
 
     if (session) {
-      getProfileStats(session.user.id).then(setStats);
+      // Each keeps what is on screen when it gets no answer.
+      getProfileStats(userId).then(s => {
+        if (!s) return;
+        setStats(s);
+        rememberProfile(userId, { stats: s });
+      });
 
       supabase.from('profiles').select('username, selected_tears').eq('id', session.user.id).single()
         .then(({ data, error }) => {
@@ -257,15 +269,23 @@ export default function ProfileScreen() {
             setProfile(p => ({ ...p, unknown: true }));
             return;
           }
-          if (data?.username) rememberUsername(session.user.id, data.username);
+          rememberProfile(userId, {
+            username: data?.username ?? undefined, selectedTears: data?.selected_tears ?? [],
+          });
           setUsername(data?.username ?? null);
           setSelectedTearsState(data?.selected_tears ?? []);
         });
 
-      getEarnedTears(session.user.id).then(setEarnedTears);
+      getEarnedTears(userId).then(tears => {
+        if (!tears) return;
+        setEarnedTears(tears);
+        rememberProfile(userId, { earnedTears: tears });
+      });
 
       getUnlockedAchievements(session.user.id).then(list => {
+        if (!list) return;
         setRecentAchievements(list.slice(0, 4));
+        rememberProfile(userId, { achievements: list });
       });
 
       criesP.then(c =>
@@ -353,7 +373,7 @@ export default function ProfileScreen() {
         {/* Stats row — Cries · Countries · Following · Followers */}
         <View style={styles.statsRow}>
           <TouchableOpacity style={styles.statCell} onPress={() => router.push('/my-cries')}>
-            <Text style={styles.statValue}>{stats.cry_count || cries.length}</Text>
+            <Text style={styles.statValue}>{(!profile.unknown && stats.cry_count) || cries.length}</Text>
             <Text style={[styles.statLabel, styles.statTappable]}>Cries</Text>
           </TouchableOpacity>
           <View style={styles.statDivider} />

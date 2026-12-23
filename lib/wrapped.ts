@@ -13,6 +13,7 @@
 
 import { supabase } from './supabase';
 import { EMOTIONS, emotionById, QUICK_EMOTION, type Emotion } from './emotions';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Cry } from './storage';
 import { countryName } from './countries';
 
@@ -393,6 +394,13 @@ export async function getWrappedRank(year: number): Promise<WrappedRank> {
 
 // ─── Availability ─────────────────────────────────────────────────────────────
 
+const FLAG_KEY = 'teardrop_wrapped_enabled';
+
+/** The last known answer, at once and without the network. */
+export async function wasWrappedEnabled(): Promise<boolean> {
+  return (await AsyncStorage.getItem(FLAG_KEY).catch(() => null)) === 'true';
+}
+
 /**
  * Remote kill-switch. The recap ships dark and is turned on from the
  * `app_config.wrapped_enabled` flag — no new build needed to launch it in
@@ -403,12 +411,16 @@ export async function isWrappedEnabled(): Promise<boolean> {
   // flipping the shared flag (which opens it for every user at once).
   if (__DEV__) return true;
   try {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('app_config')
       .select('wrapped_enabled')
       .eq('id', 1)
       .single();
-    return data?.wrapped_enabled === true;
+    // Without a connection the last answer still holds.
+    if (error || !data) return (await AsyncStorage.getItem(FLAG_KEY)) === 'true';
+    const on = data.wrapped_enabled === true;
+    await AsyncStorage.setItem(FLAG_KEY, String(on));
+    return on;
   } catch {
     return false;
   }

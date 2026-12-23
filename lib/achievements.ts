@@ -316,12 +316,14 @@ function checkLocalConditions(cries: Cry[]): Set<string> {
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
-export async function getUnlockedAchievements(userId: string): Promise<{ id: string; unlocked_at: string }[]> {
-  const { data } = await supabase
+/** Null when the server could not be asked. */
+export async function getUnlockedAchievements(userId: string): Promise<{ id: string; unlocked_at: string }[] | null> {
+  const { data, error } = await supabase
     .from('achievements_unlocked')
     .select('achievement_id, unlocked_at')
     .eq('user_id', userId)
     .order('unlocked_at', { ascending: false });
+  if (error) return null;
   return (data ?? []).map(r => ({ id: r.achievement_id, unlocked_at: r.unlocked_at }));
 }
 
@@ -428,10 +430,10 @@ export async function checkAndSaveAchievements(
 /**
  * Get all earned tears for a user (from achievements + special status).
  */
-export async function getEarnedTears(userId: string): Promise<string[]> {
-  const { data } = await supabase
+export async function getEarnedTears(userId: string): Promise<string[] | null> {
+  const { data, error } = await supabase
     .from('profiles').select('earned_tears').eq('id', userId).single();
-  return data?.earned_tears ?? [];
+  return error ? null : data?.earned_tears ?? [];
 }
 
 /**

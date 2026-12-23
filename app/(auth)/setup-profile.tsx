@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity,
-  StyleSheet, Platform,
+  View, Text, TextInput, TouchableOpacity, Platform,
   ActivityIndicator, ScrollView,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -10,7 +9,7 @@ import { useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import { errorText, NEEDS_CONNECTION } from '../../lib/reach';
 import { useAuth } from '../../lib/auth';
-import { useTheme } from '../../lib/themes';
+import { useTheme, themedStyles } from '../../lib/themes';
 import { PressableScale } from '../../components/PressableScale';
 import { UiIcon } from '../../components/UiIcon';
 import { Tear } from '../../components/EmotionIcon';
@@ -38,6 +37,7 @@ const VISIBILITY_OPTS: { value: Visibility; icon: string; label: string; sub: st
 ];
 
 export default function SetupProfileScreen() {
+  const s = useS();
   const router = useRouter();
   const { refreshUsername } = useAuth();
   const { theme: { accent } } = useTheme();
@@ -265,16 +265,16 @@ export default function SetupProfileScreen() {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const s = StyleSheet.create({
+const useS = themedStyles(accent => ({
   container: { flex: 1, backgroundColor: '#0d1117' },
   scroll: { flexGrow: 1, paddingHorizontal: 28, paddingTop: 40, paddingBottom: 40, justifyContent: 'center' },
 
   logoArea: { alignItems: 'center', marginBottom: 44, gap: 10 },
   logoCircle: {
     width: 72, height: 72, borderRadius: 36,
-    backgroundColor: '#6fe0e6',
+    backgroundColor: accent,
     alignItems: 'center', justifyContent: 'center',
-    shadowColor: '#6fe0e6', shadowOffset: { width: 0, height: 8 },
+    shadowColor: accent, shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.4, shadowRadius: 20, elevation: 12,
   },
   title: { color: '#e2e8f0', fontSize: 26, fontWeight: '800' },
@@ -289,7 +289,7 @@ const s = StyleSheet.create({
     backgroundColor: '#111827', borderWidth: 1, borderColor: '#1f2937',
     borderRadius: 12, paddingHorizontal: 14,
   },
-  atSign: { color: '#6fe0e6', fontSize: 17, fontWeight: '700', marginRight: 4 },
+  atSign: { color: accent, fontSize: 17, fontWeight: '700', marginRight: 4 },
   inputInline: {
     flex: 1, paddingVertical: 14,
     color: '#e2e8f0', fontSize: 17,
@@ -319,14 +319,14 @@ const s = StyleSheet.create({
     borderWidth: 2, borderColor: '#374151',
     alignItems: 'center', justifyContent: 'center',
   },
-  visRadioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#6fe0e6' },
+  visRadioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: accent },
 
   errorTxt: { color: '#ef6f6f', fontSize: 13, marginTop: 16, lineHeight: 18 },
 
   btn: {
-    backgroundColor: '#6fe0e6', borderRadius: 14,
+    backgroundColor: accent, borderRadius: 14,
     paddingVertical: 16, alignItems: 'center', marginTop: 32,
   },
   btnDisabled: { opacity: 0.4 },
   btnTxt: { color: '#0d1117', fontSize: 17, fontWeight: '700' },
-});
+}));

@@ -17,9 +17,11 @@ import { Avatar } from '../components/Avatar';
 import { UiIcon } from '../components/UiIcon';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 import { confirm, done, notice } from '../lib/dialogs';
+import { useTheme } from '../lib/themes';
 
 
 export default function BlockedUsersScreen() {
+  const { theme: { accent } } = useTheme();
   const { session } = useAuth();
   const [users, setUsers] = useState<BlockedUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -50,7 +52,7 @@ export default function BlockedUsersScreen() {
   return (
     <SubScreen title="Blocked users">
       {loading ? (
-        <View style={s.center}><ActivityIndicator color="#6fe0e6" /></View>
+        <View style={s.center}><ActivityIndicator color={accent} /></View>
       ) : users.length === 0 ? (
         <View style={s.center}>
           <View style={s.emptyEmoji}>

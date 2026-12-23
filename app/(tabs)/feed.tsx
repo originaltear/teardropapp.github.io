@@ -1,7 +1,6 @@
 import { useCallback, useRef, useState, useEffect, useMemo, memo } from 'react';
-import { useTheme } from '../../lib/themes';
-import {
-  StyleSheet, View, Text, FlatList, TouchableOpacity,
+import { useTheme, themedStyles } from '../../lib/themes';
+import { View, Text, FlatList, TouchableOpacity,
   ActivityIndicator, RefreshControl, Animated, ScrollView,
 } from 'react-native';
 import { tapLight, selection } from '../../lib/haptics';
@@ -47,6 +46,7 @@ const FeedItem = memo(function FeedItem({ cry, onSelect, quickBadge, selectMode,
   /** Your own feed: every row would repeat your name and avatar, so drop both. */
   hideAuthor?: boolean;
 }) {
+  const styles = useStyles();
   const emotion = emotionById(cry.emotion);
   const color = emotion?.color ?? '#6fe0e6';
   const enter = useRef(new Animated.Value(0)).current;
@@ -153,6 +153,7 @@ const FeedItem = memo(function FeedItem({ cry, onSelect, quickBadge, selectMode,
 type FeedTab = 'mine' | 'following';
 
 export default function FeedScreen() {
+  const styles = useStyles();
   const { session } = useAuth();
   const router = useRouter();
   const { theme: { accent } } = useTheme();
@@ -682,7 +683,7 @@ export default function FeedScreen() {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(accent => ({
   container: { flex: 1, backgroundColor: '#0d1117' },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -694,7 +695,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, paddingVertical: 7,
     borderRadius: 20, borderWidth: 1, borderColor: '#1f2937',
   },
-  addFriendsTxt: { color: '#6fe0e6', fontSize: 13, fontWeight: '600' },
+  addFriendsTxt: { color: accent, fontSize: 13, fontWeight: '600' },
   chipRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
 
   tabRow: {
@@ -745,7 +746,7 @@ const styles = StyleSheet.create({
   emptyTitle: { color: TEXT_SECONDARY, fontSize: 17, fontWeight: '600' },
   emptySub: { color: TEXT_SECONDARY, fontSize: 13, textAlign: 'center', lineHeight: 20 },
   emptyBtn: {
-    marginTop: 8, backgroundColor: '#6fe0e6',
+    marginTop: 8, backgroundColor: accent,
     paddingHorizontal: 24, paddingVertical: 12, borderRadius: 20,
   },
   emptyBtnTxt: { color: '#0d1117', fontSize: 15, fontWeight: '700' },
@@ -774,13 +775,13 @@ const styles = StyleSheet.create({
   itemTags: { color: TEXT_TERTIARY, fontSize: 13 },
   quickBadge: { color: '#eab308', fontSize: 11 },
   quickBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  itemChecked: { backgroundColor: '#6fe0e610' },
+  itemChecked: { backgroundColor: accent + '10' },
   checkCircle: {
     width: 22, height: 22, borderRadius: 11, alignSelf: 'center',
     borderWidth: 2, borderColor: '#374151',
     alignItems: 'center', justifyContent: 'center',
   },
-  checkCircleOn: { borderColor: '#6fe0e6', backgroundColor: '#6fe0e6' },
+  checkCircleOn: { borderColor: accent, backgroundColor: accent },
   quickChip: {
     width: 48, height: 48, borderRadius: 12,
     backgroundColor: '#111827', borderWidth: 1, borderColor: '#1f2937',
@@ -790,4 +791,4 @@ const styles = StyleSheet.create({
   itemMeta: { flexDirection: 'row', gap: 8, marginTop: 2 },
   metaTag: { color: TEXT_TERTIARY, fontSize: 13 },
   metaCount: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-});
+}));

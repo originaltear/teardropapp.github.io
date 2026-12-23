@@ -5,11 +5,12 @@
  * before accessing social features. Appears when a guest taps
  * something that requires an account (Add Friends, likes, etc.).
  */
-import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Modal, View, Text, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { UiIcon } from './UiIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
+import { themedStyles, useTheme } from '../lib/themes';
 
 interface Props {
   visible: boolean;
@@ -17,6 +18,8 @@ interface Props {
 }
 
 export function AuthGateModal({ visible, onClose }: Props) {
+  const s = useS();
+  const { theme: { accent } } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
@@ -37,7 +40,7 @@ export function AuthGateModal({ visible, onClose }: Props) {
           navigation gives the system the last stretch of it. */}
       <View style={[s.sheet, { paddingBottom: 36 + insets.bottom }]}>
         <View style={s.handle} />
-        <UiIcon name="users" size={40} color="#6fe0e6" strokeWidth={1.7} />
+        <UiIcon name="users" size={40} color={accent} strokeWidth={1.7} />
         <Text style={s.title}>Connect with others</Text>
         <Text style={s.sub}>
           Create an account or log in to add friends, see their cries, and more.
@@ -59,7 +62,7 @@ export function AuthGateModal({ visible, onClose }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useS = themedStyles(accent => ({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
   sheet: {
     backgroundColor: '#111827',
@@ -77,7 +80,7 @@ const s = StyleSheet.create({
   sub: { color: TEXT_SECONDARY, fontSize: 15, textAlign: 'center', lineHeight: 20, paddingHorizontal: 16 },
 
   signupBtn: {
-    backgroundColor: '#6fe0e6', borderRadius: 14,
+    backgroundColor: accent, borderRadius: 14,
     paddingVertical: 14, paddingHorizontal: 48,
     alignItems: 'center', marginTop: 8, width: '100%',
   },
@@ -92,4 +95,4 @@ const s = StyleSheet.create({
 
   cancelBtn: { paddingVertical: 8 },
   cancelTxt: { color: TEXT_TERTIARY, fontSize: 13 },
-});
+}));

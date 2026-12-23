@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet,
+  View, Text, ScrollView, TouchableOpacity,
   ActivityIndicator, TextInput, Keyboard,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -21,7 +21,7 @@ import {
 } from '../lib/social';
 import { supabase } from '../lib/supabase';
 import { getWaitingMedia } from '../lib/storage';
-import { useTheme } from '../lib/themes';
+import { useTheme, themedStyles } from '../lib/themes';
 import { Avatar } from '../components/Avatar';
 import { TagPills } from '../components/TagPills';
 import { Drops } from '../components/Drops';
@@ -45,6 +45,7 @@ import { askToBlock } from '../lib/block';
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function CryDetailScreen() {
+  const s = useS();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { theme: { accent } } = useTheme();
   const router = useRouter();
@@ -418,7 +419,7 @@ export default function CryDetailScreen() {
             {!isOwn && session && (
               <>
                 <TouchableOpacity style={s.likeBtn} onPress={toggleLike} activeOpacity={0.75}>
-                  <Tear size={18} filled={liked} color={liked ? '#6fe0e6' : TEXT_TERTIARY} />
+                  <Tear size={18} filled={liked} color={liked ? accent : TEXT_TERTIARY} />
                   <Text style={[s.likeTxt, liked && { color: accent }]}>
                     {liked ? 'Liked' : 'Like'}
                   </Text>
@@ -609,6 +610,7 @@ function CommentItem({ comment, accent, isOwn, canInteract, onLike, onReply, onD
   onDelete: () => void;
   onReport: () => void;
 }) {
+  const s = useS();
   return (
     <View style={s.commentRow}>
       <Avatar uri={comment.profile.avatar_uri} size={30} />
@@ -654,7 +656,7 @@ function CommentItem({ comment, accent, isOwn, canInteract, onLike, onReply, onD
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const s = StyleSheet.create({
+const useS = themedStyles(accent => ({
   container: { flex: 1, backgroundColor: '#0d1117' },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -662,7 +664,7 @@ const s = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: '#1f2937',
   },
   backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  backTxt: { color: '#6fe0e6', fontSize: 20 },
+  backTxt: { color: accent, fontSize: 20 },
   headerTitle: { color: '#e2e8f0', fontSize: 17, fontWeight: '600' },
 
   content: { padding: 20, gap: 14 },
@@ -694,7 +696,7 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: '#1f2937',
   },
   likeTxt: { color: TEXT_TERTIARY, fontSize: 15, fontWeight: '600' },
-  likeTxtActive: { color: '#6fe0e6' },
+  likeTxtActive: { color: accent },
   likeCount: { color: TEXT_TERTIARY, fontSize: 13 },
   // Deliberately the quietest text on the screen. It is reassurance, not a score.
   seenBy: { color: TEXT_TERTIARY, fontSize: 13, marginTop: 2 },
@@ -709,7 +711,7 @@ const s = StyleSheet.create({
     flex: 1, backgroundColor: '#111827', borderRadius: 10, padding: 10,
     borderWidth: 1, borderColor: '#1f2937',
   },
-  commentUser: { color: '#6fe0e6', fontSize: 13, fontWeight: '600', marginBottom: 3 },
+  commentUser: { color: accent, fontSize: 13, fontWeight: '600', marginBottom: 3 },
   commentText: { color: '#94a3b8', fontSize: 13, lineHeight: 18 },
 
   commentsOffTxt: { color: TEXT_TERTIARY, fontSize: 13 },
@@ -747,7 +749,7 @@ const s = StyleSheet.create({
   },
   sendBtn: {
     width: 38, height: 38, borderRadius: 19,
-    backgroundColor: '#6fe0e6', alignItems: 'center', justifyContent: 'center',
+    backgroundColor: accent, alignItems: 'center', justifyContent: 'center',
   },
   sendTxt: { color: '#0d1117', fontSize: 17, fontWeight: '700' },
 
@@ -757,4 +759,4 @@ const s = StyleSheet.create({
   retry: { marginTop: 14, borderRadius: 14, paddingVertical: 11, paddingHorizontal: 24 },
   retryTxt: { color: '#0d1117', fontSize: 15, fontWeight: '700' },
   emptyTxt: { color: TEXT_SECONDARY, fontSize: 17 },
-});
+}));

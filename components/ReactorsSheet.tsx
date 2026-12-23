@@ -20,11 +20,13 @@ import { UiIcon } from './UiIcon';
 import { Tear } from './EmotionIcon';
 import { Avatar } from './Avatar';
 import { TEXT_TERTIARY } from '../lib/colors';
+import { useTheme } from '../lib/themes';
 
 
 export function ReactorsSheet({ cryId, visible, onClose }: {
   cryId: string; visible: boolean; onClose: () => void;
 }) {
+  const { theme: { accent } } = useTheme();
   const router = useRouter();
   const [people, setPeople] = useState<Reactor[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -58,7 +60,7 @@ export function ReactorsSheet({ cryId, visible, onClose }: {
             </View>
 
             {loading ? (
-              <View style={s.center}><ActivityIndicator color="#6fe0e6" /></View>
+              <View style={s.center}><ActivityIndicator color={accent} /></View>
             ) : people === null ? (
               <Text style={s.hidden}>
                 This person has chosen not to show who reacts to their cries.
@@ -78,8 +80,8 @@ export function ReactorsSheet({ cryId, visible, onClose }: {
                       <Text style={s.handle2} numberOfLines={1}>@{item.username}</Text>
                     </View>
                     <View style={s.marks}>
-                      {item.liked ? <Tear size={15} filled color="#6fe0e6" /> : null}
-                      {item.hugged ? <UiIcon name="heartHandshake" size={15} color="#6fe0e6" /> : null}
+                      {item.liked ? <Tear size={15} filled color={accent} /> : null}
+                      {item.hugged ? <UiIcon name="heartHandshake" size={15} color={accent} /> : null}
                     </View>
                   </TouchableOpacity>
                 )}

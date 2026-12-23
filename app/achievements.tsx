@@ -4,11 +4,11 @@
  */
 import { useCallback, useState, useRef, useEffect } from 'react';
 import {
-  View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, Animated, Modal,
+  View, Text, FlatList, TouchableOpacity, ActivityIndicator, Animated, Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { useTheme } from '../lib/themes';
+import { useTheme, themedStyles } from '../lib/themes';
 import { useFocusEffect } from 'expo-router';
 import { useAuth } from '../lib/auth';
 import { DATE_LOCALE } from '../lib/format';
@@ -24,6 +24,7 @@ function formatDate(iso: string) {
 }
 
 export default function AchievementsScreen() {
+  const s = useS();
   const router = useRouter();
   const { theme: { accent } } = useTheme();
   const { session } = useAuth();
@@ -163,7 +164,7 @@ export default function AchievementsScreen() {
                   )}
                 </View>
 
-                {unlocked && <UiIcon name="check" size={18} color="#6fe0e6" />}
+                {unlocked && <UiIcon name="check" size={18} color={accent} />}
               </TouchableOpacity>
             );
           }}
@@ -240,7 +241,7 @@ export default function AchievementsScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const useS = themedStyles(accent => ({
   container: { flex: 1, backgroundColor: '#0d1117' },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -248,7 +249,7 @@ const s = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: '#1f2937',
   },
   backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  backTxt: { color: '#6fe0e6', fontSize: 20 },
+  backTxt: { color: accent, fontSize: 20 },
   title: { color: '#e2e8f0', fontSize: 17, fontWeight: '700' },
   subtitle: { color: TEXT_TERTIARY, fontSize: 13 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -270,7 +271,7 @@ const s = StyleSheet.create({
     width: 48, height: 48, borderRadius: 14,
     backgroundColor: '#1f2937', alignItems: 'center', justifyContent: 'center',
   },
-  emojiWrapUnlocked: { backgroundColor: '#6fe0e615', borderWidth: 1, borderColor: '#6fe0e630' },
+  emojiWrapUnlocked: { backgroundColor: accent + '15', borderWidth: 1, borderColor: accent + '30' },
   emoji: { fontSize: 26 },
 
   info: { flex: 1, gap: 3 },
@@ -289,7 +290,7 @@ const s = StyleSheet.create({
   },
   tearTagTxt: { color: '#f2cf6b', fontSize: 11, fontWeight: '600' },
 
-  rowDate: { color: '#6fe0e6', fontSize: 13, fontVariant: ['tabular-nums'] },
+  rowDate: { color: accent, fontSize: 13, fontVariant: ['tabular-nums'] },
   rowMsg: { color: TEXT_TERTIARY, fontSize: 13, fontStyle: 'italic', lineHeight: 16 },
   rowHow: { color: TEXT_SECONDARY, fontSize: 13, lineHeight: 16 },
   rankBadge: { color: '#f2cf6b', fontSize: 11, fontWeight: '600', marginTop: 2 },
@@ -330,4 +331,4 @@ const s = StyleSheet.create({
     alignItems: 'center', marginTop: 20, alignSelf: 'stretch',
   },
   popupCloseTxt: { color: '#0d1117', fontSize: 15, fontWeight: '700' },
-});
+}));

@@ -8,6 +8,7 @@
 import { memo } from 'react';
 import { View, Image, Text } from 'react-native';
 import { Tear } from './EmotionIcon';
+import { useTheme } from '../lib/themes';
 
 export const Avatar = memo(function Avatar({
   uri, size = 36, fallbackColor = '#1f2937',
@@ -16,6 +17,7 @@ export const Avatar = memo(function Avatar({
   size?: number;
   fallbackColor?: string;
 }) {
+  const { theme: { accent } } = useTheme();
   if (uri) {
     return (
       <Image
@@ -36,7 +38,7 @@ export const Avatar = memo(function Avatar({
       {/* On the muted surface the drop is the accent; on a coloured
           placeholder it is cut out in the background ink instead, or a cyan
           drop on a cyan circle simply disappears. */}
-      <Tear size={size * 0.5} filled color={fallbackColor === '#1f2937' ? '#6fe0e6' : '#0d1117'} />
+      <Tear size={size * 0.5} filled color={fallbackColor === '#1f2937' ? accent : '#0d1117'} />
     </View>
   );
 });

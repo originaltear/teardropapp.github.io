@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity,
-  StyleSheet, Platform,
+  View, Text, TextInput, TouchableOpacity, Platform,
   ActivityIndicator, ScrollView,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -13,7 +12,7 @@ import { supabase } from '../../lib/supabase';
 import { errorText } from '../../lib/reach';
 import { runOAuth, friendlyOAuthError } from '../../lib/oauth';
 import { signInWithApple } from '../../lib/apple-auth';
-import { useTheme } from '../../lib/themes';
+import { useTheme, themedStyles } from '../../lib/themes';
 import { PressableScale } from '../../components/PressableScale';
 import { UiIcon } from '../../components/UiIcon';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../../lib/colors';
@@ -29,6 +28,7 @@ WebBrowser.maybeCompleteAuthSession();
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function SignupScreen() {
+  const styles = useStyles();
   const router = useRouter();
   const { theme: { accent } } = useTheme();
   const [email, setEmail]       = useState('');
@@ -96,7 +96,7 @@ export default function SignupScreen() {
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
         <View style={styles.confirmedArea}>
           <View style={styles.confirmedEmoji}>
-            <UiIcon name="mail" size={44} color="#6fe0e6" strokeWidth={1.5} />
+            <UiIcon name="mail" size={44} color={accent} strokeWidth={1.5} />
           </View>
           <Text style={styles.confirmedTitle}>Check your email</Text>
           <Text style={styles.confirmedSub}>
@@ -284,6 +284,7 @@ function OAuthButton({ label, icon, iconColor, loading, disabled, onPress }: {
   label: string; icon: string; iconColor: string;
   loading: boolean; disabled: boolean; onPress: () => void;
 }) {
+  const styles = useStyles();
   return (
     <TouchableOpacity
       style={[styles.oauthBtn, disabled && styles.btnDisabled]}
@@ -303,13 +304,13 @@ function OAuthButton({ label, icon, iconColor, loading, disabled, onPress }: {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(accent => ({
   container: { flex: 1, backgroundColor: '#0d1117' },
   scroll: { flexGrow: 1, paddingHorizontal: 28, paddingTop: 16, paddingBottom: 32 },
 
   backRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 32 },
-  backArrow: { color: '#6fe0e6', fontSize: 17 },
-  backTxt: { color: '#6fe0e6', fontSize: 15, fontWeight: '600' },
+  backArrow: { color: accent, fontSize: 17 },
+  backTxt: { color: accent, fontSize: 15, fontWeight: '600' },
 
   header: { marginBottom: 28, gap: 6 },
   title: { color: '#e2e8f0', fontSize: 28, fontWeight: '800' },
@@ -352,7 +353,7 @@ const styles = StyleSheet.create({
   errorTxt: { color: '#ef6f6f', fontSize: 13, marginTop: 8, lineHeight: 18 },
 
   btn: {
-    backgroundColor: '#6fe0e6', borderRadius: 14,
+    backgroundColor: accent, borderRadius: 14,
     paddingVertical: 16, alignItems: 'center', marginTop: 24,
   },
   btnDisabled: { opacity: 0.5 },
@@ -360,16 +361,16 @@ const styles = StyleSheet.create({
 
   switchRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 32 },
   switchTxt: { color: TEXT_TERTIARY, fontSize: 15 },
-  switchLink: { color: '#6fe0e6', fontSize: 15, fontWeight: '600' },
+  switchLink: { color: accent, fontSize: 15, fontWeight: '600' },
 
   // Email confirmation screen
   confirmedArea: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 40 },
   confirmedEmoji: {},
   confirmedTitle: { color: '#e2e8f0', fontSize: 20, fontWeight: '700' },
   confirmedSub: { color: TEXT_TERTIARY, fontSize: 15, textAlign: 'center', lineHeight: 22 },
-  confirmedEmail: { color: '#6fe0e6', fontWeight: '600' },
+  confirmedEmail: { color: accent, fontWeight: '600' },
   backBtn: {
-    marginTop: 8, backgroundColor: '#6fe0e6', borderRadius: 14,
+    marginTop: 8, backgroundColor: accent, borderRadius: 14,
     paddingVertical: 14, paddingHorizontal: 32,
   },
   backBtnTxt: { color: '#0d1117', fontSize: 15, fontWeight: '700' },
@@ -378,4 +379,4 @@ const styles = StyleSheet.create({
     textAlign: 'center', marginTop: 14, paddingHorizontal: 4,
   },
   legalLink: { textDecorationLine: 'underline' },
-});
+}));

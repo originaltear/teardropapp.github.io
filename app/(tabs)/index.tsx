@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  StyleSheet, View, TouchableOpacity, Text,
+import { View, TouchableOpacity, Text,
   ActivityIndicator, Modal, FlatList, ScrollView, Linking,
   useWindowDimensions,
 } from 'react-native';
@@ -31,7 +30,7 @@ import { AudioPlayer } from '../../components/AudioPlayer';
 import { CryPhoto } from '../../components/CryPhoto';
 import { fullDateTime, timeAgo } from '../../lib/format';
 import { tapLight, tapMedium, selection } from '../../lib/haptics';
-import { useTheme } from '../../lib/themes';
+import { useTheme, themedStyles } from '../../lib/themes';
 import { Tear } from '../../components/EmotionIcon';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../../lib/colors';
 import { notice, openSettingsNotice } from '../../lib/dialogs';
@@ -88,6 +87,7 @@ const FILTER_A11Y: Record<MapFilter, string> = {
 // ─── Cry detail card ──────────────────────────────────────────────────────────
 
 function CryDetailCard({ cry: rawCry, onClose }: { cry: Cry | SocialCry; onClose: () => void }) {
+  const styles = useStyles();
   const cry = normalizeCry(rawCry);
   const emotion = emotionById(cry.emotion);
   const hasProfile = !!cry.profile;
@@ -198,6 +198,7 @@ function CryDetailCard({ cry: rawCry, onClose }: { cry: Cry | SocialCry; onClose
 // Cap the scrollable list so the sheet never covers the whole screen.
 
 function ClusterRow({ cry: rawCry, onPress }: { cry: Cry | SocialCry; onPress: () => void }) {
+  const styles = useStyles();
   const cry = normalizeCry(rawCry);
   const emotion = emotionById(cry.emotion);
   const color = emotion?.color ?? '#6fe0e6';
@@ -229,6 +230,7 @@ function ClusterRow({ cry: rawCry, onPress }: { cry: Cry | SocialCry; onPress: (
 // ─── Map screen ───────────────────────────────────────────────────────────────
 
 export default function MapScreen() {
+  const styles = useStyles();
   // No bottom inset anywhere below. This screen lives inside the tab navigator,
   // whose bar is already `60 + insets.bottom` tall, so the content area above it
   // ends clear of the system's navigation buttons. Adding the inset again here
@@ -866,7 +868,7 @@ export default function MapScreen() {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(accent => ({
   container: { flex: 1, backgroundColor: '#0d1117' },
   map: { flex: 1 },
 
@@ -915,7 +917,7 @@ const styles = StyleSheet.create({
     gap: 12, paddingHorizontal: 40,
   },
   loadingText: { color: TEXT_SECONDARY, fontSize: 15, marginTop: 12 },
-  errorTitle: { color: '#6fe0e6', fontSize: 17, fontWeight: '600' },
+  errorTitle: { color: accent, fontSize: 17, fontWeight: '600' },
   errorSub: { color: TEXT_TERTIARY, fontSize: 15, textAlign: 'center' },
   settingsBtn: {
     marginTop: 8, borderRadius: 14,
@@ -943,14 +945,14 @@ const styles = StyleSheet.create({
   quickFab: {
     width: 48, height: 48, borderRadius: 24,
     backgroundColor: 'rgba(13,17,23,0.92)',
-    borderWidth: 1, borderColor: '#6fe0e6',
+    borderWidth: 1, borderColor: accent,
     alignItems: 'center', justifyContent: 'center',
   },
   quickFabIcon: { fontSize: 20 },
   fab: {
-    width: FAB_SIZE, height: FAB_SIZE, borderRadius: FAB_SIZE / 2, backgroundColor: '#6fe0e6',
+    width: FAB_SIZE, height: FAB_SIZE, borderRadius: FAB_SIZE / 2, backgroundColor: accent,
     alignItems: 'center', justifyContent: 'center',
-    shadowColor: '#6fe0e6', shadowOffset: { width: 0, height: 4 },
+    shadowColor: accent, shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.4, shadowRadius: 12, elevation: 8,
   },
   fabIcon: { fontSize: 32, color: '#0d1117', lineHeight: 36, fontWeight: '300' },
@@ -989,7 +991,7 @@ const styles = StyleSheet.create({
     padding: 12, borderWidth: 1, borderColor: '#1f2937',
   },
   noteText: { color: '#94a3b8', fontSize: 15, lineHeight: 20 },
-  readMore: { color: '#6fe0e6', fontSize: 14, fontWeight: '600', marginTop: 10 },
+  readMore: { color: accent, fontSize: 14, fontWeight: '600', marginTop: 10 },
   noNote: { color: TEXT_TERTIARY, fontSize: 13 },
   fullCryBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
@@ -1038,4 +1040,4 @@ const styles = StyleSheet.create({
   clNote: { color: TEXT_SECONDARY, fontSize: 13 },
   clDate: { color: TEXT_TERTIARY, fontSize: 11, fontVariant: ['tabular-nums'] },
   clArrow: { color: TEXT_TERTIARY, fontSize: 20, fontWeight: '300' },
-});
+}));

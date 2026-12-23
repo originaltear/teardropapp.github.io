@@ -4,14 +4,13 @@
  */
 import { useCallback, useState } from 'react';
 import {
-  View, Text, FlatList, TouchableOpacity,
-  StyleSheet, Image, ActivityIndicator,
+  View, Text, FlatList, TouchableOpacity, Image, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useFocusEffect } from 'expo-router';
 import { getFollowList, followUser, unfollowUser, UserResult } from '../lib/social';
-import { useTheme } from '../lib/themes';
+import { useTheme, themedStyles } from '../lib/themes';
 import { ListSkeleton } from '../components/Skeleton';
 import { useAuth } from '../lib/auth';
 import { UiIcon } from '../components/UiIcon';
@@ -21,6 +20,7 @@ import { confirm, notice } from '../lib/dialogs';
 
 
 export default function FollowListScreen() {
+  const s = useS();
   const { userId, type } = useLocalSearchParams<{ userId: string; type: 'followers' | 'following' }>();
   const router = useRouter();
   const { theme: { accent } } = useTheme();
@@ -118,7 +118,7 @@ export default function FollowListScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const useS = themedStyles(accent => ({
   container: { flex: 1, backgroundColor: '#0d1117' },
   header: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
@@ -126,7 +126,7 @@ const s = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: '#1f2937',
   },
   backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  backTxt: { color: '#6fe0e6', fontSize: 20 },
+  backTxt: { color: accent, fontSize: 20 },
   title: { flex: 1, color: '#e2e8f0', fontSize: 20, fontWeight: '700' },
   count: { color: TEXT_TERTIARY, fontSize: 15, fontVariant: ['tabular-nums'] },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -136,7 +136,7 @@ const s = StyleSheet.create({
   info: { flex: 1 },
   name: { color: '#e2e8f0', fontSize: 15, fontWeight: '600' },
   handle: { color: TEXT_TERTIARY, fontSize: 13 },
-  btnFollow: { backgroundColor: '#6fe0e6', paddingHorizontal: 16, paddingVertical: 7, borderRadius: 20 },
+  btnFollow: { backgroundColor: accent, paddingHorizontal: 16, paddingVertical: 7, borderRadius: 20 },
   btnFollowTxt: { color: '#0d1117', fontSize: 13, fontWeight: '700' },
   btnFollowing: { backgroundColor: '#ef444422', borderWidth: 1, borderColor: '#ef4444', paddingHorizontal: 16, paddingVertical: 7, borderRadius: 20 },
   btnFollowingTxt: { color: '#ef4444', fontSize: 13, fontWeight: '700' },
@@ -144,4 +144,4 @@ const s = StyleSheet.create({
   emptyWrap: { flexGrow: 1, justifyContent: 'center' },
   empty: { alignItems: 'center', gap: 10, padding: 40 },
   emptyTxt: { color: TEXT_SECONDARY, fontSize: 17 },
-});
+}));

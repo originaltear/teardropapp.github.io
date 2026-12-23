@@ -6,12 +6,12 @@
  */
 import { useCallback, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity,
+  View, Text, TouchableOpacity,
   Image, ActivityIndicator, SectionList,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { useTheme } from '../lib/themes';
+import { useTheme, themedStyles } from '../lib/themes';
 import { useFocusEffect } from 'expo-router';
 import { useAuth } from '../lib/auth';
 import {
@@ -26,6 +26,7 @@ import { notice } from '../lib/dialogs';
 
 
 export default function CloseFriendsScreen() {
+  const styles = useStyles();
   const router = useRouter();
   const { theme: { accent } } = useTheme();
   const { session } = useAuth();
@@ -156,13 +157,13 @@ export default function CloseFriendsScreen() {
                   disabled={isLoading}
                 >
                   {isLoading
-                    ? <ActivityIndicator size="small" color={isClose ? '#0d1117' : '#6fe0e6'} />
+                    ? <ActivityIndicator size="small" color={isClose ? '#0d1117' : accent} />
                     : <View style={styles.toggleRow}>
                         <UiIcon
                           name="star"
                           size={13}
                           filled={isClose}
-                          color={isClose ? '#0d1117' : '#6fe0e6'}
+                          color={isClose ? '#0d1117' : accent}
                         />
                         <Text style={[styles.toggleTxt, isClose && styles.toggleTxtActive]}>
                           {isClose ? 'Added' : 'Add'}
@@ -180,7 +181,7 @@ export default function CloseFriendsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(accent => ({
   container: { flex: 1, backgroundColor: '#0d1117' },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -188,7 +189,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: '#1f2937',
   },
   backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  backTxt: { color: '#6fe0e6', fontSize: 28, lineHeight: 32 },
+  backTxt: { color: accent, fontSize: 28, lineHeight: 32 },
   title: { color: '#e2e8f0', fontSize: 17, fontWeight: '700' },
   subtitle: {
     color: TEXT_TERTIARY, fontSize: 13, paddingHorizontal: 20,
@@ -220,11 +221,11 @@ const styles = StyleSheet.create({
   handle: { color: TEXT_TERTIARY, fontSize: 13 },
   toggleBtn: {
     paddingHorizontal: 16, paddingVertical: 8,
-    borderRadius: 16, borderWidth: 1, borderColor: '#6fe0e6',
+    borderRadius: 16, borderWidth: 1, borderColor: accent,
     minWidth: 80, alignItems: 'center',
   },
-  toggleBtnActive: { backgroundColor: '#6fe0e6', borderColor: '#6fe0e6' },
-  toggleTxt: { color: '#6fe0e6', fontSize: 13, fontWeight: '600' },
+  toggleBtnActive: { backgroundColor: accent, borderColor: accent },
+  toggleTxt: { color: accent, fontSize: 13, fontWeight: '600' },
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   toggleTxtActive: { color: '#0d1117' },
-});
+}));

@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { selection } from '../lib/haptics';
 import { TEXT_TERTIARY } from '../lib/colors';
+import { useTheme } from '../lib/themes';
 
 export function SectionLabel({ text }: { text: string }) {
   return <Text style={s.section}>{text}</Text>;
@@ -51,6 +52,7 @@ export function SettingsRow({ label, value, danger, onPress, children }: {
 export function ToggleRow({ label, hint, value, onChange }: {
   label: string; hint?: string; value: boolean; onChange: (v: boolean) => void;
 }) {
+  const { theme: { accent } } = useTheme();
   return (
     <View style={s.row}>
       <View style={{ flex: 1, paddingRight: 12 }}>
@@ -62,7 +64,7 @@ export function ToggleRow({ label, hint, value, onChange }: {
         // Every toggle in the app goes through this component, so the tick
         // lives here rather than being remembered at each call site.
         onValueChange={v => { selection(); onChange(v); }}
-        trackColor={{ false: '#1f2937', true: '#6fe0e6' }}
+        trackColor={{ false: '#1f2937', true: accent }}
         thumbColor="#e2e8f0"
       />
     </View>

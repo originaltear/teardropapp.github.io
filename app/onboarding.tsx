@@ -6,7 +6,7 @@
 
 import { useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity,
+  View, Text, TouchableOpacity,
   FlatList, useWindowDimensions, NativeScrollEvent, NativeSyntheticEvent,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,6 +15,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { UiIcon } from '../components/UiIcon';
 import { Tear } from '../components/EmotionIcon';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
+import { themedStyles, useTheme } from '../lib/themes';
 
 export const ONBOARDING_KEY = 'onboarding_complete';
 
@@ -48,6 +49,8 @@ const SLIDES: Slide[] = [
 ];
 
 export default function OnboardingScreen() {
+  const s = useS();
+  const { theme: { accent } } = useTheme();
   // Read at render, not at import. Dimensions.get('window') at module scope is
   // measured once when the bundle loads and never again, so a rotation, a
   // split screen or a foldable being opened left the pages the wrong width and
@@ -106,8 +109,8 @@ export default function OnboardingScreen() {
           <View style={[s.slide, { width: W }]}>
             <View style={s.iconCircle}>
               {item.icon === 'tear'
-                ? <Tear size={56} filled={false} color="#6fe0e6" />
-                : <UiIcon name={item.icon} size={52} color="#6fe0e6" strokeWidth={1.5} />}
+                ? <Tear size={56} filled={false} color={accent} />
+                : <UiIcon name={item.icon} size={52} color={accent} strokeWidth={1.5} />}
             </View>
             <Text style={s.title}>{item.title}</Text>
             <Text style={s.body}>{item.body}</Text>
@@ -141,7 +144,7 @@ export default function OnboardingScreen() {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const s = StyleSheet.create({
+const useS = themedStyles(accent => ({
   container: { flex: 1, backgroundColor: '#0d1117' },
 
   topBar: {
@@ -166,7 +169,7 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: '#1f2937',
     alignItems: 'center', justifyContent: 'center',
     marginBottom: 8,
-    shadowColor: '#6fe0e6', shadowOffset: { width: 0, height: 0 },
+    shadowColor: accent, shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.25, shadowRadius: 24, elevation: 10,
   },
 
@@ -195,13 +198,13 @@ const s = StyleSheet.create({
     backgroundColor: '#1f2937',
   },
   dotActive: {
-    width: 20, backgroundColor: '#6fe0e6',
+    width: 20, backgroundColor: accent,
   },
 
   footer: { paddingHorizontal: 32, paddingBottom: 12 },
 
   getStartedBtn: {
-    backgroundColor: '#6fe0e6',
+    backgroundColor: accent,
     borderRadius: 16,
     paddingVertical: 18,
     alignItems: 'center',
@@ -215,5 +218,5 @@ const s = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#111827',
   },
-  nextTxt: { color: '#6fe0e6', fontSize: 17, fontWeight: '600' },
-});
+  nextTxt: { color: accent, fontSize: 17, fontWeight: '600' },
+}));

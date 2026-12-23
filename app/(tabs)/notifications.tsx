@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import {
-  StyleSheet, View, Text, FlatList,
+import { View, Text, FlatList,
   TouchableOpacity, RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,7 +12,7 @@ import {
 } from '../../lib/social';
 import { supabase } from '../../lib/supabase';
 import { clearBadge } from '../../lib/notifications';
-import { useTheme } from '../../lib/themes';
+import { useTheme, themedStyles } from '../../lib/themes';
 import { Avatar } from '../../components/Avatar';
 import { ListSkeleton } from '../../components/Skeleton';
 import { emotionById } from '../../lib/emotions';
@@ -35,8 +34,9 @@ import { TEXT_SECONDARY, TEXT_TERTIARY } from '../../lib/colors';
  * button itself is. Everything else is an interface icon.
  */
 function NotifBadge({ type }: { type: Notification['type'] }) {
+  const { theme: { accent } } = useTheme();
   if (type === 'like' || type === 'comment_like') {
-    return <Tear size={13} filled color="#6fe0e6" />;
+    return <Tear size={13} filled color={accent} />;
   }
   const name = {
     comment: 'messageCircle',
@@ -79,6 +79,7 @@ function NotifRow({ notif, onPress, onOpenProfile, onFollowBack, followBackDone 
   onFollowBack?: () => void;
   followBackDone?: boolean;
 }) {
+  const styles = useStyles();
   const { theme: { accent } } = useTheme();
   const cryEmotion = notif.cry ? emotionById(notif.cry.emotion) : null;
   const name = notif.actor?.display_name ?? 'Someone';
@@ -149,6 +150,7 @@ function NotifRow({ notif, onPress, onOpenProfile, onFollowBack, followBackDone 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function NotificationsScreen() {
+  const styles = useStyles();
   const { session } = useAuth();
   const router = useRouter();
   const { theme: { accent } } = useTheme();
@@ -307,7 +309,7 @@ export default function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(accent => ({
   container: { flex: 1, backgroundColor: '#0d1117' },
   header: {
     paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16,
@@ -330,10 +332,10 @@ const styles = StyleSheet.create({
   rowName: { fontWeight: '700' },
   rowTime: { color: TEXT_TERTIARY, fontSize: 13 },
   chevron: { color: TEXT_TERTIARY, fontSize: 20 },
-  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#6fe0e6' },
+  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: accent },
   btnFollowBack: {
     paddingHorizontal: 14, paddingVertical: 7,
-    borderRadius: 16, backgroundColor: '#6fe0e6',
+    borderRadius: 16, backgroundColor: accent,
   },
   btnFollowBackTxt: { color: '#0d1117', fontSize: 13, fontWeight: '700' },
   btnFollowing: {
@@ -348,4 +350,4 @@ const styles = StyleSheet.create({
   emptyEmoji: { opacity: 0.4 },
   emptyTitle: { color: TEXT_SECONDARY, fontSize: 17, fontWeight: '600' },
   emptySub: { color: TEXT_SECONDARY, fontSize: 13, textAlign: 'center', lineHeight: 20 },
-});
+}));

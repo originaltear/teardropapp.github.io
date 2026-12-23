@@ -1,11 +1,10 @@
 ﻿import { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  View, Text, TextInput, FlatList, TouchableOpacity,
-  StyleSheet, ActivityIndicator, Image,
+  View, Text, TextInput, FlatList, TouchableOpacity, ActivityIndicator, Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { useTheme } from '../lib/themes';
+import { useTheme, themedStyles } from '../lib/themes';
 import {
   searchUsers, followUser, unfollowUser,
   respondToFriendRequest, getPendingRequests,
@@ -24,6 +23,7 @@ import { confirm, notice } from '../lib/dialogs';
 // ─── User row ─────────────────────────────────────────────────────────────────
 
 function UserRow({ user, onAction }: { user: UserResult; onAction: (u: UserResult, action: string) => void }) {
+  const styles = useStyles();
   const relationLabel: Record<UserResult['relation'], string> = {
     none: 'Follow',
     following: 'Unfollow',
@@ -77,6 +77,7 @@ function RequestRow({ req, onRespond }: {
   req: FriendRequest;
   onRespond: (id: string, action: 'accepted' | 'rejected') => void;
 }) {
+  const styles = useStyles();
   const p = req.from_profile;
   return (
     <View style={styles.userRow}>
@@ -101,6 +102,7 @@ function RequestRow({ req, onRespond }: {
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function FriendsScreen() {
+  const styles = useStyles();
   const router = useRouter();
   const { theme: { accent } } = useTheme();
   const [query, setQuery] = useState('');
@@ -285,21 +287,21 @@ export default function FriendsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(accent => ({
   container: { flex: 1, backgroundColor: '#0d1117' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, gap: 12 },
   backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  backTxt: { color: '#6fe0e6', fontSize: 20 },
+  backTxt: { color: accent, fontSize: 20 },
   title: { flex: 1, color: '#e2e8f0', fontSize: 20, fontWeight: '700' },
   badge: {
-    backgroundColor: '#6fe0e6', borderRadius: 12,
+    backgroundColor: accent, borderRadius: 12,
     paddingHorizontal: 8, paddingVertical: 3, minWidth: 24, alignItems: 'center',
   },
   badgeTxt: { color: '#0d1117', fontSize: 13, fontWeight: '700' },
 
   tabs: { flexDirection: 'row', paddingHorizontal: 16, gap: 8, marginBottom: 8 },
   tabBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: '#1f2937' },
-  tabActive: { backgroundColor: '#6fe0e6', borderColor: '#6fe0e6' },
+  tabActive: { backgroundColor: accent, borderColor: accent },
   tabTxt: { color: TEXT_TERTIARY, fontSize: 13, fontWeight: '600' },
   tabTxtActive: { color: '#0d1117' },
 
@@ -310,7 +312,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#1f2937',
     paddingHorizontal: 14,
   },
-  atSign: { color: '#6fe0e6', fontSize: 17, fontWeight: '700' },
+  atSign: { color: accent, fontSize: 17, fontWeight: '700' },
   searchInput: { flex: 1, color: '#e2e8f0', fontSize: 15, paddingVertical: 12 },
 
   userRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, gap: 12 },
@@ -319,13 +321,13 @@ const styles = StyleSheet.create({
   userInfo: { flex: 1 },
   userName: { color: '#e2e8f0', fontSize: 15, fontWeight: '600' },
   userHandle: { color: TEXT_TERTIARY, fontSize: 13 },
-  reqLabel: { color: '#6fe0e6', fontSize: 13, marginTop: 2 },
+  reqLabel: { color: accent, fontSize: 13, marginTop: 2 },
 
   relationBtn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20 },
-  btnFollow: { backgroundColor: '#6fe0e6' },
+  btnFollow: { backgroundColor: accent },
   btnFollowing: { backgroundColor: '#ef444422', borderWidth: 1, borderColor: '#ef4444' },
   btnRequested: { backgroundColor: 'transparent', borderWidth: 1, borderColor: '#374151' },
-  btnAccept: { backgroundColor: '#6fe0e6', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20 },
+  btnAccept: { backgroundColor: accent, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20 },
   btnReject: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: '#374151', alignItems: 'center', justifyContent: 'center' },
   relationTxt: { color: '#0d1117', fontSize: 13, fontWeight: '700' },
   relationTxtUnfollow: { color: '#ef4444', fontSize: 13, fontWeight: '700' },
@@ -345,4 +347,4 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderStyle: 'dashed',
   },
   inviteTxt: { fontSize: 15, fontWeight: '600' },
-});
+}));

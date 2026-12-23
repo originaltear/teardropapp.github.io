@@ -6,15 +6,18 @@
  * the system dialog unused for a later ask (see lib/push-ask.ts).
  */
 import {
-  View, Text, Modal, TouchableOpacity, StyleSheet, useWindowDimensions,
+  View, Text, Modal, TouchableOpacity, useWindowDimensions,
 } from 'react-native';
 import { UiIcon } from './UiIcon';
+import { themedStyles, useTheme } from '../lib/themes';
 
 export function PushAskSheet({ visible, onAllow, onLater }: {
   visible: boolean;
   onAllow: () => void;
   onLater: () => void;
 }) {
+  const s = useS();
+  const { theme: { accent } } = useTheme();
   const { width } = useWindowDimensions();
   if (!visible) return null;
 
@@ -22,7 +25,7 @@ export function PushAskSheet({ visible, onAllow, onLater }: {
     <Modal transparent animationType="fade" statusBarTranslucent onRequestClose={onLater}>
       <View style={s.backdrop}>
         <View style={[s.card, { width: Math.min(width - 48, 420) }]}>
-          <UiIcon name="heartHandshake" size={40} color="#6fe0e6" />
+          <UiIcon name="heartHandshake" size={40} color={accent} />
           <Text style={s.title}>Want to know when a friend sends you a hug?</Text>
           <Text style={s.body}>
             Teardrop lets you know when someone reacts to your cries or a friend shares one.
@@ -45,7 +48,7 @@ export function PushAskSheet({ visible, onAllow, onLater }: {
   );
 }
 
-const s = StyleSheet.create({
+const useS = themedStyles(accent => ({
   backdrop: {
     flex: 1, backgroundColor: 'rgba(0,0,0,0.75)',
     alignItems: 'center', justifyContent: 'center',
@@ -62,8 +65,8 @@ const s = StyleSheet.create({
   body: { color: '#94a3b8', fontSize: 15, textAlign: 'center', lineHeight: 22 },
   btn: {
     marginTop: 8, alignSelf: 'stretch', alignItems: 'center',
-    backgroundColor: '#6fe0e6', borderRadius: 14, paddingVertical: 13,
+    backgroundColor: accent, borderRadius: 14, paddingVertical: 13,
   },
   btnTxt: { color: '#0d1117', fontSize: 17, fontWeight: '700' },
   later: { color: '#94a3b8', fontSize: 15, fontWeight: '600', paddingVertical: 6 },
-});
+}));

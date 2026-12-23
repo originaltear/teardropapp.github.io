@@ -4,13 +4,14 @@
  */
 import { useEffect, useRef } from 'react';
 import {
-  View, Text, Modal, TouchableOpacity, StyleSheet,
+  View, Text, Modal, TouchableOpacity,
   Animated, Dimensions,
 } from 'react-native';
 import type { Achievement } from '../lib/achievements';
 import { success } from '../lib/haptics';
 import { AchievementIcon } from './AchievementIcon';
 import { TEXT_SECONDARY } from '../lib/colors';
+import { themedStyles } from '../lib/themes';
 
 const { width } = Dimensions.get('window');
 
@@ -20,6 +21,7 @@ interface Props {
 }
 
 export function AchievementToast({ achievement, onDismiss }: Props) {
+  const s = useS();
   const scale = useRef(new Animated.Value(0.7)).current;
   const opacity = useRef(new Animated.Value(0)).current;
 
@@ -72,7 +74,7 @@ export function AchievementToast({ achievement, onDismiss }: Props) {
   );
 }
 
-const s = StyleSheet.create({
+const useS = themedStyles(accent => ({
   backdrop: {
     flex: 1, backgroundColor: 'rgba(0,0,0,0.75)',
     alignItems: 'center', justifyContent: 'center',
@@ -83,17 +85,17 @@ const s = StyleSheet.create({
     backgroundColor: '#111827',
     borderRadius: 24, borderWidth: 1, borderColor: '#1f2937',
     alignItems: 'center', padding: 32, gap: 12,
-    shadowColor: '#6fe0e6', shadowOffset: { width: 0, height: 0 },
+    shadowColor: accent, shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.4, shadowRadius: 30, elevation: 24,
     position: 'relative', overflow: 'visible',
   },
   glowRing: {
     position: 'absolute', top: -1, left: -1, right: -1, bottom: -1,
-    borderRadius: 24, borderWidth: 1, borderColor: '#6fe0e620',
+    borderRadius: 24, borderWidth: 1, borderColor: accent + '20',
   },
   glowRingTear: { borderColor: '#f2cf6b40' },
   eyebrow: {
-    color: '#6fe0e6', fontSize: 11,
+    color: accent, fontSize: 11,
     letterSpacing: 2, textTransform: 'uppercase',
   },
   emoji: { marginVertical: 4 },
@@ -109,8 +111,8 @@ const s = StyleSheet.create({
     textAlign: 'center', lineHeight: 22, paddingHorizontal: 8,
   },
   btn: {
-    marginTop: 8, backgroundColor: '#6fe0e6',
+    marginTop: 8, backgroundColor: accent,
     borderRadius: 14, paddingVertical: 12, paddingHorizontal: 40,
   },
   btnTxt: { color: '#0d1117', fontSize: 17, fontWeight: '700' },
-});
+}));

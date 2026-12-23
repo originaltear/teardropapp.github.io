@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity,
-  StyleSheet, Platform,
+  View, Text, TextInput, TouchableOpacity, Platform,
   ActivityIndicator, ScrollView, Animated,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -14,7 +13,7 @@ import { errorText } from '../../lib/reach';
 import { useFeature } from '../../lib/flags';
 import { runOAuth, friendlyOAuthError } from '../../lib/oauth';
 import { signInWithApple } from '../../lib/apple-auth';
-import { useTheme } from '../../lib/themes';
+import { useTheme, themedStyles } from '../../lib/themes';
 import { PressableScale } from '../../components/PressableScale';
 import { Tear } from '../../components/EmotionIcon';
 import { TEXT_TERTIARY } from '../../lib/colors';
@@ -24,6 +23,7 @@ WebBrowser.maybeCompleteAuthSession();
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function LoginScreen() {
+  const styles = useStyles();
   const router = useRouter();
   const { theme: { accent } } = useTheme();
   const canReset = useFeature('password_reset');
@@ -245,6 +245,7 @@ function OAuthButton({ label, icon, iconColor, loading, disabled, onPress }: {
   label: string; icon: string; iconColor: string;
   loading: boolean; disabled: boolean; onPress: () => void;
 }) {
+  const styles = useStyles();
   return (
     <TouchableOpacity
       style={[styles.oauthBtn, disabled && styles.btnDisabled]}
@@ -264,16 +265,16 @@ function OAuthButton({ label, icon, iconColor, loading, disabled, onPress }: {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(accent => ({
   container: { flex: 1, backgroundColor: '#0d1117' },
   scroll: { flexGrow: 1, paddingHorizontal: 28, paddingTop: 24, paddingBottom: 32, justifyContent: 'center' },
 
   logoArea: { alignItems: 'center', marginBottom: 44, gap: 8 },
   logoCircle: {
     width: 72, height: 72, borderRadius: 36,
-    backgroundColor: '#6fe0e6',
+    backgroundColor: accent,
     alignItems: 'center', justifyContent: 'center',
-    shadowColor: '#6fe0e6', shadowOffset: { width: 0, height: 8 },
+    shadowColor: accent, shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.4, shadowRadius: 20, elevation: 12,
   },
   appName: { color: '#e2e8f0', fontSize: 28, fontWeight: '800', letterSpacing: 0.5 },
@@ -297,7 +298,7 @@ const styles = StyleSheet.create({
   errorTxt: { color: '#ef6f6f', fontSize: 13, marginTop: 8, lineHeight: 18 },
 
   primaryBtn: {
-    backgroundColor: '#6fe0e6', borderRadius: 14,
+    backgroundColor: accent, borderRadius: 14,
     paddingVertical: 16, alignItems: 'center', marginTop: 24,
   },
   btnDisabled: { opacity: 0.5 },
@@ -323,8 +324,8 @@ const styles = StyleSheet.create({
 
   switchRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 28 },
   switchTxt: { color: TEXT_TERTIARY, fontSize: 15 },
-  switchLink: { color: '#6fe0e6', fontSize: 15, fontWeight: '600' },
+  switchLink: { color: accent, fontSize: 15, fontWeight: '600' },
 
   guestBtn: { alignItems: 'center', marginTop: 16, paddingVertical: 8 },
   guestTxt: { color: TEXT_TERTIARY, fontSize: 13, textDecorationLine: 'underline' },
-});
+}));

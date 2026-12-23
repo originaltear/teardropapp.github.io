@@ -4,7 +4,7 @@
  */
 import { useState, useCallback, useMemo } from 'react';
 import {
-  View, Text, FlatList, TouchableOpacity, StyleSheet,
+  View, Text, FlatList, TouchableOpacity,
   Modal, ScrollView, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -28,6 +28,7 @@ import { timeAgo, fullDateTime } from '../lib/format';
 import { placeLabel } from '../lib/city';
 import { warning, success, selection } from '../lib/haptics';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
+import { themedStyles, useTheme } from '../lib/themes';
 
 // ─── Detail sheet ─────────────────────────────────────────────────────────────
 
@@ -37,6 +38,7 @@ function DetailModal({ cry, onClose, onDelete, onEdit }: {
   onDelete: (id: string) => void;
   onEdit: () => void;
 }) {
+  const s = useS();
   const emotion = emotionById(cry.emotion);
   const [deleting, setDeleting] = useState(false);
 
@@ -114,6 +116,8 @@ type CryFilter = 'all' | 'quick' | 'shared';
 const isShared = (c: Cry) => !!c.visibility && c.visibility !== 'only_me';
 
 export default function MyCriesScreen() {
+  const s = useS();
+  const { theme: { accent } } = useTheme();
   const router = useRouter();
   // Opened from Visibility to go through what others can see: only those cries,
   // ready to be picked, each saying who it is shared with.
@@ -322,7 +326,7 @@ export default function MyCriesScreen() {
         contentContainerStyle={cries.length === 0 ? s.emptyWrap : undefined}
         ListEmptyComponent={!loaded ? (
           // Not "No cries yet": we do not know that before the answer is in.
-          <View style={s.empty}><ActivityIndicator color="#6fe0e6" /></View>
+          <View style={s.empty}><ActivityIndicator color={accent} /></View>
         ) : (
           <View style={s.empty}>
             <View style={{ opacity: 0.3 }}>
@@ -373,7 +377,7 @@ export default function MyCriesScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const useS = themedStyles(accent => ({
   container: { flex: 1, backgroundColor: '#0d1117' },
   header: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
@@ -381,7 +385,7 @@ const s = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: '#1f2937',
   },
   backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  backTxt: { color: '#6fe0e6', fontSize: 20 },
+  backTxt: { color: accent, fontSize: 20 },
   title: { flex: 1, color: '#e2e8f0', fontSize: 20, fontWeight: '700' },
   count: { color: TEXT_TERTIARY, fontSize: 15, fontVariant: ['tabular-nums'] },
 
@@ -396,9 +400,9 @@ const s = StyleSheet.create({
     paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16,
     borderWidth: 1, borderColor: '#1f2937', backgroundColor: '#111827',
   },
-  filterChipActive: { borderColor: '#6fe0e6', backgroundColor: '#6fe0e610' },
+  filterChipActive: { borderColor: accent, backgroundColor: accent + '10' },
   filterChipTxt: { color: TEXT_TERTIARY, fontSize: 13, fontWeight: '600' },
-  filterChipTxtActive: { color: '#6fe0e6' },
+  filterChipTxtActive: { color: accent },
   sortBtn: { paddingHorizontal: 10, paddingVertical: 6 },
   sortTxt: { color: TEXT_TERTIARY, fontSize: 13 },
 
@@ -406,14 +410,14 @@ const s = StyleSheet.create({
   quickBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
 
   // Bulk select
-  selectBtnTxt: { color: '#6fe0e6', fontSize: 15, fontWeight: '600' },
-  rowSelected: { backgroundColor: '#6fe0e610' },
+  selectBtnTxt: { color: accent, fontSize: 15, fontWeight: '600' },
+  rowSelected: { backgroundColor: accent + '10' },
   checkCircle: {
     width: 22, height: 22, borderRadius: 11, alignSelf: 'center',
     borderWidth: 2, borderColor: '#374151',
     alignItems: 'center', justifyContent: 'center',
   },
-  checkCircleOn: { borderColor: '#6fe0e6', backgroundColor: '#6fe0e6' },
+  checkCircleOn: { borderColor: accent, backgroundColor: accent },
 
   row: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
   emotionName: { fontSize: 15, fontWeight: '600' },
@@ -450,7 +454,7 @@ const s = StyleSheet.create({
   noteBox: { backgroundColor: '#0d1117', borderRadius: 10, padding: 12, borderWidth: 1, borderColor: '#1f2937' },
   noteText: { color: '#94a3b8', fontSize: 15, lineHeight: 20 },
   noNote: { color: TEXT_TERTIARY, fontSize: 13 },
-  audioBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#0d1117', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, borderWidth: 1, borderColor: '#6fe0e6' },
-  audioIcon: { fontSize: 17, color: '#6fe0e6' },
-  audioTxt: { color: '#6fe0e6', fontSize: 15, fontWeight: '500' },
-});
+  audioBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#0d1117', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, borderWidth: 1, borderColor: accent },
+  audioIcon: { fontSize: 17, color: accent },
+  audioTxt: { color: accent, fontSize: 15, fontWeight: '500' },
+}));

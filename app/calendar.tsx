@@ -4,11 +4,11 @@
  */
 import { useCallback, useState } from 'react';
 import {
-  View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator,
+  View, Text, TouchableOpacity, ScrollView, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { useTheme } from '../lib/themes';
+import { useTheme, themedStyles } from '../lib/themes';
 import { useFocusEffect } from 'expo-router';
 import { loadCries, withEarly, Cry } from '../lib/storage';
 import { emotionById } from '../lib/emotions';
@@ -48,6 +48,8 @@ function DayCell({
   isSelected: boolean;
   onPress: () => void;
 }) {
+  const d = useD();
+  const { theme: { accent } } = useTheme();
   const emotion = dominantEmotion ? emotionById(dominantEmotion) : null;
   const color = emotion?.color ?? '#6fe0e6';
 
@@ -55,7 +57,7 @@ function DayCell({
     <TouchableOpacity
       style={[
         d.cell,
-        isSelected && { borderColor: '#6fe0e6', borderWidth: 1 },
+        isSelected && { borderColor: accent, borderWidth: 1 },
         isToday && d.todayCell,
       ]}
       onPress={onPress}
@@ -71,24 +73,26 @@ function DayCell({
   );
 }
 
-const d = StyleSheet.create({
+const useD = themedStyles(accent => ({
   cell: {
     flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center',
     borderRadius: 10, borderWidth: 1, borderColor: 'transparent', gap: 2,
   },
-  todayCell: { backgroundColor: '#6fe0e610', borderColor: '#6fe0e640', borderWidth: 1 },
+  todayCell: { backgroundColor: accent + '10', borderColor: accent + '40', borderWidth: 1 },
   dayNum: { color: '#94a3b8', fontSize: 13 },
-  todayNum: { color: '#6fe0e6', fontWeight: '700' },
+  todayNum: { color: accent, fontWeight: '700' },
   dot: {
     width: 18, height: 18, borderRadius: 9,
     alignItems: 'center', justifyContent: 'center',
   },
   dotTxt: { color: '#0d1117', fontSize: 11, fontWeight: '700' },
-});
+}));
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function CalendarScreen() {
+  const d = useD();
+  const s = useS();
   const router = useRouter();
   const { theme: { accent } } = useTheme();
   const now = new Date();
@@ -269,7 +273,7 @@ export default function CalendarScreen() {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const s = StyleSheet.create({
+const useS = themedStyles(accent => ({
   container: { flex: 1, backgroundColor: '#0d1117' },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -277,13 +281,13 @@ const s = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: '#1f2937',
   },
   backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  backTxt: { color: '#6fe0e6', fontSize: 20 },
+  backTxt: { color: accent, fontSize: 20 },
   title: { color: '#e2e8f0', fontSize: 17, fontWeight: '700' },
   content: { padding: 16, gap: 16 },
 
   monthNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   navBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  navTxt: { color: '#6fe0e6', fontSize: 26 },
+  navTxt: { color: accent, fontSize: 26 },
   monthTitle: { color: '#e2e8f0', fontSize: 17, fontWeight: '700' },
 
   weekdayRow: { flexDirection: 'row' },
@@ -310,4 +314,4 @@ const s = StyleSheet.create({
   cryEmotion: { fontSize: 15, fontWeight: '600' },
   cryTime: { color: TEXT_TERTIARY, fontSize: 13 },
   cryNote: { color: TEXT_SECONDARY, fontSize: 13, lineHeight: 18, marginTop: 2 },
-});
+}));

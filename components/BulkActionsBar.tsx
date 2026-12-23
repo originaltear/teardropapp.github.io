@@ -3,11 +3,12 @@
  * The screens own the selection state and the post-apply list updates; this
  * module owns the bar UI, the visibility menu and the delete confirmation.
  */
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
 import type { Cry } from '../lib/storage';
 import { UiIcon } from './UiIcon';
 import { ActionSheet } from './ActionSheet';
 import { confirm } from '../lib/dialogs';
+import { themedStyles } from '../lib/themes';
 
 export type CryVisibility = NonNullable<Cry['visibility']>;
 
@@ -58,6 +59,7 @@ export function BulkActionsBar({ count, applying, onChangeVisibility, onDelete }
   onChangeVisibility: () => void;
   onDelete: () => void;
 }) {
+  const s = useS();
   const disabled = count === 0 || applying;
   return (
     <View style={s.bar}>
@@ -93,7 +95,7 @@ export function BulkActionsBar({ count, applying, onChangeVisibility, onDelete }
   );
 }
 
-const s = StyleSheet.create({
+const useS = themedStyles(accent => ({
   bar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
     paddingHorizontal: 16, paddingVertical: 12,
@@ -107,8 +109,8 @@ const s = StyleSheet.create({
   deleteTxt: { color: '#ef4444', fontSize: 15, fontWeight: '700' },
   deleteRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   visBtn: {
-    backgroundColor: '#6fe0e6', borderRadius: 20,
+    backgroundColor: accent, borderRadius: 20,
     paddingHorizontal: 16, paddingVertical: 10,
   },
   visTxt: { color: '#0d1117', fontSize: 15, fontWeight: '700' },
-});
+}));

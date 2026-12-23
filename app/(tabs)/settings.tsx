@@ -68,7 +68,14 @@ function SettingsRow({ label, value, danger, onPress, children }: {
       <Text style={[styles.rowLabel, danger && { color: '#ef6f6f' }]}>{label}</Text>
       {children ?? (
         value !== undefined
-          ? <Text style={[styles.rowValue, danger && { color: '#ef6f6f' }]}>{value}</Text>
+          ? (
+            <Text
+              style={[styles.rowValue, danger && { color: '#ef6f6f' }]}
+              numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
+            >
+              {value}
+            </Text>
+          )
           : <Text style={[styles.rowChevron, danger && { color: '#ef6f6f' }]}>›</Text>
       )}
     </TouchableOpacity>
@@ -830,7 +837,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: '#1f2937',
   },
   rowLabel: { color: '#e2e8f0', fontSize: 15, flex: 1, flexWrap: 'wrap' },
-  rowValue: { color: TEXT_TERTIARY, fontSize: 15, maxWidth: '55%', textAlign: 'right' },
+  rowValue: { color: TEXT_TERTIARY, fontSize: 15, maxWidth: '70%', flexShrink: 1, textAlign: 'right' },
   rowChevron: { color: TEXT_TERTIARY, fontSize: 20 },
   linkTxt: { color: '#6fe0e6', fontSize: 15, fontWeight: '700' },
   linkedTxt: { color: '#4ade80', fontSize: 13, fontWeight: '600' },

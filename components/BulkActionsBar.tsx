@@ -12,7 +12,7 @@ export type CryVisibility = NonNullable<Cry['visibility']>;
 
 export const CRY_VISIBILITY_OPTIONS: { value: CryVisibility; icon: string; label: string; hint: string }[] = [
   { value: 'everyone',      icon: 'globe',  label: 'Everyone',      hint: 'Anyone on Teardrop' },
-  { value: 'followers',     icon: 'users',  label: 'Friends',       hint: 'People who follow you' },
+  { value: 'followers',     icon: 'users',  label: 'Friends',       hint: 'People you follow who follow you back' },
   { value: 'close_friends', icon: 'lock',   label: 'Close friends', hint: 'Only the ones you picked' },
   { value: 'only_me',       icon: 'eyeOff', label: 'Only me',       hint: 'Private, nobody else sees it' },
 ];

@@ -1,7 +1,7 @@
 // Platform-specific: iOS + Android (subscription management differs per store)
 import { useCallback, useState, useEffect, useRef } from 'react';
 import {
-  StyleSheet, View, Text, TouchableOpacity, ScrollView, Alert,
+  StyleSheet, View, Text, TouchableOpacity, ScrollView,
   ActivityIndicator, Switch, TextInput, Modal, Share, Image,
   Platform, Linking,
 } from 'react-native';
@@ -34,6 +34,7 @@ import { SUPPORT_EMAIL, openSupportEmail } from '../guidelines';
 import { UiIcon } from '../../components/UiIcon';
 import { Avatar } from '../../components/Avatar';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../../lib/colors';
+import { confirm, done, notice } from '../../lib/dialogs';
 
 // Hosted privacy policy (same target as the paywall's legal links). Google Play
 // requires an accessible privacy policy for apps that collect account data, so
@@ -244,32 +245,27 @@ export default function SettingsScreen() {
       // Android finishes the link asynchronously via the deep-link handler.
       if (Platform.OS === 'android') setTimeout(refreshIdentities, 1500);
     } else if (result === 'error') {
-      Alert.alert(
+      notice(
         `Couldn't link ${providerLabel(provider)}`,
         'Please try again. If it keeps failing, this sign-in method may not be set up yet.',
       );
     }
   }
 
-  function handleUnlink(identity: UserIdentity) {
+  async function handleUnlink(identity: UserIdentity) {
     if (identities.length <= 1) {
-      Alert.alert('Cannot unlink', 'You must keep at least one login method on your account.');
+      notice('Cannot unlink', 'You must keep at least one login method on your account.');
       return;
     }
-    Alert.alert(
-      `Unlink ${providerLabel(identity.provider)}?`,
-      `You'll no longer be able to log in with ${providerLabel(identity.provider)}.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Unlink', style: 'destructive', onPress: async () => {
-            const result = await unlinkProvider(identity);
-            if (result === 'success') await refreshIdentities();
-            else Alert.alert('Unlink failed', 'Please try again.');
-          },
-        },
-      ],
-    );
+    const yes = await confirm({
+      title: `Unlink ${providerLabel(identity.provider)}?`,
+      message: `You'll no longer be able to log in with ${providerLabel(identity.provider)}.`,
+      action: 'Unlink', icon: 'x',
+    });
+    if (!yes) return;
+    const result = await unlinkProvider(identity);
+    if (result === 'success') await refreshIdentities();
+    else notice('Could not unlink', 'Check your connection and try again.');
   }
 
   // ── Export my data ──
@@ -288,7 +284,7 @@ export default function SettingsScreen() {
         title: 'My Teardrop Data',
       });
     } catch {
-      Alert.alert('Export failed', 'Could not export your data. Please try again.');
+      notice('Could not export your data', 'Check your connection and try again.');
     }
   }
 
@@ -312,9 +308,9 @@ export default function SettingsScreen() {
       if (error) throw error;
       setReportText('');
       setShowReport(false);
-      Alert.alert('Thanks!', 'Your report has been submitted.');
+      done('Thanks, your report is sent');
     } catch {
-      Alert.alert('Error', 'Could not send report. Please try again.');
+      notice('Report not sent', 'Check your connection and try again.');
     } finally {
       setSendingReport(false);
     }
@@ -322,23 +318,20 @@ export default function SettingsScreen() {
 
   // ── Logout ──
   async function handleLogout() {
-    Alert.alert('Log out', 'Are you sure?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Log out', style: 'destructive',
-        onPress: async () => {
-          setLoggingOut(true);
-          try {
-            // Best-effort — a failed token clear must never trap the user in
-            // a logged-in state with a spinning button.
-            await clearPushToken().catch(e => console.warn('[settings] clearPushToken failed:', e));
-            await supabase.auth.signOut();
-          } finally {
-            setLoggingOut(false);
-          }
-        },
-      },
-    ]);
+    const yes = await confirm({
+      title: 'Log out?', message: "You'll need to log in again to see your cries.",
+      action: 'Log out', icon: 'logOut',
+    });
+    if (!yes) return;
+    setLoggingOut(true);
+    try {
+      // Best-effort: a failed token clear must never trap the user in
+      // a logged-in state with a spinning button.
+      await clearPushToken().catch(e => console.warn('[settings] clearPushToken failed:', e));
+      await supabase.auth.signOut();
+    } finally {
+      setLoggingOut(false);
+    }
   }
 
   // ── Delete account ──
@@ -381,8 +374,8 @@ export default function SettingsScreen() {
     } catch (err: any) {
       // Don't surface raw Postgres/network errors to the user.
       console.warn('[settings] account deletion failed:', err?.message);
-      Alert.alert(
-        'Deletion failed',
+      notice(
+        'Account not deleted',
         "We couldn't delete your account right now. Please check your connection and try again, or email hello.teardropapp@gmail.com if it keeps happening.",
       );
     } finally {
@@ -390,25 +383,19 @@ export default function SettingsScreen() {
     }
   }
 
-  function handleDeleteAccount() {
-    Alert.alert(
-      'Delete Account',
-      'This permanently deletes your account, cries, photos and audio. Cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Continue', style: 'destructive',
-          onPress: () => Alert.alert(
-            'Last chance',
-            'Are you absolutely sure? All your data will be permanently erased.',
-            [
-              { text: 'Cancel', style: 'cancel' },
-              { text: 'Delete everything', style: 'destructive', onPress: performDelete },
-            ],
-          ),
-        },
-      ],
-    );
+  async function handleDeleteAccount() {
+    const first = await confirm({
+      title: 'Delete your account?',
+      message: 'This deletes your account, cries, photos and voice notes for good.',
+      action: 'Continue', cancel: 'Keep my account', icon: 'trash',
+    });
+    if (!first) return;
+    const sure = await confirm({
+      title: 'Last chance',
+      message: 'Are you absolutely sure? Nothing can be brought back afterwards.',
+      action: 'Delete everything', cancel: 'Keep my account', icon: 'trash',
+    });
+    if (sure) performDelete();
   }
 
   // ── Render ──
@@ -550,11 +537,11 @@ export default function SettingsScreen() {
                   onPress={() => {
                     if (Platform.OS === 'ios') {
                       Linking.openURL('https://apps.apple.com/account/subscriptions').catch(() =>
-                        Alert.alert('Manage subscription', 'Open Settings → your Apple ID → Subscriptions to manage or cancel your plan.')
+                        notice('Manage subscription', 'Open Settings → your Apple ID → Subscriptions to manage or cancel your plan.')
                       );
                     } else {
                       Linking.openURL('https://play.google.com/store/account/subscriptions').catch(() =>
-                        Alert.alert('Manage subscription', 'Open Google Play → Subscriptions to manage or cancel your plan.')
+                        notice('Manage subscription', 'Open Google Play → Subscriptions to manage or cancel your plan.')
                       );
                     }
                   }}
@@ -594,7 +581,7 @@ export default function SettingsScreen() {
               value="›"
               onPress={() =>
                 Linking.openURL(TERMS_URL).catch(() =>
-                  Alert.alert('Could not open link', 'Please visit ' + TERMS_URL)
+                  notice('Could not open the link', 'Please visit ' + TERMS_URL)
                 )
               }
             />
@@ -603,7 +590,7 @@ export default function SettingsScreen() {
               value="›"
               onPress={() =>
                 Linking.openURL(PRIVACY_URL).catch(() =>
-                  Alert.alert('Could not open link', 'Please visit ' + PRIVACY_URL)
+                  notice('Could not open the link', 'Please visit ' + PRIVACY_URL)
                 )
               }
             />

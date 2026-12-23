@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import {
   StyleSheet, View, Text, ScrollView, TouchableOpacity,
-  TextInput, Platform, Image, Alert, Modal,
+  TextInput, Platform, Image, Modal,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -25,7 +25,7 @@ import {
 import { TearProgress } from '../../components/TearProgress';
 import { supabase } from '../../lib/supabase';
 import { UiIcon } from '../../components/UiIcon';
-import { notice } from '../../lib/dialogs';
+import { notice, openSettingsNotice } from '../../lib/dialogs';
 import { ActionSheet } from '../../components/ActionSheet';
 import { Tear } from '../../components/EmotionIcon';
 import { AchievementIcon } from '../../components/AchievementIcon';
@@ -72,12 +72,12 @@ function EditModal({ profile, earnedTears, selectedTears: initTears, onSave, onC
   async function pickFromSource(source: 'camera' | 'library') {
     if (source === 'camera') {
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
-      if (status !== 'granted') { Alert.alert('Permission needed', 'Camera access is required.'); return; }
+      if (status !== 'granted') { openSettingsNotice('Camera is off', "Allow the camera in your phone's settings to take a photo.", 'camera'); return; }
       const res = await ImagePicker.launchCameraAsync({ mediaTypes: 'images', quality: 0.8, allowsEditing: true, aspect: [1, 1] });
       if (!res.canceled) setAvatarUri(res.assets[0].uri);
     } else {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== 'granted') { Alert.alert('Permission needed', 'Photo library access is required.'); return; }
+      if (status !== 'granted') { openSettingsNotice('Photos are off', "Allow photos in your phone's settings to choose one.", 'image'); return; }
       const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: 'images', quality: 0.8, allowsEditing: true, aspect: [1, 1] });
       if (!res.canceled) setAvatarUri(res.assets[0].uri);
     }
@@ -108,10 +108,7 @@ function EditModal({ profile, earnedTears, selectedTears: initTears, onSave, onC
                   if (!uploaded) {
                     // Don't persist a local file:// path — it breaks on reinstall.
                     setSaving(false);
-                    Alert.alert(
-                      'Photo upload failed',
-                      "We couldn't upload your photo. Please check your connection and try again.",
-                    );
+                    notice('Photo not uploaded', 'Check your connection and try again.');
                     return;
                   }
                   finalUri = uploaded;
@@ -165,7 +162,7 @@ function EditModal({ profile, earnedTears, selectedTears: initTears, onSave, onC
                           )
                         }
                         onLongPress={() => {
-                          if (info) Alert.alert(info.name, info.howObtained);
+                          if (info) notice(info.name, info.howObtained, { icon: info.icon });
                         }}
                         delayLongPress={400}
                       >

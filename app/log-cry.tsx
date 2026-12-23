@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, TextInput,
   ScrollView, ActivityIndicator,
-  Image, Alert, Platform,
+  Image, Platform,
 } from 'react-native';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -32,6 +32,7 @@ import { PressableScale } from '../components/PressableScale';
 import { tapLight, tapMedium, selection, success, warning } from '../lib/haptics';
 import { pushMoment } from '../lib/push-ask';
 import { TEXT_TERTIARY } from '../lib/colors';
+import { confirm, notice, openSettingsNotice } from '../lib/dialogs';
 
 /**
  * Notes were capped at 500 characters. The longest one anyone had written was
@@ -145,7 +146,7 @@ export default function LogCryScreen() {
     getOwnCry(editId).then(found => {
       if (cancelled) return;
       if (!found) {
-        Alert.alert('Not found', 'This cry could not be loaded.');
+        notice('Could not open it', "This cry couldn't be loaded. It may have been deleted, or you may be offline.");
         router.back();
         return;
       }
@@ -263,14 +264,11 @@ export default function LogCryScreen() {
 
   usePreventRemove(hasUnsaved && !saving, ({ data }) => {
     if (leaving.current) { navigation.dispatch(data.action); return; }
-    Alert.alert(
-      isEdit ? 'Discard changes?' : 'Discard this cry?',
-      isEdit ? "Your changes won't be saved." : "What you've added so far won't be saved.",
-      [
-        { text: 'Keep editing', style: 'cancel' },
-        { text: 'Discard', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
-      ],
-    );
+    confirm({
+      title: isEdit ? 'Discard changes?' : 'Discard this cry?',
+      message: isEdit ? "Your changes won't be saved." : "What you've added so far won't be saved.",
+      action: 'Discard', cancel: 'Keep editing', icon: 'trash',
+    }).then(yes => { if (yes) navigation.dispatch(data.action); });
   });
   // Preview player — the source swaps whenever a note is recorded, replaced,
   // or loaded from an existing cry in edit mode.
@@ -294,7 +292,7 @@ export default function LogCryScreen() {
     if (source === 'camera') {
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permission needed', 'Camera access is required to take a photo.');
+        openSettingsNotice('Camera is off', "Allow the camera in your phone's settings to take a photo.", 'camera');
         return;
       }
       // No forced crop — keep the photo exactly as taken (cards/detail views
@@ -307,7 +305,7 @@ export default function LogCryScreen() {
     } else {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permission needed', 'Photo library access is required.');
+        openSettingsNotice('Photos are off', "Allow photos in your phone's settings to choose one.", 'image');
         return;
       }
       const res = await ImagePicker.launchImageLibraryAsync({
@@ -324,7 +322,7 @@ export default function LogCryScreen() {
     try {
       const { granted } = await requestRecordingPermissionsAsync();
       if (!granted) {
-        Alert.alert('Permission needed', 'Microphone access is required to record audio.');
+        openSettingsNotice('Microphone is off', "Allow the microphone in your phone's settings to record a voice note.", 'mic');
         return;
       }
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
@@ -332,7 +330,7 @@ export default function LogCryScreen() {
       recorder.record();
       tapMedium();
     } catch {
-      Alert.alert('Error', 'Could not start recording. Please try again.');
+      notice('Could not start recording', 'Close other apps that use the microphone, then try again.', { icon: 'mic' });
     }
   }
 
@@ -346,7 +344,7 @@ export default function LogCryScreen() {
       setRecordSecs(secs);
       setAudioUri(recorder.uri ?? null);
     } catch {
-      Alert.alert('Error', 'Could not stop recording.');
+      notice('Recording not saved', 'Something went wrong. Please record it again.', { icon: 'mic' });
     }
   }
 
@@ -360,7 +358,7 @@ export default function LogCryScreen() {
       }
       player.play();
     } catch {
-      Alert.alert('Error', 'Could not play audio.');
+      notice('Could not play the voice note', 'Check your connection and try again.');
     }
   }
 
@@ -405,7 +403,7 @@ export default function LogCryScreen() {
       } catch {
         warning();
         setSaving(false);
-        Alert.alert('Could not save', 'Something went wrong saving your changes. Please try again.');
+        notice('Could not save', 'Something went wrong saving your changes. Please try again.');
         return;
       }
       success();
@@ -451,7 +449,7 @@ export default function LogCryScreen() {
       console.warn('[log-cry] save failed:', e);
       warning();
       setSaving(false);
-      Alert.alert('Could not save', 'Something went wrong saving your cry. Please try again.');
+      notice('Could not save', 'Something went wrong saving your cry. Please try again.');
       return;
     }
 

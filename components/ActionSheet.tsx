@@ -1,5 +1,5 @@
 /**
- * A menu that slides up from the bottom, in place of Alert.alert for choices.
+ * A menu that slides up from the bottom, in place of a system alert for choices.
  *
  * Android shows at most three buttons in an alert and drops the rest without a
  * word. That is how "Only me" and "Cancel" went missing from the visibility

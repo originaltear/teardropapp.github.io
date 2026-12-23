@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, Modal,
-  ActivityIndicator, Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -29,6 +29,7 @@ import { EmotionIcon } from './EmotionIcon';
 import { UiIcon } from './UiIcon';
 import { pushMoment } from '../lib/push-ask';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
+import { confirm, notice } from '../lib/dialogs';
 
 export function QuickLogSheet({ visible, coords, onClose, onLogged }: {
   visible: boolean;
@@ -76,7 +77,7 @@ export function QuickLogSheet({ visible, coords, onClose, onLogged }: {
       console.warn('[quick-log] save failed:', e);
       warning();
       setSavingId(null);
-      Alert.alert('Could not save', 'Something went wrong saving your cry. Please try again.');
+      notice('Could not save', 'Something went wrong saving your cry. Please try again.');
       return;
     }
 
@@ -101,10 +102,11 @@ export function QuickLogSheet({ visible, coords, onClose, onLogged }: {
       return;
     }
 
-    Alert.alert('Cry logged 💧', 'Want to add a note, photo or tags?', [
-      { text: 'Done', style: 'cancel' },
-      { text: 'Add details', onPress: () => router.push(`/log-cry?editId=${id}`) },
-    ]);
+    const more = await confirm({
+      title: 'Cry logged', message: 'Want to add a note, photo or tags?',
+      action: 'Add details', cancel: 'Done', icon: 'check', destructive: false,
+    });
+    if (more) router.push(`/log-cry?editId=${id}`);
   }
 
   if (!visible) return null;

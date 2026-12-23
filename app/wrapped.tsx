@@ -20,7 +20,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator,
-  useWindowDimensions, Alert, Animated, Pressable, Easing,
+  useWindowDimensions, Animated, Pressable, Easing,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -51,6 +51,7 @@ import { success, selection } from '../lib/haptics';
 import { EmotionIcon } from '../components/EmotionIcon';
 import { UiIcon } from '../components/UiIcon';
 import { TearProgress } from '../components/TearProgress';
+import { notice } from '../lib/dialogs';
 
 const BG = '#070a14';
 const INK = '#e8eef7';
@@ -611,14 +612,14 @@ export default function WrappedScreen() {
     try {
       const uri = await captureRef(shareRef, { format: 'png', quality: 1, width: 1080, height: 1920 });
       if (!(await Sharing.isAvailableAsync())) {
-        Alert.alert('Sharing unavailable', 'This device cannot share files.');
+        notice('Sharing unavailable', 'This device cannot share files.');
         return;
       }
       await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: `My ${year} in tears`, UTI: 'public.png' });
       success();
     } catch (e) {
       console.warn('[wrapped] share failed:', e);
-      Alert.alert('Could not share', 'Something went wrong creating your card. Please try again.');
+      notice('Could not share', 'Something went wrong creating your card. Please try again.');
     }
   }, [year]);
 

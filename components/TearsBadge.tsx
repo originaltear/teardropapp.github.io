@@ -9,9 +9,10 @@
  * They sit at 15pt beside a name, which is why they are plain outline glyphs
  * and not the teardrop artwork — a motif inside a drop is unreadable that small.
  */
-import { View, TouchableOpacity, Alert, StyleSheet } from 'react-native';
+import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { getTearInfo } from '../lib/achievements';
 import { UiIcon } from './UiIcon';
+import { notice } from '../lib/dialogs';
 
 interface Props {
   tears: string[] | null | undefined;
@@ -23,7 +24,7 @@ export function TearsBadge({ tears }: Props) {
   function handlePress(tear: string) {
     const info = getTearInfo(tear);
     if (info) {
-      Alert.alert(info.name, info.howObtained);
+      notice(info.name, info.howObtained, { icon: info.icon });
     }
   }
 

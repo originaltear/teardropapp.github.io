@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView,
-  ActivityIndicator, Alert, Platform, Linking,
+  ActivityIndicator, Platform, Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -21,6 +21,7 @@ import { useTheme } from '../lib/themes';
 import { PressableScale } from '../components/PressableScale';
 import { UiIcon } from '../components/UiIcon';
 import { TEXT_TERTIARY } from '../lib/colors';
+import { done, notice } from '../lib/dialogs';
 
 // Store name shown in the billing disclosure — must match the platform the
 // purchase is actually processed by.
@@ -66,11 +67,10 @@ export default function PaywallScreen() {
     const result = await purchasePlan(plan);
     setPurchasing(false);
     if (result === 'success') {
-      Alert.alert('Welcome to Teardrop Pro! 💎', 'Your Crystal Tear has been unlocked.', [
-        { text: 'Nice!', onPress: () => router.back() },
-      ]);
+      await notice('Welcome to Teardrop Pro!', 'Your Crystal Tear has been unlocked.', { icon: 'gem', button: 'Nice!' });
+      router.back();
     } else if (result === 'error') {
-      Alert.alert('Purchase failed', 'Something went wrong. Please try again.');
+      notice('Purchase failed', 'Something went wrong. Please try again.');
     }
     // 'cancelled' — do nothing
   }
@@ -80,11 +80,10 @@ export default function PaywallScreen() {
     const hasPro = await restorePurchases();
     setRestoring(false);
     if (hasPro) {
-      Alert.alert('Restored!', 'Your Pro subscription has been restored.', [
-        { text: 'OK', onPress: () => router.back() },
-      ]);
+      router.back();
+      done('Your Pro subscription is restored');
     } else {
-      Alert.alert('Nothing to restore', 'No active purchases found for this account.');
+      notice('Nothing to restore', 'No active purchases found for this account.');
     }
   }
 

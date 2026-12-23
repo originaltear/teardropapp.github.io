@@ -1,7 +1,7 @@
 /**
  * ReportSheet — the one report flow, shared by cries, comments and profiles.
  *
- * Replaces three separate Alert.alert() category lists. Those could not take
+ * Replaces three separate alerts with category lists. Those could not take
  * text, which meant a report arrived saying only "Harassment" and someone had
  * to go hunting through the database for what was actually wrong.
  *
@@ -18,7 +18,7 @@
 import { useState } from 'react';
 import {
   View, Text, Modal, TextInput, TouchableOpacity,
-  StyleSheet, ActivityIndicator, Alert,
+  StyleSheet, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -28,6 +28,7 @@ import { selection } from '../lib/haptics';
 import { PressableScale } from './PressableScale';
 import { UiIcon } from './UiIcon';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
+import { confirm, done, notice } from '../lib/dialogs';
 
 const REASONS = [
   'Harassment or bullying',
@@ -67,23 +68,16 @@ export function ReportSheet({
     onClose();
   }
 
-  function offerBlock() {
+  async function offerBlock() {
     if (!authorId || !authorUsername) return;
-    Alert.alert(
-      'Block this person too?',
-      `@${authorUsername} won't be able to see you or reach you, and they disappear from your feed and the map. You can undo this in Settings.`,
-      [
-        { text: 'Not now', style: 'cancel' },
-        {
-          text: 'Block',
-          style: 'destructive',
-          onPress: async () => {
-            await blockUser(authorId);
-            Alert.alert('Blocked', `You won't see @${authorUsername} again.`);
-          },
-        },
-      ],
-    );
+    const yes = await confirm({
+      title: 'Block this person too?',
+      message: `@${authorUsername} won't be able to see you or reach you, and they disappear from your feed and the map. You can undo this in Settings.`,
+      action: 'Block', cancel: 'Not now', icon: 'ban',
+    });
+    if (!yes) return;
+    if (await blockUser(authorId)) done(`@${authorUsername} is blocked`);
+    else notice('Not blocked', `We couldn't reach Teardrop. Try again from @${authorUsername}'s profile.`, { icon: 'wifiOff' });
   }
 
   async function submit() {
@@ -97,16 +91,17 @@ export function ReportSheet({
 
     if (result === 'ok') {
       close();
-      Alert.alert(
+      await notice(
         'Report sent',
         'Thanks. Reports are reviewed within 24 hours, and content that breaks the guidelines is removed along with the account behind it.',
-        [{ text: 'OK', onPress: offerBlock }],
+        { icon: 'check' },
       );
+      offerBlock();
     } else if (result === 'duplicate') {
       close();
-      Alert.alert('Already reported', `You've already reported this ${label}.`);
+      notice('Already reported', `You've already reported this ${label}.`, { icon: 'flag' });
     } else {
-      Alert.alert('Could not send', 'Please try again.');
+      notice('Could not send', 'Check your connection and try again.');
     }
   }
 

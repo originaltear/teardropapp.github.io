@@ -9,18 +9,19 @@
  * Linked from Settings and shown at sign-up, where the account is created only
  * once the person has agreed.
  */
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/themes';
 import { TEXT_TERTIARY } from '../lib/colors';
+import { notice } from '../lib/dialogs';
 
 export const SUPPORT_EMAIL = 'hello.teardropapp@gmail.com';
 
 export function openSupportEmail(subject = 'Teardrop support') {
   const url = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}`;
   Linking.openURL(url).catch(() =>
-    Alert.alert('Could not open mail', `Please write to ${SUPPORT_EMAIL}`)
+    notice('Could not open mail', `Please write to ${SUPPORT_EMAIL}`, { icon: 'mail' })
   );
 }
 

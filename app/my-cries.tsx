@@ -5,7 +5,7 @@
 import { useState, useCallback, useMemo } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity, StyleSheet,
-  Modal, ScrollView, Alert, ActivityIndicator,
+  Modal, ScrollView, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -168,7 +168,7 @@ export default function MyCriesScreen() {
     setApplying(false);
     if (!ok) {
       warning();
-      Alert.alert('Could not update', 'Something went wrong changing visibility. Please try again.');
+      notice('Could not update', 'Who can see it has not changed. Check your connection and try again.');
       return;
     }
     success();
@@ -185,7 +185,7 @@ export default function MyCriesScreen() {
     setApplying(false);
     if (!ok) {
       warning();
-      Alert.alert('Could not delete', 'Something went wrong deleting. Please try again.');
+      notice('Could not delete', 'Nothing was deleted. Check your connection and try again.');
       return;
     }
     success();

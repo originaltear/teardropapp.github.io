@@ -5,7 +5,7 @@
 import { useCallback, useState } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity,
-  StyleSheet, Image, ActivityIndicator, Alert,
+  StyleSheet, Image, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -17,6 +17,7 @@ import { useAuth } from '../lib/auth';
 import { UiIcon } from '../components/UiIcon';
 import { Avatar } from '../components/Avatar';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
+import { confirm, notice } from '../lib/dialogs';
 
 
 export default function FollowListScreen() {
@@ -36,15 +37,18 @@ export default function FollowListScreen() {
   }, [userId, type]));
 
   async function handleToggle(u: UserResult) {
-    if (!session) { Alert.alert('Log in', 'You need an account to follow people.'); return; }
+    if (!session) { notice('Log in first', 'You need an account to follow people.', { icon: 'user' }); return; }
     if (u.relation === 'following') {
-      Alert.alert('Unfollow', `Unfollow @${u.username}?`, [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Unfollow', style: 'destructive', onPress: async () => {
-          await unfollowUser(u.id);
-          setUsers(prev => prev.map(x => x.id === u.id ? { ...x, relation: 'none' as const } : x));
-        }},
-      ]);
+      const yes = await confirm({
+        title: `Unfollow @${u.username}?`, message: 'You can follow them again anytime.',
+        action: 'Unfollow', icon: 'userMinus',
+      });
+      if (!yes) return;
+      if (!(await unfollowUser(u.id))) {
+        notice('Could not unfollow', 'Check your connection and try again.');
+        return;
+      }
+      setUsers(prev => prev.map(x => x.id === u.id ? { ...x, relation: 'none' as const } : x));
     } else if (u.relation === 'none') {
       await followUser(u.id);
       setUsers(prev => prev.map(x => x.id === u.id ? { ...x, relation: 'following' as const } : x));

@@ -1,7 +1,7 @@
 ﻿import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, TextInput, FlatList, TouchableOpacity,
-  StyleSheet, ActivityIndicator, Image, Alert,
+  StyleSheet, ActivityIndicator, Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -16,6 +16,7 @@ import { inviteAFriend } from '../lib/invite';
 import { UiIcon } from '../components/UiIcon';
 import { Avatar } from '../components/Avatar';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
+import { confirm, notice } from '../lib/dialogs';
 
 // ─── Avatar ───────────────────────────────────────────────────────────────────
 
@@ -138,19 +139,18 @@ export default function FriendsScreen() {
         setResults(prev => prev.map(u => u.id === user.id ? { ...u, relation: 'none' } : u));
       });
     } else if (relation === 'following') {
-      Alert.alert('Unfollow', `Unfollow @${user.username}?`, [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Unfollow', style: 'destructive', onPress: () => {
-            tapLight();
-            // Optimistic unfollow with revert on failure.
-            setResults(prev => prev.map(u => u.id === user.id ? { ...u, relation: 'none' } : u));
-            unfollowUser(user.id).catch(() => {
-              setResults(prev => prev.map(u => u.id === user.id ? { ...u, relation: 'following' } : u));
-            });
-          },
-        },
-      ]);
+      confirm({
+        title: `Unfollow @${user.username}?`, message: 'You can follow them again anytime.',
+        action: 'Unfollow', icon: 'userMinus',
+      }).then(async yes => {
+        if (!yes) return;
+        tapLight();
+        // Optimistic unfollow with revert on failure.
+        setResults(prev => prev.map(u => u.id === user.id ? { ...u, relation: 'none' } : u));
+        if (await unfollowUser(user.id)) return;
+        setResults(prev => prev.map(u => u.id === user.id ? { ...u, relation: 'following' } : u));
+        notice('Could not unfollow', 'Check your connection and try again.');
+      });
     } else if (relation === 'request_received') {
       // Find request id
       const req = pendingRequests.find(r => r.from_user_id === user.id);

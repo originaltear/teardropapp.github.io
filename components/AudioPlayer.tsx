@@ -2,10 +2,11 @@
  * AudioPlayer — play/stop a voice-note URI. Shared by the map, feed and
  * my-cries detail views (previously copy-pasted in all three).
  */
-import { TouchableOpacity, Text, StyleSheet, Alert } from 'react-native';
+import { TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { UiIcon } from './UiIcon';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useTheme } from '../lib/themes';
+import { notice } from '../lib/dialogs';
 
 export function AudioPlayer({ uri }: { uri: string }) {
   const { theme: { accent } } = useTheme();
@@ -28,7 +29,7 @@ export function AudioPlayer({ uri }: { uri: string }) {
       }
       player.play();
     } catch {
-      Alert.alert('Error', 'Could not play audio.');
+      notice('Could not play the voice note', 'Check your connection and try again.');
     }
   }
 

@@ -7,7 +7,7 @@
  */
 import { useState } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView, Alert,
+  View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,6 +20,7 @@ import { type } from '../../lib/type';
 import { PressableScale } from '../../components/PressableScale';
 import { UiIcon } from '../../components/UiIcon';
 import { TEXT_TERTIARY } from '../../lib/colors';
+import { notice } from '../../lib/dialogs';
 
 export default function ResetPasswordScreen() {
   const router = useRouter();
@@ -59,7 +60,7 @@ export default function ResetPasswordScreen() {
       // The code logs them in, which leaves this screen, so say it out loud.
       const { data: { session } } = await supabase.auth.getSession();
       if (session) {
-        Alert.alert('Password not changed', `You're logged in, but the new password wasn't saved. ${problem}`);
+        notice('Password not changed', `You're logged in, but the new password wasn't saved. ${problem}`);
       }
       return;
     }

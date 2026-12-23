@@ -2,7 +2,7 @@ import { useCallback, useRef, useState, useEffect, useMemo, memo } from 'react';
 import { useTheme } from '../../lib/themes';
 import {
   StyleSheet, View, Text, FlatList, TouchableOpacity,
-  Alert, ActivityIndicator, RefreshControl, Animated, ScrollView,
+  ActivityIndicator, RefreshControl, Animated, ScrollView,
 } from 'react-native';
 import { tapLight, selection } from '../../lib/haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -31,6 +31,7 @@ import {
 } from '../../components/BulkActionsBar';
 import { success, warning } from '../../lib/haptics';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../../lib/colors';
+import { done, notice } from '../../lib/dialogs';
 
 // ─── Feed item ────────────────────────────────────────────────────────────────
 
@@ -312,14 +313,14 @@ export default function FeedScreen() {
     setApplying(false);
     if (!ok) {
       warning();
-      Alert.alert('Could not update', 'Something went wrong changing visibility. Please try again.');
+      notice('Could not update', 'Who can see it has not changed. Check your connection and try again.');
       return;
     }
     success();
     const idSet = new Set(ids);
     updateRows('mine', prev => prev.map(c => (idSet.has(c.id) ? { ...c, visibility } : c)));
     exitSelectMode();
-    Alert.alert('Visibility updated', `${ids.length} ${ids.length === 1 ? 'cry is' : 'cries are'} now visible to: ${visibilityLabel(visibility)}`);
+    done(`${ids.length === 1 ? 'Now' : `${ids.length} cries now`} visible to: ${visibilityLabel(visibility)}`);
   }
 
   async function applyBulkDelete() {
@@ -329,7 +330,7 @@ export default function FeedScreen() {
     setApplying(false);
     if (!ok) {
       warning();
-      Alert.alert('Could not delete', 'Something went wrong deleting. Please try again.');
+      notice('Could not delete', 'Nothing was deleted. Check your connection and try again.');
       return;
     }
     success();

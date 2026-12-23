@@ -9,6 +9,8 @@
  * screen or not: components/DialogHost, at the root of the app, draws them.
  */
 
+import { Linking } from 'react-native';
+
 export interface Dialog {
   id: number;
   kind: 'confirm' | 'notice';
@@ -71,6 +73,14 @@ export async function notice(
   title: string, message?: string, { icon = 'circleAlert', button = 'OK' } = {},
 ): Promise<void> {
   await ask({ kind: 'notice', title, message, action: button, icon, destructive: false });
+}
+
+/** For something the phone's own settings are blocking: offers the way there. */
+export async function openSettingsNotice(title: string, message: string, icon: string): Promise<void> {
+  const yes = await confirm({
+    title, message, icon, action: 'Open settings', cancel: 'Not now', destructive: false,
+  });
+  if (yes) Linking.openSettings().catch(() => {});
 }
 
 export function done(text: string): void {

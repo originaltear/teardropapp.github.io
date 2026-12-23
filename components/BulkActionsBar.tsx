@@ -3,10 +3,11 @@
  * The screens own the selection state and the post-apply list updates; this
  * module owns the bar UI, the visibility menu and the delete confirmation.
  */
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import type { Cry } from '../lib/storage';
 import { UiIcon } from './UiIcon';
 import { ActionSheet } from './ActionSheet';
+import { confirm } from '../lib/dialogs';
 
 export type CryVisibility = NonNullable<Cry['visibility']>;
 
@@ -42,15 +43,13 @@ export function BulkVisibilitySheet({ visible, count, onPick, onClose }: {
 }
 
 /** Destructive confirm for bulk delete. */
-export function promptBulkDelete(count: number, onConfirm: () => void) {
-  Alert.alert(
-    `Delete ${count} ${count === 1 ? 'cry' : 'cries'}?`,
-    'They will be permanently deleted. This cannot be undone.',
-    [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: onConfirm },
-    ],
-  );
+export async function promptBulkDelete(count: number, onConfirm: () => void) {
+  const yes = await confirm({
+    title: count === 1 ? 'Delete this cry?' : `Delete ${count} cries?`,
+    message: `${count === 1 ? 'It' : 'They'} will be gone for good, with any photos and voice notes.`,
+    action: 'Delete', cancel: count === 1 ? 'Keep it' : 'Keep them', icon: 'trash',
+  });
+  if (yes) onConfirm();
 }
 
 export function BulkActionsBar({ count, applying, onChangeVisibility, onDelete }: {

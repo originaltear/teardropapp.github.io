@@ -176,13 +176,15 @@ export async function followUser(targetId: string): Promise<void> {
   if (!error) pushMoment('follow');
 }
 
-export async function unfollowUser(targetId: string): Promise<void> {
+/** False when it was not saved: supabase-js reports errors, it does not throw. */
+export async function unfollowUser(targetId: string): Promise<boolean> {
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session) return;
-  await supabase.from('follows')
+  if (!session) return false;
+  const { error } = await supabase.from('follows')
     .delete()
     .eq('follower_id', session.user.id)
     .eq('following_id', targetId);
+  return !error;
 }
 
 // ─── Friend requests ──────────────────────────────────────────────────────────
@@ -423,10 +425,11 @@ export async function getUserCries(
 
 // ─── Block / unblock ──────────────────────────────────────────────────────────
 
-export async function blockUser(targetId: string): Promise<void> {
+/** False when the block was not saved, so nobody is told they are safe when they are not. */
+export async function blockUser(targetId: string): Promise<boolean> {
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session) return;
-  await Promise.all([
+  if (!session) return false;
+  const [block] = await Promise.all([
     supabase.from('blocks').upsert(
       { blocker_id: session.user.id, blocked_id: targetId },
       { onConflict: 'blocker_id,blocked_id', ignoreDuplicates: true }
@@ -437,15 +440,17 @@ export async function blockUser(targetId: string): Promise<void> {
       .eq('follower_id', session.user.id)
       .eq('following_id', targetId),
   ]);
+  return !block.error;
 }
 
-export async function unblockUser(targetId: string): Promise<void> {
+export async function unblockUser(targetId: string): Promise<boolean> {
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session) return;
-  await supabase.from('blocks')
+  if (!session) return false;
+  const { error } = await supabase.from('blocks')
     .delete()
     .eq('blocker_id', session.user.id)
     .eq('blocked_id', targetId);
+  return !error;
 }
 
 // ─── Who reacted ──────────────────────────────────────────────────────────────
@@ -746,8 +751,9 @@ export async function unlikeComment(commentId: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-export async function deleteComment(commentId: string): Promise<void> {
-  await supabase.from('comments').delete().eq('id', commentId);
+export async function deleteComment(commentId: string): Promise<boolean> {
+  const { error } = await supabase.from('comments').delete().eq('id', commentId);
+  return !error;
 }
 
 // ─── Notifications ────────────────────────────────────────────────────────────

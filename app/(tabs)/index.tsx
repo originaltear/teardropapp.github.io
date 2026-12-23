@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   StyleSheet, View, TouchableOpacity, Text,
-  ActivityIndicator, Modal, FlatList, ScrollView, Alert, Linking,
+  ActivityIndicator, Modal, FlatList, ScrollView, Linking,
   useWindowDimensions,
 } from 'react-native';
 import MapView, { Region } from 'react-native-maps';
@@ -33,6 +33,7 @@ import { tapLight, tapMedium, selection } from '../../lib/haptics';
 import { useTheme } from '../../lib/themes';
 import { Tear } from '../../components/EmotionIcon';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../../lib/colors';
+import { notice, openSettingsNotice } from '../../lib/dialogs';
 
 // ─── Normalize Cry | SocialCry → common shape ─────────────────────────────────
 
@@ -403,21 +404,11 @@ export default function MapScreen() {
     try {
       const { status } = await Location.getForegroundPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert(
-          'Location is off',
-          'Teardrop needs your location to place a cry on the map.',
-          [
-            { text: 'Not now', style: 'cancel' },
-            { text: 'Open settings', onPress: () => Linking.openSettings() },
-          ],
-        );
+        openSettingsNotice('Location is off', 'Teardrop needs your location to place a cry on the map.', 'mapPin');
         return null;
       }
       if (!(await Location.hasServicesEnabledAsync().catch(() => true))) {
-        Alert.alert(
-          'Location is off',
-          "Turn on location in your phone's settings, then tap again.",
-        );
+        notice('Location is off', "Turn on location in your phone's settings, then tap again.", { icon: 'mapPin' });
         return null;
       }
 
@@ -432,9 +423,10 @@ export default function MapScreen() {
       clearTimeout(timer);
 
       if (!fix) {
-        Alert.alert(
+        notice(
           'Still looking for you',
           "Your phone couldn't find its position yet. Being outside or near a window helps. Tap again to keep trying.",
+          { icon: 'mapPin' },
         );
         return null;
       }
@@ -549,14 +541,7 @@ export default function MapScreen() {
     try {
       const { status } = await Location.getForegroundPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert(
-          'Location is off',
-          'Turn on location for Teardrop to centre the map on where you are.',
-          [
-            { text: 'Not now', style: 'cancel' },
-            { text: 'Open settings', onPress: () => Linking.openSettings() },
-          ],
-        );
+        openSettingsNotice('Location is off', 'Turn on location for Teardrop to centre the map on where you are.', 'mapPin');
         return;
       }
 

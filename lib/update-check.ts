@@ -10,10 +10,11 @@
  * installs will prompt on their next launch. No new build needed to trigger it.
  */
 
-import { Platform, Alert, Linking } from 'react-native';
+import { Platform, Linking } from 'react-native';
 import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
+import { confirm } from './dialogs';
 
 const STORE_URL = Platform.OS === 'ios'
   ? 'https://apps.apple.com/app/id6779766330'
@@ -55,14 +56,12 @@ export async function checkForUpdate(): Promise<void> {
     if (prompted === latest) return;
     await AsyncStorage.setItem(PROMPTED_KEY, latest);
 
-    Alert.alert(
-      'Update available',
-      `Teardrop ${latest} is out with improvements and fixes.`,
-      [
-        { text: 'Later', style: 'cancel' },
-        { text: 'Update', onPress: () => Linking.openURL(STORE_URL) },
-      ],
-    );
+    const yes = await confirm({
+      title: 'Update available',
+      message: `Teardrop ${latest} is out with improvements and fixes.`,
+      action: 'Update', cancel: 'Later', icon: 'download', destructive: false,
+    });
+    if (yes) await Linking.openURL(STORE_URL);
   } catch {
     // Best-effort — an update prompt must never break startup
   }

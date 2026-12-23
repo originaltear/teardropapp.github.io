@@ -6,7 +6,7 @@
 import { useCallback, useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
-  StyleSheet, ActivityIndicator, Alert,
+  StyleSheet, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -28,6 +28,7 @@ import { EmotionIcon } from '../components/EmotionIcon';
 import { UiIcon } from '../components/UiIcon';
 import { Tear } from '../components/EmotionIcon';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
+import { confirm, done, notice } from '../lib/dialogs';
 
 interface PublicProfile {
   id: string;
@@ -144,11 +145,14 @@ export default function UserProfileScreen() {
   }
 
   async function handleFollowToggle() {
-    if (!session) { Alert.alert('Log in', 'You need an account to follow people.'); return; }
+    if (!session) { notice('Log in first', 'You need an account to follow people.', { icon: 'user' }); return; }
     // Following someone is the moment worth marking; unfollowing isn't.
     if (!isFollowing) tapLight();
     if (isFollowing) {
-      await unfollowUser(id!);
+      if (!(await unfollowUser(id!))) {
+        notice('Could not unfollow', 'Check your connection and try again.');
+        return;
+      }
       setIsFollowing(false);
       setStats(s => ({ ...s, follower_count: s.follower_count - 1 }));
     } else {
@@ -163,31 +167,30 @@ export default function UserProfileScreen() {
     setReportOpen(true);
   }
 
-  function handleBlock() {
-    Alert.alert(
-      isBlocked ? 'Unblock User' : 'Block User',
-      isBlocked
-        ? `Unblock @${profile?.username}? They will be able to follow you again.`
-        : `Block @${profile?.username}? They will no longer appear in your feed or search.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: isBlocked ? 'Unblock' : 'Block',
-          style: isBlocked ? 'default' : 'destructive',
-          onPress: async () => {
-            if (isBlocked) {
-              await unblockUser(id!);
-              setIsBlocked(false);
-            } else {
-              await blockUser(id!);
-              setIsBlocked(true);
-              setIsFollowing(false);
-              router.back();
-            }
-          },
-        },
-      ]
-    );
+  async function handleBlock() {
+    const name = `@${profile?.username}`;
+    const yes = await confirm({
+      title: isBlocked ? `Unblock ${name}?` : `Block ${name}?`,
+      message: isBlocked
+        ? 'They will be able to follow you again.'
+        : "You won't see each other anymore. You can undo this in Settings.",
+      action: isBlocked ? 'Unblock' : 'Block', icon: 'ban', destructive: !isBlocked,
+    });
+    if (!yes) return;
+    const ok = await (isBlocked ? unblockUser(id!) : blockUser(id!));
+    if (!ok) {
+      notice(isBlocked ? 'Not unblocked' : 'Not blocked', "We couldn't reach Teardrop. Try again when you're online.", { icon: 'wifiOff' });
+      return;
+    }
+    if (isBlocked) {
+      setIsBlocked(false);
+      done(`${name} is unblocked`);
+    } else {
+      setIsBlocked(true);
+      setIsFollowing(false);
+      router.back();
+      done(`${name} is blocked`);
+    }
   }
 
   const isOwnProfile = session?.user.id === id;

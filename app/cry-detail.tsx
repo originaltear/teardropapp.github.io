@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet,
-  ActivityIndicator, TextInput, Alert, Keyboard,
+  ActivityIndicator, TextInput, Keyboard,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -38,6 +38,7 @@ import { UiIcon } from '../components/UiIcon';
 import { Tear } from '../components/EmotionIcon';
 import { cryScreenOpened, cryScreenClosed } from '../lib/ads';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
+import { confirm, notice } from '../lib/dialogs';
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
@@ -66,6 +67,9 @@ export default function CryDetailScreen() {
   const [commentsDisabled, setCommentsDisabled] = useState(false);
   const [replyTo, setReplyTo] = useState<Comment | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  // Kept after closing, so the title does not vanish while the menu slides away.
+  const [menuComment, setMenuComment] = useState<Comment | null>(null);
+  const [commentMenuOpen, setCommentMenuOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reactorsOpen, setReactorsOpen] = useState(false);
   const [reportComment, setReportComment] = useState<Comment | null>(null);
@@ -159,18 +163,18 @@ export default function CryDetailScreen() {
     }
   }
 
-  function confirmDeleteComment(c: Comment) {
-    Alert.alert('Delete comment', 'Delete this comment?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete', style: 'destructive',
-        onPress: async () => {
-          await deleteComment(c.id);
-          // DB cascades replies; mirror that locally
-          setComments(prev => prev.filter(x => x.id !== c.id && x.parent_comment_id !== c.id));
-        },
-      },
-    ]);
+  async function confirmDeleteComment(c: Comment) {
+    const yes = await confirm({
+      title: 'Delete this comment?', message: 'Any replies to it go too.',
+      action: 'Delete', cancel: 'Keep it', icon: 'trash',
+    });
+    if (!yes) return;
+    if (!(await deleteComment(c.id))) {
+      notice('Not deleted', 'Your comment is still there. Check your connection and try again.');
+      return;
+    }
+    // DB cascades replies; mirror that locally
+    setComments(prev => prev.filter(x => x.id !== c.id && x.parent_comment_id !== c.id));
   }
 
   // Replies are flattened into a single level, so the thread itself can't show
@@ -212,7 +216,7 @@ export default function CryDetailScreen() {
       if (e?.code === 'COMMENTS_DISABLED') {
         setCommentsDisabled(true); // swap input for the notice bar
       } else {
-        Alert.alert('Error', 'Could not post comment. Please try again.');
+        notice('Comment not posted', 'Check your connection and try again.');
       }
     }
     setPosting(false);
@@ -249,15 +253,8 @@ export default function CryDetailScreen() {
   }
 
   function openCommentMenu(c: Comment) {
-    Alert.alert(
-      `@${c.profile.username}'s comment`,
-      undefined,
-      [
-        { text: 'Report comment', style: 'destructive', onPress: () => setReportComment(c) },
-        { text: 'Cancel', style: 'cancel' },
-      ],
-      { cancelable: true },
-    );
+    setMenuComment(c);
+    setCommentMenuOpen(true);
   }
 
   if (loading) {
@@ -510,6 +507,14 @@ export default function CryDetailScreen() {
         title="This cry"
         actions={[
           { icon: 'flag', label: 'Report cry', hint: 'Tell us what is wrong with it', onPress: () => setReportOpen(true) },
+        ]}
+      />
+      <ActionSheet
+        visible={commentMenuOpen}
+        onClose={() => setCommentMenuOpen(false)}
+        title={`@${menuComment?.profile.username}'s comment`}
+        actions={[
+          { icon: 'flag', label: 'Report comment', hint: 'Tell us what is wrong with it', onPress: () => setReportComment(menuComment) },
         ]}
       />
       {cry && (

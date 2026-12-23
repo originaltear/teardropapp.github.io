@@ -7,7 +7,7 @@
  */
 import { useCallback, useState } from 'react';
 import {
-  View, Text, FlatList, Image, TouchableOpacity, StyleSheet, Alert, ActivityIndicator,
+  View, Text, FlatList, Image, TouchableOpacity, StyleSheet, ActivityIndicator,
 } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useAuth } from '../lib/auth';
@@ -16,6 +16,7 @@ import { SubScreen } from '../components/SettingsRows';
 import { Avatar } from '../components/Avatar';
 import { UiIcon } from '../components/UiIcon';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
+import { confirm, done, notice } from '../lib/dialogs';
 
 
 export default function BlockedUsersScreen() {
@@ -31,17 +32,18 @@ export default function BlockedUsersScreen() {
       .finally(() => setLoading(false));
   }, [session]));
 
-  function confirmUnblock(u: BlockedUser) {
-    Alert.alert('Unblock', `Unblock @${u.username}? They'll be able to see and reach you again.`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Unblock',
-        onPress: async () => {
-          await unblockUser(u.id);
-          setUsers(prev => prev.filter(x => x.id !== u.id));
-        },
-      },
-    ]);
+  async function confirmUnblock(u: BlockedUser) {
+    const yes = await confirm({
+      title: `Unblock @${u.username}?`, message: "They'll be able to see and reach you again.",
+      action: 'Unblock', icon: 'ban', destructive: false,
+    });
+    if (!yes) return;
+    if (!(await unblockUser(u.id))) {
+      notice('Not unblocked', "We couldn't reach Teardrop. Try again when you're online.", { icon: 'wifiOff' });
+      return;
+    }
+    setUsers(prev => prev.filter(x => x.id !== u.id));
+    done(`@${u.username} is unblocked`);
   }
 
   return (

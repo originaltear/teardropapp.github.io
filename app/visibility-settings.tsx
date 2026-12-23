@@ -20,7 +20,8 @@ import {
 } from '../components/SettingsRows';
 import { UiIcon } from '../components/UiIcon';
 import { Unreachable } from '../components/Unreachable';
-import { confirm, done, notice } from '../lib/dialogs';
+import { done, notice } from '../lib/dialogs';
+import { ActionSheet } from '../components/ActionSheet';
 import { loadCries, updateCriesVisibility } from '../lib/storage';
 import { TEXT_TERTIARY } from '../lib/colors';
 
@@ -51,6 +52,9 @@ export default function VisibilitySettingsScreen() {
   const [showFollowLists, setShowFollowLists] = useState(true);
   const [blockedCount, setBlockedCount] = useState<number | null>(null);
   const [picking, setPicking] = useState(false);
+  // Cries others can still see after the profile was closed.
+  const [shared, setShared] = useState<string[]>([]);
+  const [sharedMenu, setSharedMenu] = useState(false);
   // Until the real choices are here nothing is shown: a guess on this page
   // reads as "this is how you are protected".
   const [state, setState] = useState<'loading' | 'failed' | 'ready'>('loading');
@@ -87,17 +91,17 @@ export default function VisibilitySettingsScreen() {
    * stay in the feed and on the map, which is not what most would expect.
    */
   async function offerToHideCries() {
-    const shared = (await loadCries()).filter(c => c.visibility && c.visibility !== 'only_me').map(c => c.id);
-    if (!shared.length) return;
-    const one = shared.length === 1;
-    const yes = await confirm({
-      title: one ? 'Hide the cry you shared too?' : `Hide the ${shared.length} cries you shared too?`,
-      message: `Your profile is closed, but ${one ? 'it is' : 'they are'} still in the feed and on the map for the people you shared ${one ? 'it' : 'them'} with.`,
-      action: one ? 'Hide it' : 'Hide them', cancel: 'Keep sharing', icon: 'lock', destructive: false,
-    });
-    if (!yes) return;
-    if (await updateCriesVisibility(shared, 'only_me')) done(one ? 'Only you can see it now' : 'Only you can see them now');
-    else notice('Not hidden', 'Others can still see them. Check your connection and try again.', { icon: 'wifiOff' });
+    const ids = (await loadCries()).filter(c => c.visibility && c.visibility !== 'only_me').map(c => c.id);
+    setShared(ids);
+    setSharedMenu(ids.length > 0);
+  }
+
+  async function hideShared() {
+    if (await updateCriesVisibility(shared, 'only_me')) {
+      done(shared.length === 1 ? 'Only you can see it now' : 'Only you can see them now');
+    } else {
+      notice('Not hidden', 'Others can still see them. Check your connection and try again.', { icon: 'wifiOff' });
+    }
   }
 
   // Saved as they are touched — a Save button on a screen of switches is a way
@@ -117,8 +121,21 @@ export default function VisibilitySettingsScreen() {
     );
   }
 
+  const one = shared.length === 1;
+
   return (
     <SubScreen title="Visibility">
+      <ActionSheet
+        visible={sharedMenu}
+        onClose={() => setSharedMenu(false)}
+        title={one ? 'Hide the cry you shared too?' : `Hide the ${shared.length} cries you shared too?`}
+        subtitle={`Your profile is closed, but the people you shared ${one ? 'it' : 'them'} with can still see ${one ? 'it' : 'them'} in the feed and on the map.`}
+        actions={[
+          { icon: 'lock', label: one ? 'Hide it' : 'Hide them all', hint: `Only you can see ${one ? 'it' : 'them'}`, onPress: hideShared },
+          { icon: 'list', label: one ? 'Look at it first' : 'Choose which ones', hint: 'Decide who can see each cry', onPress: () => router.push('/my-cries?shared=1') },
+        ]}
+        cancel="Keep sharing"
+      />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
         <SectionLabel text="Your profile" />
         <SettingsGroup>

@@ -14,10 +14,10 @@ import { isQuickLog } from '../lib/quick-log';
 import { TagPills } from '../components/TagPills';
 import {
   BulkActionsBar, BulkVisibilitySheet, promptBulkDelete,
-  visibilityLabel, type CryVisibility,
+  visibilityLabel, CRY_VISIBILITY_OPTIONS, type CryVisibility,
 } from '../components/BulkActionsBar';
 import { emotionById } from '../lib/emotions';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Drops } from '../components/Drops';
 import { EmotionIcon, Tear } from '../components/EmotionIcon';
 import { UiIcon } from '../components/UiIcon';
@@ -106,16 +106,21 @@ function DetailModal({ cry, onClose, onDelete, onEdit }: {
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
-type CryFilter = 'all' | 'quick';
+type CryFilter = 'all' | 'quick' | 'shared';
+
+const isShared = (c: Cry) => !!c.visibility && c.visibility !== 'only_me';
 
 export default function MyCriesScreen() {
   const router = useRouter();
+  // Opened from Visibility to go through what others can see: only those cries,
+  // ready to be picked, each saying who it is shared with.
+  const reviewing = useLocalSearchParams<{ shared?: string }>().shared === '1';
   const [cries, setCries] = useState<Cry[]>([]);
   const [selected, setSelected] = useState<Cry | null>(null);
-  const [filter, setFilter] = useState<CryFilter>('all');
+  const [filter, setFilter] = useState<CryFilter>(reviewing ? 'shared' : 'all');
   const [oldestFirst, setOldestFirst] = useState(false);
   // Bulk-select mode: tap rows to mark them, then change visibility for all
-  const [selectMode, setSelectMode] = useState(false);
+  const [selectMode, setSelectMode] = useState(reviewing);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [applying, setApplying] = useState(false);
   const [visibilityMenu, setVisibilityMenu] = useState(false);
@@ -127,10 +132,11 @@ export default function MyCriesScreen() {
   }, []);
   useFocusEffect(reload);
 
+  const sharedCount = useMemo(() => cries.filter(isShared).length, [cries]);
   const quickCount = useMemo(() => cries.filter(isQuickLog).length, [cries]);
 
   const displayCries = useMemo(() => {
-    const list = filter === 'quick' ? cries.filter(isQuickLog) : cries;
+    const list = filter === 'quick' ? cries.filter(isQuickLog) : filter === 'shared' ? cries.filter(isShared) : cries;
     // loadCries returns newest first — flip a copy when sorting oldest first
     return oldestFirst ? [...list].reverse() : list;
   }, [cries, filter, oldestFirst]);
@@ -175,7 +181,8 @@ export default function MyCriesScreen() {
     success();
     const idSet = new Set(ids);
     setCries(prev => prev.map(c => (idSet.has(c.id) ? { ...c, visibility } : c)));
-    exitSelectMode();
+    if (reviewing) setSelectedIds(new Set());   // there may be more to go through
+    else exitSelectMode();
     reload();   // their photos may have a new address
     done(`${ids.length === 1 ? 'Now' : `${ids.length} cries now`} visible to: ${visibilityLabel(visibility)}`);
   }
@@ -227,7 +234,14 @@ export default function MyCriesScreen() {
         >
           <Text style={[s.filterChipTxt, filter === 'all' && s.filterChipTxtActive]}>All</Text>
         </TouchableOpacity>
-        <TouchableOpacity
+        {reviewing ? (
+          <TouchableOpacity
+            style={[s.filterChip, filter === 'shared' && s.filterChipActive]}
+            onPress={() => setFilter('shared')}
+          >
+            <Text style={[s.filterChipTxt, filter === 'shared' && s.filterChipTxtActive]}>Shared ({sharedCount})</Text>
+          </TouchableOpacity>
+        ) : <TouchableOpacity
           style={[s.filterChip, filter === 'quick' && s.filterChipActive]}
           onPress={() => setFilter('quick')}
         >
@@ -237,7 +251,7 @@ export default function MyCriesScreen() {
               Quick logs{quickCount > 0 ? ` (${quickCount})` : ''}
             </Text>
           </View>
-        </TouchableOpacity>
+        </TouchableOpacity>}
         <View style={{ flex: 1 }} />
         <TouchableOpacity
           style={s.sortBtn}
@@ -275,7 +289,15 @@ export default function MyCriesScreen() {
                   <Text style={[s.emotionName, { color }]}>{emotion?.label ?? cry.emotion}</Text>
                   <Text style={s.time}>{timeAgo(cry.createdAt)}</Text>
                 </View>
-                <Drops intensity={cry.intensity} color={emotion?.color} />
+                <View style={s.dropsRow}>
+                  <Drops intensity={cry.intensity} color={emotion?.color} />
+                  {selectMode && cry.visibility ? (
+                    <View style={s.iconRow}>
+                      <UiIcon name={CRY_VISIBILITY_OPTIONS.find(o => o.value === cry.visibility)?.icon ?? 'lock'} size={13} color={TEXT_SECONDARY} />
+                      <Text style={s.sharedWith}>{visibilityLabel(cry.visibility)}</Text>
+                    </View>
+                  ) : null}
+                </View>
                 {cry.note ? <Text style={s.noteSnippet} numberOfLines={1}>{cry.note}</Text> : null}
                 {(cry.photoUri || cry.audioUri) ? (
                   <View style={{ flexDirection: 'row', gap: 4 }}>
@@ -305,10 +327,11 @@ export default function MyCriesScreen() {
                 ? <UiIcon name="zap" size={48} color="#94a3b8" strokeWidth={1.6} />
                 : <Tear size={48} filled={false} color="#94a3b8" />}
             </View>
-            <Text style={s.emptyTxt}>{filter === 'quick' ? 'No quick logs' : 'No cries yet'}</Text>
+            <Text style={s.emptyTxt}>{filter === 'quick' ? 'No quick logs' : filter === 'shared' ? 'Nothing is shared' : 'No cries yet'}</Text>
             <Text style={s.emptySub}>
               {filter === 'quick'
                 ? 'Every cry has details. Nice! Quick logs from the map land here.'
+                : filter === 'shared' ? 'Only you can see your cries.'
                 : 'Go to the Map tab and tap + to log your first cry.'}
             </Text>
           </View>
@@ -359,6 +382,8 @@ const s = StyleSheet.create({
   title: { flex: 1, color: '#e2e8f0', fontSize: 20, fontWeight: '700' },
   count: { color: TEXT_TERTIARY, fontSize: 15, fontVariant: ['tabular-nums'] },
 
+  dropsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  sharedWith: { color: TEXT_SECONDARY, fontSize: 13 },
   filterRow: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     paddingHorizontal: 16, paddingVertical: 10,

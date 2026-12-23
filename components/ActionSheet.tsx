@@ -24,12 +24,14 @@ export interface SheetAction {
   onPress: () => void;
 }
 
-export function ActionSheet({ visible, onClose, title, subtitle, actions }: {
+export function ActionSheet({ visible, onClose, title, subtitle, actions, cancel = 'Cancel' }: {
   visible: boolean;
   onClose: () => void;
   title: string;
   subtitle?: string;
   actions: SheetAction[];
+  /** The way out, when it needs to say what leaving means. */
+  cancel?: string;
 }) {
   const { theme: { accent } } = useTheme();
   const picked = useRef<(() => void) | null>(null);
@@ -71,9 +73,9 @@ export function ActionSheet({ visible, onClose, title, subtitle, actions }: {
       </ScrollView>
       <TouchableOpacity
         style={s.cancel} onPress={onClose} activeOpacity={0.7}
-        accessibilityRole="button" accessibilityLabel="Cancel"
+        accessibilityRole="button" accessibilityLabel={cancel}
       >
-        <Text style={s.cancelTxt}>Cancel</Text>
+        <Text style={s.cancelTxt}>{cancel}</Text>
       </TouchableOpacity>
     </Sheet>
   );

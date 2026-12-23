@@ -10,6 +10,7 @@ import type { Session } from '@supabase/supabase-js';
 import { localDayKey } from './format';
 import { isQuickEmotion } from './emotions';
 import { countCountries } from './countries';
+import { getMyPrivateProfile } from './profile';
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface Achievement {
@@ -352,12 +353,11 @@ export async function checkAndSaveAchievements(
   // Remote checks (best-effort — don't block on errors)
   try {
     // Profile completeness
-    const { data: prof } = await supabase
-      .from('profiles')
-      .select('display_name, bio, avatar_uri')
-      .eq('id', userId)
-      .single();
-    if (prof?.display_name && prof?.bio && prof?.avatar_uri) toUnlock.add('profile_complete');
+    const [{ data: prof }, mine] = await Promise.all([
+      supabase.from('profiles').select('display_name, avatar_uri').eq('id', userId).single(),
+      getMyPrivateProfile(),
+    ]);
+    if (prof?.display_name && mine?.bio && prof?.avatar_uri) toUnlock.add('profile_complete');
 
     // Account age
     const ageMs = Date.now() - new Date(session.user.created_at).getTime();

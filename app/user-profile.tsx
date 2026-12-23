@@ -47,7 +47,6 @@ interface PublicProfile {
   username: string;
   display_name: string;
   avatar_uri: string | null;
-  bio: string | null;
   is_public: boolean;
   /**
    * The real setting. `is_public` is a derived boolean and only true for
@@ -69,7 +68,7 @@ export default function UserProfileScreen() {
   const { height } = useWindowDimensions();
 
   const [profile, setProfile] = useState<PublicProfile | null>(null);
-  const [stats, setStats] = useState({ cry_count: 0, follower_count: 0, following_count: 0 });
+  const [stats, setStats] = useState<Awaited<ReturnType<typeof getProfileStats>>>(null);
   const [isFollowing, setIsFollowing] = useState(false);
   const [followsMe, setFollowsMe] = useState(false);
   const [isBlocked, setIsBlocked] = useState(false);
@@ -110,7 +109,7 @@ export default function UserProfileScreen() {
       try {
         const [profileRes, statsRes, criesRes] = await Promise.all([
           supabase.from('profiles')
-            .select('id, username, display_name, avatar_uri, bio, is_public, profile_visibility, show_follow_lists')
+            .select('id, username, display_name, avatar_uri, is_public, profile_visibility, show_follow_lists')
             .eq('id', id).maybeSingle(),
           getProfileStats(id),
           getProfileCries(id),
@@ -118,7 +117,7 @@ export default function UserProfileScreen() {
         // No answer is not the same as nobody there.
         if (profileRes.error) throw new Error(profileRes.error.message);
         setProfile(profileRes.data as PublicProfile | null);
-        if (statsRes) setStats(statsRes);
+        setStats(statsRes);
         setCries(criesRes);
 
         if (session) {
@@ -303,15 +302,18 @@ export default function UserProfileScreen() {
         <Avatar uri={profile.avatar_uri} size={88} fallbackColor={accent} />
         <Text style={s.displayName}>{profile.display_name}</Text>
         <Text style={s.about}>
-          @{profile.username}{profile.bio ? ` · ${profile.bio}` : ''}
+          @{profile.username}{stats?.bio ? ` · ${stats.bio}` : ''}
         </Text>
       </View>
 
-      <View style={s.stats}>
-        {stat(stats.cry_count, 'Cries')}
-        {stat(stats.following_count, 'Following', followList('following'))}
-        {stat(stats.follower_count, 'Followers', followList('followers'))}
-      </View>
+      {/* Nothing rather than zeros when there is no answer, or it is not for you. */}
+      {stats ? (
+        <View style={s.stats}>
+          {stat(stats.cry_count, 'Cries')}
+          {stat(stats.following_count, 'Following', followList('following'))}
+          {stat(stats.follower_count, 'Followers', followList('followers'))}
+        </View>
+      ) : null}
 
       {!isOwnProfile && session ? (
         isBlocked ? (

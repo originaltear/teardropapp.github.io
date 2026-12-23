@@ -27,6 +27,11 @@ function database(reads: any, writes: any = { data: null, error: null }) {
       },
   });
   from.mockImplementation(() => chain(reads));
+  // The two lookups that only answer about what you may know.
+  const others = rpc.getMockImplementation();
+  rpc.mockImplementation((name: string, args: any) => (/^get_(my_private_profile|profile_card)$/.test(name)
+    ? { maybeSingle: async () => (reads.error ? reads : { data: { bio: null, notification_preferences: null }, error: null }) }
+    : others!(name, args)));
   return written;
 }
 

@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
 import { pushMoment } from './push-ask';
 import type { ProfileCry } from './profile-cries';
+import { getMyPrivateProfile } from './profile';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -835,12 +836,15 @@ export async function markNotificationsRead(ids: string[]): Promise<void> {
 export async function getProfileSettings(): Promise<ProfileSettings | null> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return null;
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('profile_visibility, allow_comments, show_reactions, show_follow_lists, notification_preferences')
-    .eq('id', session.user.id)
-    .single();
-  if (error || !data) return null;
+  const [{ data, error }, mine] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('profile_visibility, allow_comments, show_reactions, show_follow_lists')
+      .eq('id', session.user.id)
+      .single(),
+    getMyPrivateProfile(),
+  ]);
+  if (error || !data || !mine) return null;
   return {
     profile_visibility: (data.profile_visibility as ProfileSettings['profile_visibility']) ?? 'everyone',
     allow_comments: data.allow_comments ?? true,
@@ -852,7 +856,7 @@ export async function getProfileSettings(): Promise<ProfileSettings | null> {
       new_followers: true,
       friend_requests: true,
       friend_cries: true,
-      ...(data.notification_preferences ?? {}),
+      ...(mine.notification_preferences ?? {}),
     },
   };
 }
@@ -1001,18 +1005,24 @@ export async function getProfileStats(userId: string): Promise<{
   cry_count: number;
   follower_count: number;
   following_count: number;
+  /** Null as well when their profile is not open to you. */
+  bio: string | null;
 } | null> {
-  const [criesRes, followersRes, followingRes] = await Promise.all([
+  // The database decides what of this you may have. Counting rows here would
+  // only count the ones you are allowed to see.
+  const [criesRes, cardRes] = await Promise.all([
     supabase.from('cries').select('*', { count: 'exact', head: true }).eq('user_id', userId),
-    supabase.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', userId),
-    supabase.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', userId),
+    supabase.rpc('get_profile_card', { p_id: userId }).maybeSingle<{
+      bio: string | null; follower_count: number; following_count: number;
+    }>(),
   ]);
   // Null, not zeros: no answer does not mean no friends.
-  if (criesRes.error || followersRes.error || followingRes.error) return null;
+  if (criesRes.error || cardRes.error || !cardRes.data) return null;
   return {
     cry_count: criesRes.count ?? 0,
-    follower_count: followersRes.count ?? 0,
-    following_count: followingRes.count ?? 0,
+    follower_count: cardRes.data.follower_count,
+    following_count: cardRes.data.following_count,
+    bio: cardRes.data.bio,
   };
 }
 

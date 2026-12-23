@@ -61,21 +61,35 @@ export function forgetProfile(): Promise<void> {
   return AsyncStorage.removeItem(SEEN_KEY).catch(() => {});
 }
 
+/**
+ * What only you may read about yourself. It cannot be asked for in the profiles
+ * table, where everyone else would be able to ask for it too. Null when it could
+ * not be fetched.
+ */
+export async function getMyPrivateProfile(): Promise<{
+  bio: string | null;
+  notification_preferences: Record<string, boolean> | null;
+} | null> {
+  const { data, error } = await supabase.rpc('get_my_private_profile').maybeSingle<{
+    bio: string | null; notification_preferences: Record<string, boolean> | null;
+  }>();
+  return error ? null : data;
+}
+
 // ─── Load ─────────────────────────────────────────────────────────────────────
 
 export async function loadProfile(): Promise<Profile> {
   const { data: { session } } = await supabase.auth.getSession();
   if (session) {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('display_name, avatar_uri, bio')
-      .eq('id', session.user.id)
-      .single();
-    if (!error && data) {
+    const [{ data, error }, mine] = await Promise.all([
+      supabase.from('profiles').select('display_name, avatar_uri').eq('id', session.user.id).single(),
+      getMyPrivateProfile(),
+    ]);
+    if (!error && data && mine) {
       const profile = {
         ...DEFAULT_PROFILE,
         displayName: data.display_name ?? 'You',
-        bio: data.bio ?? '',
+        bio: mine.bio ?? '',
         avatarUri: data.avatar_uri ?? undefined,
       };
       rememberProfile(session.user.id, { profile });

@@ -22,7 +22,8 @@ export type Feature =
   | 'review_prompt'
   | 'drafts'
   | 'app_shortcuts'
-  | 'app_lock';
+  | 'app_lock'
+  | 'password_reset';
 
 type Flags = Partial<Record<string, boolean>>;
 

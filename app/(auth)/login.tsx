@@ -11,6 +11,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { supabase } from '../../lib/supabase';
 import { errorText } from '../../lib/reach';
+import { useFeature } from '../../lib/flags';
 import { runOAuth, friendlyOAuthError } from '../../lib/oauth';
 import { signInWithApple } from '../../lib/apple-auth';
 import { useTheme } from '../../lib/themes';
@@ -24,6 +25,7 @@ WebBrowser.maybeCompleteAuthSession();
 export default function LoginScreen() {
   const router = useRouter();
   const { theme: { accent } } = useTheme();
+  const canReset = useFeature('password_reset');
   const [email, setEmail]       = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading]   = useState(false);
@@ -154,6 +156,17 @@ export default function LoginScreen() {
               </TouchableOpacity>
             </View>
 
+            {canReset ? (
+              <TouchableOpacity
+                style={styles.forgotBtn}
+                onPress={() => router.push({ pathname: '/(auth)/reset-password', params: { email: email.trim() } })}
+                accessibilityRole="button"
+                hitSlop={{ top: 4, bottom: 8 }}
+              >
+                <Text style={[styles.revealTxt, { color: accent }]}>Forgot password?</Text>
+              </TouchableOpacity>
+            ) : null}
+
             {error ? <Text style={styles.errorTxt}>{error}</Text> : null}
 
             <PressableScale
@@ -279,6 +292,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center',
   },
   revealTxt: { fontSize: 13, fontWeight: '600' },
+  forgotBtn: { alignSelf: 'flex-end', paddingVertical: 8 },
   errorTxt: { color: '#ef6f6f', fontSize: 13, marginTop: 8, lineHeight: 18 },
 
   primaryBtn: {

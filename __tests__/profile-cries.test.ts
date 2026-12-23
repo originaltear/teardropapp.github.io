@@ -1,4 +1,4 @@
-import { byCountry, fitsOneMap, groupByMonth, lastThirtyDays, regionFor, startRegion, type ProfileCry } from '../lib/profile-cries';
+import { byCountry, fanOut, fitsOneMap, groupByMonth, lastThirtyDays, regionFor, startRegion, type ProfileCry } from '../lib/profile-cries';
 import { localDayKey } from '../lib/format';
 
 let n = 0;
@@ -40,7 +40,7 @@ test('no day is skipped or doubled when the clocks change', () => {
 
 test('the map holds every cry, and one cry is not zoomed in to the doorstep', () => {
   const one = regionFor([{ latitude: 55, longitude: 12 }]);
-  expect(one).toEqual({ latitude: 55, longitude: 12, latitudeDelta: 0.06, longitudeDelta: 0.06 });
+  expect(one).toEqual({ latitude: 55, longitude: 12, latitudeDelta: 0.3, longitudeDelta: 0.3 });
   const world = regionFor([{ latitude: -80, longitude: -170 }, { latitude: 80, longitude: 170 }]);
   expect(world.latitudeDelta).toBeLessThanOrEqual(130);
   expect(world.longitudeDelta).toBeLessThanOrEqual(340);
@@ -69,4 +69,12 @@ test('the map opens where they cried, never in the sea between', () => {
 test('it still opens on a cry when no country is known', () => {
   const nowhere = (lng: number) => cry(now, { longitude: lng, country: null, country_code: null });
   expect(startRegion([nowhere(-120), nowhere(120)])).toMatchObject({ longitude: -120 });
+});
+
+test('no two drops of a pile are drawn on the same spot', () => {
+  const at = Array.from({ length: 40 }, (_, i) => fanOut(i));
+  expect(at[0]).toEqual({ x: 0, y: 0 });
+  for (let i = 0; i < at.length; i++) for (let j = 0; j < i; j++) {
+    expect(Math.hypot(at[i].x - at[j].x, at[i].y - at[j].y)).toBeGreaterThan(10);
+  }
 });

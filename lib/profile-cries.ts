@@ -68,6 +68,9 @@ export function lastThirtyDays(cries: ProfileCry[], now = new Date()): CryDay[] 
   });
 }
 
+/** Closest the map goes by itself, in degrees: a city, never someone's street. */
+const CITY = 0.3;
+
 /** A map view that holds every cry, with some room around them. */
 export function regionFor(cries: Pick<ProfileCry, 'latitude' | 'longitude'>[]) {
   const lats = cries.map(c => c.latitude), lngs = cries.map(c => c.longitude);
@@ -76,8 +79,8 @@ export function regionFor(cries: Pick<ProfileCry, 'latitude' | 'longitude'>[]) {
   return {
     latitude: (south + north) / 2,
     longitude: (west + east) / 2,
-    latitudeDelta: Math.min(Math.max((north - south) * 1.5, 0.06), 130),
-    longitudeDelta: Math.min(Math.max((east - west) * 1.5, 0.06), 340),
+    latitudeDelta: Math.min(Math.max((north - south) * 1.5, CITY), 130),
+    longitudeDelta: Math.min(Math.max((east - west) * 1.5, CITY), 340),
   };
 }
 
@@ -117,4 +120,13 @@ export function fitsOneMap(cries: Pick<ProfileCry, 'latitude' | 'longitude'>[]):
 export function startRegion(cries: ProfileCry[]) {
   if (fitsOneMap(cries)) return regionFor(cries);
   return regionFor(byCountry(cries)[0]?.cries ?? cries.slice(0, 1));
+}
+
+/**
+ * Where to draw drop number `i` of a pile, in points from its middle: a spiral
+ * like the seeds of a sunflower, so each one peeks out from behind the others.
+ */
+export function fanOut(i: number, spacing = 15): { x: number; y: number } {
+  const r = spacing * Math.sqrt(i), a = i * 2.39996;
+  return { x: r * Math.cos(a), y: r * Math.sin(a) };
 }

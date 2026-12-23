@@ -151,7 +151,7 @@ export default function UserProfileScreen() {
   const days = useMemo(() => lastThirtyDays(cries), [cries]);
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/'));
-  const openCry = (cry: ProfileCry) => router.push(`/cry-detail?id=${cry.id}`);
+  const openCry = useCallback((cry: ProfileCry) => router.push(`/cry-detail?id=${cry.id}`), [router]);
 
   async function toggleMute() {
     const next = !criesMuted;

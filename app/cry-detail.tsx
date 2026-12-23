@@ -26,6 +26,7 @@ import { Avatar } from '../components/Avatar';
 import { TagPills } from '../components/TagPills';
 import { Drops } from '../components/Drops';
 import { EmotionIcon } from '../components/EmotionIcon';
+import { ActionSheet } from '../components/ActionSheet';
 import { ReportSheet } from '../components/ReportSheet';
 import { ReactorsSheet } from '../components/ReactorsSheet';
 import { CrySkeleton } from '../components/Skeleton';
@@ -64,6 +65,7 @@ export default function CryDetailScreen() {
   const [posting, setPosting] = useState(false);
   const [commentsDisabled, setCommentsDisabled] = useState(false);
   const [replyTo, setReplyTo] = useState<Comment | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reactorsOpen, setReactorsOpen] = useState(false);
   const [reportComment, setReportComment] = useState<Comment | null>(null);
@@ -243,17 +245,7 @@ export default function CryDetailScreen() {
    * It now opens a menu that says what it does.
    */
   function openCryMenu() {
-    if (!cry) return;
-    Alert.alert(
-      'Options',
-      undefined,
-      [
-        { text: 'Report cry', style: 'destructive', onPress: () => setReportOpen(true) },
-        { text: 'Cancel', style: 'cancel' },
-      ],
-      // Android: without this the back button cannot close the menu.
-      { cancelable: true },
-    );
+    if (cry) setMenuOpen(true);
   }
 
   function openCommentMenu(c: Comment) {
@@ -512,6 +504,14 @@ export default function CryDetailScreen() {
           onClose={() => setReactorsOpen(false)}
         />
       )}
+      <ActionSheet
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        title="This cry"
+        actions={[
+          { icon: 'flag', label: 'Report cry', hint: 'Tell us what is wrong with it', onPress: () => setReportOpen(true) },
+        ]}
+      />
       {cry && (
         <ReportSheet
           visible={reportOpen}

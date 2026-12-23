@@ -17,6 +17,7 @@ import { initPurchases, syncCrystalTear, invalidatePremiumCache } from '../lib/p
 import { initAds } from '../lib/ads';
 import { ThemeContext, loadSavedTheme, saveTheme, DEFAULT_THEME, type ThemeDef } from '../lib/themes';
 import { AchievementToastProvider } from '../components/AchievementToastProvider';
+import { DialogHost } from '../components/DialogHost';
 import { SplashGate } from '../components/AppSplash';
 import { ONBOARDING_KEY } from './onboarding';
 import { Tear } from '../components/EmotionIcon';
@@ -323,6 +324,7 @@ function ThemedApp() {
               <OnboardingGate>
                 <RootNav />
               </OnboardingGate>
+              <DialogHost />
             </AchievementToastProvider>
           </SplashGate>
         </AuthProvider>

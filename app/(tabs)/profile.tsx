@@ -25,6 +25,7 @@ import {
 import { TearProgress } from '../../components/TearProgress';
 import { supabase } from '../../lib/supabase';
 import { UiIcon } from '../../components/UiIcon';
+import { notice } from '../../lib/dialogs';
 import { ActionSheet } from '../../components/ActionSheet';
 import { Tear } from '../../components/EmotionIcon';
 import { AchievementIcon } from '../../components/AchievementIcon';
@@ -307,7 +308,7 @@ export default function ProfileScreen() {
   // would replace the person's name, bio and photo with blanks.
   function openEdit() {
     if (profile.unknown) {
-      Alert.alert("You're offline", 'Connect to the internet to edit your profile.');
+      notice("You're offline", 'Connect to the internet to edit your profile.', { icon: 'wifiOff' });
       return;
     }
     setEditOpen(true);

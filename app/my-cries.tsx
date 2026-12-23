@@ -23,6 +23,7 @@ import { EmotionIcon, Tear } from '../components/EmotionIcon';
 import { UiIcon } from '../components/UiIcon';
 import { AudioPlayer } from '../components/AudioPlayer';
 import { CryPhoto } from '../components/CryPhoto';
+import { confirm, notice, done } from '../lib/dialogs';
 import { timeAgo, fullDateTime } from '../lib/format';
 import { warning, success, selection } from '../lib/haptics';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
@@ -38,28 +39,24 @@ function DetailModal({ cry, onClose, onDelete, onEdit }: {
   const emotion = emotionById(cry.emotion);
   const [deleting, setDeleting] = useState(false);
 
-  function confirmDelete() {
-    Alert.alert(
-      'Delete Cry',
-      'This cry will be permanently deleted. Are you sure?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete', style: 'destructive', onPress: async () => {
-            warning();
-            setDeleting(true);
-            const ok = await deleteCry(cry.id);
-            setDeleting(false);
-            if (!ok) {
-              Alert.alert('Not deleted', "We couldn't reach Teardrop, so this cry is still there. Try again when you're online.");
-              return;
-            }
-            onDelete(cry.id);
-            onClose();
-          },
-        },
-      ]
-    );
+  async function confirmDelete() {
+    const extras = [cry.photoUri && 'photo', cry.audioUri && 'voice note'].filter(Boolean).join(' and ');
+    const yes = await confirm({
+      title: 'Delete this cry?',
+      message: `It will be gone for good${extras ? `, with its ${extras}` : ''}.`,
+      action: 'Delete', cancel: 'Keep it', icon: 'trash',
+    });
+    if (!yes) return;
+    warning();
+    setDeleting(true);
+    const ok = await deleteCry(cry.id);
+    setDeleting(false);
+    if (!ok) {
+      notice('Not deleted', "We couldn't reach Teardrop, so this cry is still there. Try again when you're online.", { icon: 'wifiOff' });
+      return;
+    }
+    onDelete(cry.id);
+    onClose();
   }
 
   return (
@@ -178,7 +175,7 @@ export default function MyCriesScreen() {
     const idSet = new Set(ids);
     setCries(prev => prev.map(c => (idSet.has(c.id) ? { ...c, visibility } : c)));
     exitSelectMode();
-    Alert.alert('Visibility updated', `${ids.length} ${ids.length === 1 ? 'cry is' : 'cries are'} now visible to: ${visibilityLabel(visibility)}`);
+    done(`${ids.length === 1 ? 'Now' : `${ids.length} cries now`} visible to: ${visibilityLabel(visibility)}`);
   }
 
   async function applyBulkDelete() {

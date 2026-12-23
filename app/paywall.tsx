@@ -42,6 +42,7 @@ const PERKS = [
   { icon: 'gem', label: 'Crystal Tear emblem' },
   { icon: 'chartColumn', label: 'Pro Analytics' },
   { icon: 'palette', label: 'Themes: Crimson, Forest, Dusk' },
+  { icon: 'mic', label: 'Voice notes up to 5 minutes' },
 ];
 
 export default function PaywallScreen() {

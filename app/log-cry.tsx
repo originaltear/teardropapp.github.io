@@ -30,6 +30,7 @@ import { checkAndSaveAchievements } from '../lib/achievements';
 import { useAchievementToast } from '../components/AchievementToastProvider';
 import { useAuth } from '../lib/auth';
 import { useTheme } from '../lib/themes';
+import { checkPremium } from '../lib/purchases';
 import { PressableScale } from '../components/PressableScale';
 import { tapLight, tapMedium, selection, success, warning } from '../lib/haptics';
 import { pushMoment } from '../lib/push-ask';
@@ -63,8 +64,12 @@ function whenLabel(d: Date): string {
   return `${d.toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })} · ${time}`;
 }
 
-/** A forgotten recording must not run all night. */
-const MAX_RECORDING_MS = 5 * 60_000;
+/**
+ * Seconds of voice note. The longest anyone had made was about 25, so a minute
+ * takes nothing from them; the rest is a small extra with Pro. There has to be
+ * an end either way: a forgotten recording would run all night.
+ */
+const VOICE_SECONDS = { free: 60, pro: 5 * 60 };
 
 // (Achievement toast is now handled by AchievementToast modal component)
 
@@ -239,8 +244,16 @@ export default function LogCryScreen() {
   const recorderState = useAudioRecorderState(recorder);
   const isRecording = recorderState.isRecording;
   const scrollRef = useRef<ScrollView>(null);
-  const tooLong = isRecording && (recorderState.durationMillis ?? 0) >= MAX_RECORDING_MS;
-  useEffect(() => { if (tooLong) stopRecording(); }, [tooLong]);
+  const [pro, setPro] = useState(false);
+  useEffect(() => { checkPremium().then(setPro).catch(() => {}); }, []);
+  const maxSecs = pro ? VOICE_SECONDS.pro : VOICE_SECONDS.free;
+  const [ranOut, setRanOut] = useState(false);
+  const tooLong = isRecording && (recorderState.durationMillis ?? 0) >= maxSecs * 1000;
+  useEffect(() => {
+    if (!tooLong) return;
+    setRanOut(true);
+    stopRecording();
+  }, [tooLong]);
 
   // ── Leaving without saving ──
   // Only asks when something would be lost that took effort to make: words, a
@@ -381,6 +394,7 @@ export default function LogCryScreen() {
   }
 
   function deleteAudio() {
+    setRanOut(false);
     player.pause();
     setAudioUri(null);
     setRecordSecs(0);
@@ -721,6 +735,7 @@ export default function LogCryScreen() {
               <View style={styles.recordingDot} />
               <Text style={styles.recordingTime}>
                 {fmt(Math.floor((recorderState.durationMillis ?? 0) / 1000))}
+                <Text style={styles.recordingMax}> / {fmt(maxSecs)}</Text>
               </Text>
               <TouchableOpacity
                 style={styles.stopBtn} onPress={stopRecording} hitSlop={6}
@@ -751,6 +766,11 @@ export default function LogCryScreen() {
               </TouchableOpacity>
             </View>
           )}
+          {/* Only once it has run out, and only as a fact: nobody is sold
+              anything in the middle of this. */}
+          {ranOut && audioUri && !isRecording && !pro ? (
+            <Text style={styles.voiceHint}>That was the full minute. With Pro it can be up to 5.</Text>
+          ) : null}
 
           {/* What else there is to add, on one line. Most cries are a feeling and
               nothing more, and three empty fields made it look like a form. */}
@@ -998,6 +1018,8 @@ const styles = StyleSheet.create({
     width: 10, height: 10, borderRadius: 5,
     backgroundColor: '#ef6f6f',
   },
+  recordingMax: { color: TEXT_TERTIARY, fontWeight: '400' },
+  voiceHint: { color: TEXT_TERTIARY, fontSize: 13, marginTop: 8 },
   recordingTime: { color: '#e2e8f0', fontSize: 17, fontVariant: ['tabular-nums'], flex: 1 },
   stopBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 6,

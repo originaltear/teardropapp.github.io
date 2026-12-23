@@ -2,6 +2,7 @@
  * Geocoding helpers shared by the full log screen and the quick-log sheet.
  */
 import * as Location from 'expo-location';
+import { cityOf } from './city';
 
 export interface ReverseCountry {
   /**
@@ -22,6 +23,8 @@ export interface ReverseCountry {
    * to a grey globe for most of the data.
    */
   code?: string;
+  /** The city, for people to read. Missing at sea, offline, or when the phone does not know. */
+  city?: string;
 }
 
 /**
@@ -42,6 +45,7 @@ export async function reverseCountry(
     return {
       name: hit?.country ?? undefined,
       code: hit?.isoCountryCode?.toUpperCase() ?? undefined,
+      city: cityOf(hit),
     };
   } catch {
     return {}; // geocoding failure is never fatal

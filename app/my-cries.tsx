@@ -25,6 +25,7 @@ import { AudioPlayer } from '../components/AudioPlayer';
 import { CryPhoto } from '../components/CryPhoto';
 import { confirm, notice, done } from '../lib/dialogs';
 import { timeAgo, fullDateTime } from '../lib/format';
+import { placeLabel } from '../lib/city';
 import { warning, success, selection } from '../lib/haptics';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 
@@ -90,7 +91,9 @@ function DetailModal({ cry, onClose, onDelete, onEdit }: {
             <EmotionIcon emotion={cry.emotion} size={64} label={emotion?.label ?? cry.emotion} />
             <Text style={[s.emotionLabel, { color: emotion?.color ?? '#6fe0e6' }]}>{emotion?.label ?? cry.emotion}</Text>
           </View>
-          <Text style={s.dateLabel}>{fullDateTime(cry.createdAt)}</Text>
+          <Text style={s.dateLabel}>
+            {[fullDateTime(cry.createdAt), placeLabel(cry.placeName, cry.countryCode, cry.country)].filter(Boolean).join('\n')}
+          </Text>
           <Drops intensity={cry.intensity} color={emotion?.color} />
           <TagPills tags={cry.tags} />
           {cry.photoUri ? <CryPhoto uri={cry.photoUri} style={s.photo} /> : null}

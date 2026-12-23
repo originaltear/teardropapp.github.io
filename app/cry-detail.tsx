@@ -33,6 +33,7 @@ import { CrySkeleton } from '../components/Skeleton';
 import { AudioPlayer } from '../components/AudioPlayer';
 import { CryPhoto } from '../components/CryPhoto';
 import { fullDateTime } from '../lib/format';
+import { placeLabel } from '../lib/city';
 import { tapLight, tapMedium, success } from '../lib/haptics';
 import { UiIcon } from '../components/UiIcon';
 import { Tear } from '../components/EmotionIcon';
@@ -276,6 +277,7 @@ export default function CryDetailScreen() {
 
   const emotion = cry ? emotionById(cry.emotion) : null;
   const isOwn = session?.user.id === cry?.user_id;
+  const where = cry ? placeLabel(cry.place_name, cry.country_code, cry.country) : '';
 
   /**
    * The ⋯ used to fire a report dialog the moment it was tapped. Three dots
@@ -391,6 +393,12 @@ export default function CryDetailScreen() {
                 {emotion?.label ?? cry.emotion}
               </Text>
               <Text style={s.dateText}>{fullDateTime(cry.created_at)}</Text>
+              {where ? (
+                <View style={s.where}>
+                  <UiIcon name="mapPin" size={14} color={TEXT_SECONDARY} />
+                  <Text style={s.whereTxt}>{where}</Text>
+                </View>
+              ) : null}
               <Drops intensity={cry.intensity} color={emotion?.color} />
             </View>
           </View>
@@ -744,6 +752,8 @@ const s = StyleSheet.create({
   sendTxt: { color: '#0d1117', fontSize: 17, fontWeight: '700' },
 
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
+  where: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  whereTxt: { flexShrink: 1, color: TEXT_SECONDARY, fontSize: 13 },
   retry: { marginTop: 14, borderRadius: 14, paddingVertical: 11, paddingHorizontal: 24 },
   retryTxt: { color: '#0d1117', fontSize: 15, fontWeight: '700' },
   emptyTxt: { color: TEXT_SECONDARY, fontSize: 17 },

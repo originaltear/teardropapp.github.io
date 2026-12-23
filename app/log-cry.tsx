@@ -22,7 +22,8 @@ import { ActionSheet } from '../components/ActionSheet';
 import { saveCry, updateCry, loadCries, getOwnCry, generateCryId, Cry } from '../lib/storage';
 import { PRESET_TAGS, MAX_TAGS, MAX_TAG_LEN, normalizeTag } from '../lib/tags';
 import { clockTime, DATE_LOCALE } from '../lib/format';
-import { reverseCountry } from '../lib/geo';
+import { reverseCountry, type ReverseCountry } from '../lib/geo';
+import { placeLabel } from '../lib/city';
 import { getDefaultCryVisibility, rememberedCryVisibility, getCloseFriends } from '../lib/social';
 import { checkAndSaveAchievements } from '../lib/achievements';
 import { useAchievementToast } from '../components/AchievementToastProvider';
@@ -270,6 +271,18 @@ export default function LogCryScreen() {
       action: 'Discard', cancel: 'Keep editing', icon: 'trash',
     }).then(yes => { if (yes) navigation.dispatch(data.action); });
   });
+  // ── Where ──
+
+  const [here, setHere] = useState<ReverseCountry | null>(null);
+  const atLat = editingCry?.latitude ?? parseFloat(lat ?? '');
+  const atLng = editingCry?.longitude ?? parseFloat(lng ?? '');
+  useEffect(() => {
+    if (!Number.isFinite(atLat) || !Number.isFinite(atLng) || editingCry?.placeName) return;
+    let gone = false;
+    reverseCountry(atLat, atLng, 8000).then(p => { if (!gone) setHere(p); });
+    return () => { gone = true; };
+  }, [atLat, atLng, editingCry?.placeName]);
+
   // Preview player — the source swaps whenever a note is recorded, replaced,
   // or loaded from an existing cry in edit mode.
   const player = useAudioPlayer(null);
@@ -425,7 +438,8 @@ export default function LogCryScreen() {
     if (!lat || !lng) return;
     setSaving(true);
 
-    const place = await reverseCountry(parseFloat(lat), parseFloat(lng));
+    // Usually known already, from the line at the top. Otherwise one more try.
+    const place = here?.code ? here : await reverseCountry(parseFloat(lat), parseFloat(lng));
 
     try {
       await saveCry({
@@ -440,6 +454,7 @@ export default function LogCryScreen() {
         audioUri: audioUri ?? undefined,
         country: place.name,
         countryCode: place.code,
+        placeName: place.city,
         visibility,
         tags: tags.length ? tags : undefined,
       });
@@ -474,12 +489,11 @@ export default function LogCryScreen() {
     else router.replace('/(tabs)/');
   }
 
-  const latNum = editingCry?.latitude ?? parseFloat(lat ?? '0');
-  const lngNum = editingCry?.longitude ?? parseFloat(lng ?? '0');
-  const hasCoords = isEdit ? !!editingCry : !!(lat && lng);
-  const locationStr = hasCoords
-    ? `${latNum >= 0 ? latNum.toFixed(4) + '°N' : Math.abs(latNum).toFixed(4) + '°S'}  ${lngNum >= 0 ? lngNum.toFixed(4) + '°E' : Math.abs(lngNum).toFixed(4) + '°W'}`
-    : '-';
+  // The city, or the country, or that it is on the map. Never a spinner: the
+  // name is a nicety, and offline it does not come.
+  const locationStr = (isEdit
+    ? placeLabel(editingCry?.placeName ?? here?.city, editingCry?.countryCode ?? here?.code, editingCry?.country ?? here?.name)
+    : placeLabel(here?.city, here?.code, here?.name)) || 'Pinned on your map';
 
   if (loadingEdit) {
     return (

@@ -13,6 +13,7 @@ export interface ProfileCry {
   longitude: number;
   country: string | null;
   country_code: string | null;
+  place_name: string | null;
 }
 
 export interface CryMonth {

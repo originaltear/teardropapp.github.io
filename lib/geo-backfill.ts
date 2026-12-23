@@ -1,7 +1,8 @@
 /**
- * Fills in the country and the country code on cries that are missing either.
+ * Fills in the country, the country code and the city on cries missing any.
  *
- * Two separate faults land here.
+ * The city came in 1.2.0, so every cry before it is missing one, and so is any
+ * cry logged offline. Two older faults land here too.
  *
  * The first: `reverseCountry` gives up after three seconds and returns nothing,
  * and that nothing was saved as the country with no retry and no sign anything
@@ -18,6 +19,7 @@
  * Runs on the device using the geocoder the app already uses at log time, so no
  * coordinate is handed to a service that was not already seeing it.
  */
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import { supabase } from './supabase';
 import { reverseCountry, type ReverseCountry } from './geo';
@@ -34,6 +36,13 @@ const GAP_MS = 350;
 
 /** Country granularity, so nearby cries share one lookup. ~1km. */
 const key = (lat: number, lng: number) => `${lat.toFixed(2)},${lng.toFixed(2)}`;
+
+/**
+ * Cries the phone had no city for, and how often it was asked. At sea there
+ * never is one, and without this the same few would take every run's turns.
+ */
+const TRIED_KEY = 'teardrop_city_tried';
+const MAX_TRIES = 3;
 
 let ranThisSession = false;
 
@@ -57,14 +66,18 @@ export async function backfillCountries(): Promise<number> {
     if (typeof Location.reverseGeocodeAsync !== 'function') return 0;
 
     const cries = await loadCries();
+    const tried: Record<string, number> = await AsyncStorage.getItem(TRIED_KEY)
+      .then(v => JSON.parse(v ?? '{}')).catch(() => ({}));
     const incomplete = cries.filter(
       c => c.latitude != null && c.longitude != null
-        && (!c.country?.trim() || !c.countryCode?.trim()),
+        && (!c.country?.trim() || !c.countryCode?.trim() || !c.placeName)
+        && (tried[c.id] ?? 0) < MAX_TRIES,
     ).slice(0, MAX_PER_RUN);
     if (incomplete.length === 0) return 0;
 
     const cache = new Map<string, ReverseCountry>();
     const resolved: { id: string; place: ReverseCountry }[] = [];
+    const before = new Map(incomplete.map(c => [c.id, c]));
 
     for (const c of incomplete) {
       const k = key(c.latitude, c.longitude);
@@ -73,16 +86,31 @@ export async function backfillCountries(): Promise<number> {
         await new Promise(r => setTimeout(r, GAP_MS));
       }
       const place = cache.get(k)!;
-      if (place.code || place.name) resolved.push({ id: c.id, place });
+      // Only what is missing: a country that is already there was named by the
+      // phone at the time, and stays as it was.
+      const had = before.get(c.id)!;
+      const missing: ReverseCountry = {
+        name: had.country?.trim() ? undefined : place.name,
+        code: had.countryCode?.trim() ? undefined : place.code,
+        city: had.placeName ? undefined : place.city,
+      };
+      if (missing.name || missing.code || missing.city) resolved.push({ id: c.id, place: missing });
+    }
+    // Only counts when the phone was answering at all: offline it never does.
+    if ([...cache.values()].some(p => p.code)) {
+      for (const c of incomplete) {
+        if (!cache.get(key(c.latitude, c.longitude))?.city) tried[c.id] = (tried[c.id] ?? 0) + 1;
+      }
+      await AsyncStorage.setItem(TRIED_KEY, JSON.stringify(tried)).catch(() => {});
     }
 
     if (resolved.length === 0) return 0;
 
-    // One statement per distinct country rather than per cry: a year of crying
+    // One statement per distinct place rather than per cry: a year of crying
     // in one place is one update, not fifty.
     const groups = new Map<string, { place: ReverseCountry; ids: string[] }>();
     for (const r of resolved) {
-      const gk = `${r.place.code ?? ''}|${r.place.name ?? ''}`;
+      const gk = `${r.place.code ?? ''}|${r.place.name ?? ''}|${r.place.city ?? ''}`;
       const g = groups.get(gk) ?? { place: r.place, ids: [] };
       g.ids.push(r.id);
       groups.set(gk, g);
@@ -93,6 +121,7 @@ export async function backfillCountries(): Promise<number> {
       const patch: Record<string, string> = {};
       if (place.name) patch.country = place.name;
       if (place.code) patch.country_code = place.code;
+      if (place.city) patch.place_name = place.city;
 
       const { error } = await supabase
         .from('cries')

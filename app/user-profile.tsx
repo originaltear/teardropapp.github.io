@@ -15,7 +15,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { useTheme } from '../lib/themes';
 import { emotionById } from '../lib/emotions';
-import { countryName } from '../lib/countries';
+import { placeLabel } from '../lib/city';
 import { DATE_LOCALE } from '../lib/format';
 import { groupByMonth, lastThirtyDays, type CryMonth, type ProfileCry } from '../lib/profile-cries';
 import {
@@ -459,7 +459,7 @@ function CryRow({ cry, onPress }: { cry: ProfileCry; onPress: () => void }) {
   const emotion = emotionById(cry.emotion);
   const label = emotion?.label ?? cry.emotion;
   const color = emotion?.color ?? '#6fe0e6';
-  const where = countryName(cry.country_code, cry.country);
+  const where = placeLabel(cry.place_name, cry.country_code, cry.country);
   const when = shortDate(cry.created_at) + (where ? ` · ${where}` : '');
   return (
     <TouchableOpacity

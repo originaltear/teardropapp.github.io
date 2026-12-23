@@ -37,6 +37,8 @@ export interface Cry {
    * it, so one nation arrives under several spellings.
    */
   countryCode?: string;
+  /** The city it happened in. See lib/city.ts. */
+  placeName?: string;
   visibility?: 'everyone' | 'followers' | 'close_friends' | 'only_me';
   tags?: string[];
 }
@@ -179,7 +181,7 @@ async function uploadCryMedia(
 }
 
 const CRY_COLUMNS =
-  'id, created_at, latitude, longitude, emotion, intensity, note, photo_uri, audio_uri, country, country_code, visibility, tags';
+  'id, created_at, latitude, longitude, emotion, intensity, note, photo_uri, audio_uri, country, country_code, place_name, visibility, tags';
 
 function fromRow(r: any): Cry {
   return {
@@ -194,6 +196,7 @@ function fromRow(r: any): Cry {
     audioUri:   r.audio_uri  ?? undefined,
     country:     r.country      ?? undefined,
     countryCode: r.country_code ?? undefined,
+    placeName:   r.place_name   ?? undefined,
     visibility: (r.visibility as Cry['visibility']) ?? 'everyone',
     tags:       r.tags?.length ? r.tags : undefined,
   };
@@ -214,6 +217,7 @@ function toRow(cry: Cry, userId: string) {
     audio_uri:  isLocalUri(cry.audioUri) ? null : cry.audioUri ?? null,
     country:      cry.country     ?? null,
     country_code: cry.countryCode ?? null,
+    place_name:   cry.placeName   ?? null,
     visibility: cry.visibility ?? 'only_me',   // unknown is private
     tags:       cry.tags       ?? [],
   };

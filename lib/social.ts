@@ -41,6 +41,9 @@ export interface SocialCry {
   photo_uri: string | null;
   audio_uri: string | null;
   country: string | null;
+  country_code: string | null;
+  /** The city. See lib/city.ts. */
+  place_name: string | null;
   visibility: 'everyone' | 'followers' | 'close_friends' | 'only_me';
   tags: string[] | null;
   like_count: number;
@@ -269,7 +272,7 @@ async function enrichCries(
 
 const CRY_SELECT = `
   id, user_id, created_at, latitude, longitude, emotion,
-  intensity, note, photo_uri, audio_uri, country, visibility, tags,
+  intensity, note, photo_uri, audio_uri, country, country_code, place_name, visibility, tags,
   profile:profiles!cries_user_id_fkey(username, display_name, avatar_uri, is_public, selected_tears, allow_comments)
 `;
 
@@ -411,7 +414,7 @@ export async function getProfileCries(userId: string): Promise<ProfileCry[]> {
   for (;;) {
     const page = must(await supabase
       .from('cries')
-      .select('id, created_at, emotion, intensity, note, latitude, longitude, country, country_code')
+      .select('id, created_at, emotion, intensity, note, latitude, longitude, country, country_code, place_name')
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })

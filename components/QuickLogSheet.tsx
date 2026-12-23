@@ -71,6 +71,7 @@ export function QuickLogSheet({ visible, coords, onClose, onLogged }: {
         intensity: 3,
         country: place.name,
         countryCode: place.code,
+        placeName: place.city,
         visibility: visibilityRef.current,
       });
     } catch (e) {

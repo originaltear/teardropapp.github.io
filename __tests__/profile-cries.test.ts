@@ -4,7 +4,7 @@ import { localDayKey } from '../lib/format';
 let n = 0;
 const cry = (at: Date, over: Partial<ProfileCry> = {}): ProfileCry => ({
   id: String(n++), created_at: at.toISOString(), emotion: 'relief', intensity: 3, note: null,
-  latitude: 55.6, longitude: 12.5, country: 'Denmark', country_code: 'DK', ...over,
+  latitude: 55.6, longitude: 12.5, country: 'Denmark', country_code: 'DK', place_name: null, ...over,
 });
 const now = new Date(2026, 11, 23, 18);
 

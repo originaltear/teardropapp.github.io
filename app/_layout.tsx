@@ -10,6 +10,7 @@ import { supabase } from '../lib/supabase';
 import { backfillCountries } from '../lib/geo-backfill';
 import { registerPushToken, clearBadge } from '../lib/notifications';
 import { checkForUpdate } from '../lib/update-check';
+import { loadFeatures } from '../lib/flags';
 import { setAudioModeAsync } from 'expo-audio';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { initPurchases, syncCrystalTear, invalidatePremiumCache } from '../lib/purchases';
@@ -99,6 +100,11 @@ function RootNav() {
       registerPushToken({ ask: false });
     }
   }, [session?.user.id, hasUsername]);
+
+  // ── Feature switches (never waited on) ──────────────────────────────────
+  useEffect(() => {
+    loadFeatures();
+  }, []);
 
   // ── Update prompt (deferred so it never competes with startup work) ───────
   useEffect(() => {

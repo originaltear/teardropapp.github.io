@@ -27,7 +27,9 @@ export function CryMap({ cries, height, onOpen, onOpenMany }: {
 
   const index = useMemo(() => {
     const i = new Supercluster<{ cry: ProfileCry }, { tally: Tally }>({
-      radius: 48, maxZoom: 18, minPoints: 2,
+      // Half of what the big map uses. These are all one person's, so each cry
+      // gets its own drop, and only those that would cover each other are counted.
+      radius: 24, maxZoom: 18, minPoints: 2,
       map: ({ cry }) => ({ tally: (isQuickEmotion(cry.emotion) ? {} : { [cry.emotion]: 1 }) as Tally }),
       reduce: (acc, props) => {
         for (const [k, v] of Object.entries(props.tally)) acc.tally[k] = (acc.tally[k] ?? 0) + v;

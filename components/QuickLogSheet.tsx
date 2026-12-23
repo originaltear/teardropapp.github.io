@@ -27,6 +27,7 @@ import { useTheme } from '../lib/themes';
 import { selection, success, warning } from '../lib/haptics';
 import { EmotionIcon } from './EmotionIcon';
 import { UiIcon } from './UiIcon';
+import { VisibilityPill } from './VisibilityPill';
 import { pushMoment } from '../lib/push-ask';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 import { confirm, notice } from '../lib/dialogs';
@@ -44,13 +45,18 @@ export function QuickLogSheet({ visible, coords, onClose, onLogged }: {
   const { queueAchievements } = useAchievementToast();
   const [savingId, setSavingId] = useState<string | null>(null);
 
-  // Default visibility mirrors the full log screen (profile setting)
-  const visibilityRef = useRef<Cry['visibility']>('only_me');
+  // Starts at the default from the profile, and says so: a tap here shares the
+  // cry at once, so nobody should have to guess with whom.
+  const [visibility, setVisibility] = useState<NonNullable<Cry['visibility']>>('only_me');
+  const picked = useRef(false);
   useEffect(() => {
     if (!visible) return;
+    picked.current = false;
+    // A slow answer must not undo a choice made meanwhile.
+    const use = (v: NonNullable<Cry['visibility']>) => { if (!picked.current) setVisibility(v); };
     rememberedCryVisibility()
-      .then(v => { visibilityRef.current = v; return getDefaultCryVisibility(); })
-      .then(v => { visibilityRef.current = v; });
+      .then(v => { use(v); return getDefaultCryVisibility(); })
+      .then(use);
   }, [visible]);
 
   async function quickLog(emotionId: string) {
@@ -72,7 +78,7 @@ export function QuickLogSheet({ visible, coords, onClose, onLogged }: {
         country: place.name,
         countryCode: place.code,
         placeName: place.city,
-        visibility: visibilityRef.current,
+        visibility,
       });
     } catch (e) {
       console.warn('[quick-log] save failed:', e);
@@ -159,6 +165,9 @@ export function QuickLogSheet({ visible, coords, onClose, onLogged }: {
           ))}
         </View>
 
+        <View style={s.seen}>
+          <VisibilityPill value={visibility} onPick={v => { picked.current = true; setVisibility(v); }} />
+        </View>
         <TouchableOpacity
           style={s.fullLink}
           onPress={() => {
@@ -180,6 +189,7 @@ export function QuickLogSheet({ visible, coords, onClose, onLogged }: {
 
 const s = StyleSheet.create({
   backdrop: { flex: 1 },
+  seen: { marginTop: 16 },
   sheet: {
     backgroundColor: '#111827',
     borderTopLeftRadius: 20, borderTopRightRadius: 20,

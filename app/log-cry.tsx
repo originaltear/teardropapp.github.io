@@ -19,6 +19,7 @@ import { EMOTIONS } from '../lib/emotions';
 import { EmotionIcon, Tear } from '../components/EmotionIcon';
 import { UiIcon } from '../components/UiIcon';
 import { ActionSheet } from '../components/ActionSheet';
+import { VisibilityPill } from '../components/VisibilityPill';
 import { saveCry, updateCry, loadCries, getOwnCry, generateCryId, Cry } from '../lib/storage';
 import { PRESET_TAGS, MAX_TAGS, MAX_TAG_LEN, normalizeTag } from '../lib/tags';
 import { clockTime, DATE_LOCALE } from '../lib/format';
@@ -32,7 +33,7 @@ import { useTheme } from '../lib/themes';
 import { PressableScale } from '../components/PressableScale';
 import { tapLight, tapMedium, selection, success, warning } from '../lib/haptics';
 import { pushMoment } from '../lib/push-ask';
-import { TEXT_TERTIARY } from '../lib/colors';
+import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 import { confirm, notice, openSettingsNotice } from '../lib/dialogs';
 
 /**
@@ -62,12 +63,8 @@ function whenLabel(d: Date): string {
   return `${d.toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })} · ${time}`;
 }
 
-const VISIBILITY_OPTIONS: { value: Visibility; icon: string; label: string }[] = [
-  { value: 'everyone',      icon: 'globe',  label: 'Everyone' },
-  { value: 'followers',     icon: 'users',  label: 'Friends' },
-  { value: 'close_friends', icon: 'lock',   label: 'Close friends' },
-  { value: 'only_me',       icon: 'eyeOff', label: 'Only me' },
-];
+/** A forgotten recording must not run all night. */
+const MAX_RECORDING_MS = 5 * 60_000;
 
 // (Achievement toast is now handled by AchievementToast modal component)
 
@@ -241,6 +238,8 @@ export default function LogCryScreen() {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(recorder);
   const isRecording = recorderState.isRecording;
+  const tooLong = isRecording && (recorderState.durationMillis ?? 0) >= MAX_RECORDING_MS;
+  useEffect(() => { if (tooLong) stopRecording(); }, [tooLong]);
 
   // ── Leaving without saving ──
   // Only asks when something would be lost that took effort to make: words, a
@@ -495,6 +494,19 @@ export default function LogCryScreen() {
     ? placeLabel(editingCry?.placeName ?? here?.city, editingCry?.countryCode ?? here?.code, editingCry?.country ?? here?.name)
     : placeLabel(here?.city, here?.code, here?.name)) || 'Pinned on your map';
 
+  const extra = (icon: string, label: string, onPress: () => void, on = false) => (
+    <TouchableOpacity
+      style={[styles.extraBtn, on && { borderColor: accent }]}
+      onPress={() => { tapLight(); onPress(); }} activeOpacity={0.75}
+      accessibilityRole="button"
+      accessibilityLabel={icon === 'tag' ? (tagsOpen ? 'Hide tags' : 'Add tags') : `Add a ${label.toLowerCase()}`}
+      accessibilityState={icon === 'tag' ? { expanded: tagsOpen } : undefined}
+    >
+      <UiIcon name={icon} size={18} color={on ? accent : TEXT_SECONDARY} />
+      <Text style={[styles.extraTxt, on && { color: accent }]} numberOfLines={1}>{label}</Text>
+    </TouchableOpacity>
+  );
+
   if (loadingEdit) {
     return (
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
@@ -538,23 +550,25 @@ export default function LogCryScreen() {
 
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
 
-          {/* Location */}
-          <View style={styles.locationRow}>
-            <UiIcon name="mapPin" size={16} color={TEXT_TERTIARY} />
-            <Text style={styles.locationText}>{locationStr}</Text>
-          </View>
-
-          {/* When it happened */}
+          {/* Where and when */}
           <TouchableOpacity
-            style={styles.locationRow}
+            style={styles.placeBox}
             onPress={() => { tapLight(); setPicker('date'); }}
             activeOpacity={0.75}
             accessibilityRole="button"
-            accessibilityLabel={`Happened ${whenLabel(when)}. Tap to change.`}
+            accessibilityLabel={`${locationStr}. Happened ${whenLabel(when)}. Tap to change the time.`}
           >
-            <UiIcon name="clock" size={16} color={TEXT_TERTIARY} />
-            <Text style={[styles.locationText, { flex: 1 }]}>{whenLabel(when)}</Text>
-            <Text style={[styles.whenChange, { color: accent }]}>Change</Text>
+            <View style={styles.placeLines}>
+              <View style={styles.placeLine}>
+                <UiIcon name="mapPin" size={15} color={TEXT_TERTIARY} />
+                <Text style={styles.locationText} numberOfLines={1}>{locationStr}</Text>
+              </View>
+              <View style={styles.placeLine}>
+                <UiIcon name="clock" size={15} color={TEXT_TERTIARY} />
+                <Text style={styles.locationText}>{whenLabel(when)}</Text>
+              </View>
+            </View>
+            <Text style={[styles.whenChange, { color: accent }]}>Change time</Text>
           </TouchableOpacity>
           {!isEdit && when.toDateString() !== new Date().toDateString() && (
             <Text style={styles.whenHint}>The pin still lands where you are now.</Text>
@@ -681,34 +695,69 @@ export default function LogCryScreen() {
             </Text>
           )}
 
-          {/* ── Tags ── */}
-          <TouchableOpacity
-            style={styles.tagsToggle}
-            onPress={() => { tapLight(); setTagsOpen(v => !v); }}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: tagsOpen }}
-            accessibilityLabel={tagsOpen ? 'Hide tags' : 'Add tags'}
-          >
-            <Text style={styles.sectionLabel}>
-              Tags{' '}
-              <Text style={styles.optional}>
-                {tagsOpen
-                  ? `(optional · max ${MAX_TAGS})`
-                  : tags.length > 0
-                    ? `(${tags.length} added)`
-                    : '(optional)'}
+          {photoUri ? (
+            <View style={[styles.photoContainer, styles.added]}>
+              {/* contain, not cover: this is the last look before the photo is
+                  attached, so it should show what was actually taken. The file
+                  is never cropped, but a filled preview made it look as though
+                  it had been. Thumbnails elsewhere stay on cover, since a grid
+                  of mixed aspect ratios reads as a mess. */}
+              <Image source={{ uri: photoUri }} style={styles.photoPreview} resizeMode="contain" />
+              <TouchableOpacity style={styles.photoRemove} onPress={() => setPhotoUri(null)} accessibilityRole="button" accessibilityLabel="Remove photo">
+                <UiIcon name="x" size={16} color="#e2e8f0" />
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
+          {isRecording && (
+            <View style={[styles.recordingActive, styles.added]}>
+              <View style={styles.recordingDot} />
+              <Text style={styles.recordingTime}>
+                {fmt(Math.floor((recorderState.durationMillis ?? 0) / 1000))}
               </Text>
-            </Text>
-            <UiIcon
-              name={tagsOpen ? 'chevronUp' : 'chevronDown'}
-              size={16}
-              color={tags.length > 0 ? accent : TEXT_TERTIARY}
-            />
-          </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.stopBtn} onPress={stopRecording} hitSlop={6}
+                accessibilityRole="button" accessibilityLabel="Stop recording"
+              >
+                <UiIcon name="square" size={13} color="#ef6f6f" filled />
+                <Text style={styles.stopTxt}>Stop</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+          {audioUri && !isRecording && (
+            <View style={[styles.audioRow, styles.added]}>
+              <TouchableOpacity
+                style={[styles.playBtn, { borderColor: accent }]}
+                onPress={isPlaying ? stopAudio : playAudio}
+                activeOpacity={0.8}
+              >
+                <UiIcon name={isPlaying ? 'square' : 'play'} size={17} color={accent} strokeWidth={2.2} />
+                <Text style={[styles.playTxt, { color: accent }]}>
+                  {isPlaying ? 'Stop' : 'Play'}{recordSecs > 0 ? ` · ${fmt(recordSecs)}` : ''}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.deleteAudioBtn} onPress={deleteAudio}
+                accessibilityRole="button" accessibilityLabel="Delete voice note"
+              >
+                <UiIcon name="trash" size={17} color="#ef4444" />
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* What else there is to add, on one line. Most cries are a feeling and
+              nothing more, and three empty fields made it look like a form. */}
+          <View style={styles.extras}>
+            {!photoUri ? extra('camera', 'Photo', () => setPhotoMenu(true)) : null}
+            {!audioUri && !isRecording ? extra('mic', 'Voice note', startRecording) : null}
+            {extra('tag', tags.length && !tagsOpen ? `${tags.length} ${tags.length === 1 ? 'tag' : 'tags'}` : 'Tags', () => setTagsOpen(o => !o), tagsOpen || tags.length > 0)}
+          </View>
 
           {tagsOpen && (
           <>
+          <Text style={styles.sectionLabel}>
+            Tags <Text style={styles.optional}>(max {MAX_TAGS})</Text>
+          </Text>
           <View style={styles.tagGrid}>
             {/* Custom tags first (selected, removable), then presets */}
             {tags.filter(t => !PRESET_TAGS.includes(t)).map(t => (
@@ -763,89 +812,14 @@ export default function LogCryScreen() {
           </>
           )}
 
-          {/* ── Photo ── */}
-          <Text style={styles.sectionLabel}>
-            Photo <Text style={styles.optional}>(optional)</Text>
-          </Text>
-          {photoUri ? (
-            <View style={styles.photoContainer}>
-              {/* contain, not cover: this is the last look before the photo is
-                  attached, so it should show what was actually taken. The file
-                  is never cropped, but a filled preview made it look as though
-                  it had been. Thumbnails elsewhere stay on cover, since a grid
-                  of mixed aspect ratios reads as a mess. */}
-              <Image source={{ uri: photoUri }} style={styles.photoPreview} resizeMode="contain" />
-              <TouchableOpacity style={styles.photoRemove} onPress={() => setPhotoUri(null)} accessibilityRole="button" accessibilityLabel="Remove photo">
-                <UiIcon name="x" size={16} color="#e2e8f0" />
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <TouchableOpacity style={styles.photoAdd} onPress={() => setPhotoMenu(true)} activeOpacity={0.75}>
-              <UiIcon name="camera" size={26} color={TEXT_TERTIARY} />
-              <Text style={styles.photoAddTxt}>Add Photo</Text>
-            </TouchableOpacity>
-          )}
+        </ScrollView>
 
-          {/* ── Voice Note ── */}
-          <Text style={styles.sectionLabel}>
-            Voice Note <Text style={styles.optional}>(optional)</Text>
-          </Text>
-          {!audioUri && !isRecording && (
-            <TouchableOpacity style={styles.recordBtn} onPress={startRecording} activeOpacity={0.75}>
-              <UiIcon name="mic" size={26} color={TEXT_TERTIARY} />
-              <Text style={styles.recordTxt}>Record</Text>
-            </TouchableOpacity>
-          )}
-          {isRecording && (
-            <View style={styles.recordingActive}>
-              <View style={styles.recordingDot} />
-              <Text style={styles.recordingTime}>
-                {fmt(Math.floor((recorderState.durationMillis ?? 0) / 1000))}
-              </Text>
-              <TouchableOpacity style={styles.stopBtn} onPress={stopRecording}>
-                <Text style={styles.stopTxt}>⏹ Stop</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-          {audioUri && !isRecording && (
-            <View style={styles.audioRow}>
-              <TouchableOpacity
-                style={[styles.playBtn, { borderColor: accent }]}
-                onPress={isPlaying ? stopAudio : playAudio}
-                activeOpacity={0.8}
-              >
-                <UiIcon name={isPlaying ? 'square' : 'play'} size={17} color={accent} strokeWidth={2.2} />
-                <Text style={[styles.playTxt, { color: accent }]}>
-                  {isPlaying ? 'Stop' : 'Play'}{recordSecs > 0 ? ` · ${fmt(recordSecs)}` : ''}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.deleteAudioBtn} onPress={deleteAudio}>
-                <UiIcon name="trash" size={17} color="#ef4444" />
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {/* ── Visibility ── */}
-          <Text style={styles.sectionLabel}>Who can see this?</Text>
-          <View style={styles.visibilityRow}>
-            {VISIBILITY_OPTIONS.map(opt => {
-              const selected = visibility === opt.value;
-              return (
-                <TouchableOpacity
-                  key={opt.value}
-                  style={[styles.visibilityBtn, selected && { borderColor: accent, backgroundColor: accent + '10' }]}
-                  onPress={() => { pickedVisibility.current = true; setVisibility(opt.value); }}
-                  activeOpacity={0.75}
-                >
-                  <UiIcon name={opt.icon} size={20} color={selected ? accent : TEXT_TERTIARY} />
-                  <Text style={[styles.visibilityLabel, selected && { color: accent }]}>
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
+        {/* Save button */}
+        <View style={styles.footer}>
+          <VisibilityPill
+            value={visibility}
+            onPick={v => { pickedVisibility.current = true; setVisibility(v); }}
+          />
           {/* Close-friends hint: who's actually on the list + a shortcut to
               manage it. Especially catches the "list is empty → nobody sees
               this cry" case. */}
@@ -873,11 +847,6 @@ export default function LogCryScreen() {
               </Text>
             </TouchableOpacity>
           )}
-
-        </ScrollView>
-
-        {/* Save button */}
-        <View style={styles.footer}>
           <PressableScale
             style={[styles.saveBtn, { backgroundColor: accent }, (!emotion || saving) && styles.saveBtnDisabled]}
             onPress={handleSave}
@@ -916,15 +885,23 @@ const styles = StyleSheet.create({
 
   body: { padding: 20, paddingBottom: 8 },
 
-  locationRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: '#111827', borderRadius: 10,
-    paddingHorizontal: 14, paddingVertical: 10,
+  placeBox: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: '#111827', borderRadius: 12,
+    paddingHorizontal: 14, paddingVertical: 11,
     borderWidth: 1, borderColor: '#1f2937',
-    marginBottom: 4,
   },
-  locationPin: { fontSize: 17 },
-  locationText: { color: TEXT_TERTIARY, fontSize: 13, fontVariant: ['tabular-nums'] },
+  placeLines: { flex: 1, gap: 6 },
+  placeLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  extras: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
+  extraBtn: {
+    flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
+    minHeight: 44, paddingHorizontal: 12, borderRadius: 12,
+    backgroundColor: '#111827', borderWidth: 1, borderColor: '#1f2937',
+  },
+  extraTxt: { color: TEXT_SECONDARY, fontSize: 13, fontWeight: '600' },
+  added: { marginTop: 14 },
+  locationText: { flexShrink: 1, color: TEXT_SECONDARY, fontSize: 13, fontVariant: ['tabular-nums'] },
 
   whenChange: { fontSize: 13, fontWeight: '700' },
   whenHint: {
@@ -939,7 +916,7 @@ const styles = StyleSheet.create({
   sectionLabel: {
     color: '#94a3b8', fontSize: 13,
     letterSpacing: 1, textTransform: 'uppercase',
-    marginBottom: 12, marginTop: 24,
+    marginBottom: 10, marginTop: 20,
   },
   optional: { color: TEXT_TERTIARY, textTransform: 'none' },
 
@@ -967,7 +944,7 @@ const styles = StyleSheet.create({
     borderRadius: 12, padding: 14, color: '#e2e8f0', fontSize: 15,
     // Grows with what you write, up to a point: a 2000 character note used to
     // push the save button several screens down.
-    minHeight: 100, maxHeight: 260,
+    minHeight: 76, maxHeight: 260,
   },
 
   // Tags
@@ -979,7 +956,6 @@ const styles = StyleSheet.create({
   },
   tagChipTxt: { color: '#94a3b8', fontSize: 13, fontWeight: '500' },
   tagChipRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  tagsToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   tagInputRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
   tagInput: {
     flex: 1, backgroundColor: '#111827', borderWidth: 1, borderColor: '#1f2937',
@@ -993,13 +969,6 @@ const styles = StyleSheet.create({
   tagAddTxt: { fontSize: 15, fontWeight: '600' },
 
   // Photo
-  photoAdd: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: '#111827', borderWidth: 1, borderColor: '#1f2937',
-    borderRadius: 12, padding: 16, borderStyle: 'dashed',
-  },
-  photoAddIcon: { fontSize: 20 },
-  photoAddTxt: { color: TEXT_TERTIARY, fontSize: 15 },
   photoContainer: { position: 'relative' },
   photoPreview: {
     width: '100%', height: 200, borderRadius: 12,
@@ -1013,13 +982,6 @@ const styles = StyleSheet.create({
   },
 
   // Audio
-  recordBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: '#111827', borderWidth: 1, borderColor: '#1f2937',
-    borderRadius: 12, padding: 16,
-  },
-  recordIcon: { fontSize: 20 },
-  recordTxt: { color: '#94a3b8', fontSize: 15 },
   recordingActive: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     backgroundColor: '#111827', borderWidth: 1, borderColor: '#ef6f6f',
@@ -1031,6 +993,7 @@ const styles = StyleSheet.create({
   },
   recordingTime: { color: '#e2e8f0', fontSize: 17, fontVariant: ['tabular-nums'], flex: 1 },
   stopBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
     backgroundColor: '#ef6f6f22', borderRadius: 8,
     paddingHorizontal: 12, paddingVertical: 6,
     borderWidth: 1, borderColor: '#ef6f6f',
@@ -1048,26 +1011,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#111827', borderWidth: 1, borderColor: '#1f2937',
     alignItems: 'center', justifyContent: 'center',
   },
-  deleteAudioTxt: { fontSize: 17 },
 
   // Visibility
-  visibilityRow: { flexDirection: 'row', gap: 8 },
-  visibilityBtn: {
-    flex: 1, alignItems: 'center', gap: 4,
-    paddingVertical: 10,
-    backgroundColor: '#111827', borderRadius: 12,
-    borderWidth: 1, borderColor: '#1f2937',
-  },
-  visibilityLabel: { color: TEXT_TERTIARY, fontSize: 11, textAlign: 'center' },
   closeFriendsHint: {
-    marginTop: 10, paddingVertical: 9, paddingHorizontal: 12,
+    paddingVertical: 9, paddingHorizontal: 12,
     backgroundColor: '#111827', borderRadius: 10,
     borderWidth: 1, borderColor: '#1f2937',
   },
   closeFriendsHintTxt: { color: '#94a3b8', fontSize: 13, lineHeight: 18 },
   closeFriendsAction: { fontWeight: '600', fontSize: 13 },
 
-  footer: { padding: 20, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#1f2937' },
+  footer: { padding: 20, paddingTop: 12, gap: 12, borderTopWidth: 1, borderTopColor: '#1f2937' },
   saveBtn: {
     backgroundColor: '#6fe0e6', borderRadius: 14,
     paddingVertical: 16, alignItems: 'center',

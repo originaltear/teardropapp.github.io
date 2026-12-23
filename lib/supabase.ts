@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
+import { patientSession } from './session';
 
 const supabaseUrl  = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseKey  = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -27,6 +28,13 @@ export const supabase = createClient(supabaseUrl, supabaseKey, {
     detectSessionInUrl: false,
   },
 });
+
+// Everything asks through this one, the queries included (see lib/session.ts).
+const { auth } = supabase;
+auth.getSession = patientSession(
+  auth.getSession.bind(auth),
+  () => AsyncStorage.getItem((auth as unknown as { storageKey: string }).storageKey),
+) as typeof auth.getSession;
 
 // The auto-refresh timer is suspended while Android backgrounds the JS thread,
 // so a long-backgrounded app can resume with an expired token and fail its

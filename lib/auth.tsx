@@ -90,7 +90,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Listen for auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
-        setSession(session);
+        // Without a connection an expired login arrives here as "nobody". Only a
+        // real sign-out means that; until then the person stays logged in.
+        if (session || event === 'SIGNED_OUT') setSession(session);
 
         // When a user signs in, upload any locally stored guest cries to their account
         if (event === 'SIGNED_IN' && session) {
@@ -98,9 +100,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           syncLocalToSupabase(session.user.id, session.user.email ?? undefined)
             .catch(e => console.warn('[auth] sync-on-login failed:', e));
         }
-        // Opened offline with an expired login: the session only comes back now.
-        if (event === 'TOKEN_REFRESHED' && session && !checkingFor.current) {
-          checkUsername(session.user);
+        // Back online after a while: send what was logged in the meantime.
+        if (event === 'TOKEN_REFRESHED' && session) {
+          if (!checkingFor.current) checkUsername(session.user);
           syncLocalToSupabase(session.user.id, session.user.email ?? undefined)
             .catch(e => console.warn('[auth] sync-on-refresh failed:', e));
         }

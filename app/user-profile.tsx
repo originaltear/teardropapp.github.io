@@ -156,7 +156,10 @@ export default function UserProfileScreen() {
       setIsFollowing(false);
       setStats(s => ({ ...s, follower_count: s.follower_count - 1 }));
     } else {
-      await followUser(id!);
+      if (!(await followUser(id!))) {
+        notice('Could not follow', 'Check your connection and try again.');
+        return;
+      }
       setIsFollowing(true);
       setStats(s => ({ ...s, follower_count: s.follower_count + 1 }));
     }

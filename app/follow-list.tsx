@@ -50,7 +50,10 @@ export default function FollowListScreen() {
       }
       setUsers(prev => prev.map(x => x.id === u.id ? { ...x, relation: 'none' as const } : x));
     } else if (u.relation === 'none') {
-      await followUser(u.id);
+      if (!(await followUser(u.id))) {
+        notice('Could not follow', 'Check your connection and try again.');
+        return;
+      }
       setUsers(prev => prev.map(x => x.id === u.id ? { ...x, relation: 'following' as const } : x));
     }
   }

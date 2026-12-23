@@ -169,11 +169,13 @@ export async function searchUsers(query: string): Promise<UserResult[]> {
 
 // ─── Follows ──────────────────────────────────────────────────────────────────
 
-export async function followUser(targetId: string): Promise<void> {
+/** False when it was not saved. Already following them counts as saved. */
+export async function followUser(targetId: string): Promise<boolean> {
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session) return;
+  if (!session) return false;
   const { error } = await supabase.from('follows').insert({ follower_id: session.user.id, following_id: targetId });
   if (!error) pushMoment('follow');
+  return !error || error.code === '23505';
 }
 
 /** False when it was not saved: supabase-js reports errors, it does not throw. */
@@ -758,7 +760,8 @@ export async function deleteComment(commentId: string): Promise<boolean> {
 
 // ─── Notifications ────────────────────────────────────────────────────────────
 
-export async function getNotifications(): Promise<Notification[]> {
+/** Null when they could not be fetched, which is not the same as having none. */
+export async function getNotifications(): Promise<Notification[] | null> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return [];
 
@@ -773,7 +776,7 @@ export async function getNotifications(): Promise<Notification[]> {
     .order('created_at', { ascending: false })
     .limit(50);
 
-  if (!data) return [];
+  if (!data) return null;
 
   // Fetch comment content for comment-type notifications
   const commentNotifIds = data

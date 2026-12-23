@@ -135,9 +135,9 @@ export default function FriendsScreen() {
       tapLight();
       // Optimistic: flip the button immediately, revert if the request fails.
       setResults(prev => prev.map(u => u.id === user.id ? { ...u, relation: 'following' } : u));
-      followUser(user.id).catch(() => {
-        setResults(prev => prev.map(u => u.id === user.id ? { ...u, relation: 'none' } : u));
-      });
+      if (await followUser(user.id)) return;
+      setResults(prev => prev.map(u => u.id === user.id ? { ...u, relation: 'none' } : u));
+      notice('Could not follow', 'Check your connection and try again.');
     } else if (relation === 'following') {
       confirm({
         title: `Unfollow @${user.username}?`, message: 'You can follow them again anytime.',

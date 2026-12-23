@@ -811,7 +811,7 @@ export default function WrappedScreen() {
         render: (active, a) => (
           <WrappedCard active={active} accent={a} eyebrow="You are not the only one" variant="center" reduceMotion={rm}
             captionDelay={1200}
-            caption={`${filled} of every 100 people ${inCountry ? `in ${rankCountry}` : 'on Teardrop'} cried as often as you, or more.`}>
+            caption={`${filled} of every 100 people on Teardrop${inCountry && rankCountry ? ` in ${rankCountry}` : ''} cried as often as you, or more.`}>
             <Flock filled={filled} color={a} active={active} reduceMotion={rm} />
           </WrappedCard>
         ),

@@ -2,6 +2,7 @@
  * Geocoding helpers shared by the full log screen and the quick-log sheet.
  */
 import * as Location from 'expo-location';
+import { disputedArea, KASHMIR } from './areas';
 import { cityOf } from './city';
 
 export interface ReverseCountry {
@@ -42,12 +43,23 @@ export async function reverseCountry(
       new Promise<null>(res => setTimeout(() => res(null), timeoutMs)),
     ]);
     const hit = geo?.[0];
+    if (geo) {
+      const area = disputedArea(latitude, longitude, hit ? { code: hit.isoCountryCode, region: hit.region } : null);
+      // Ours first: the phone may name a part of the city here.
+      if (area) return { ...area, city: area.city ?? cityOf(hit) };
+    }
     return {
       name: hit?.country ?? undefined,
       code: hit?.isoCountryCode?.toUpperCase() ?? undefined,
       city: cityOf(hit),
     };
-  } catch {
+  } catch (e) {
+    // Google's map has the place but will not say which country it is in, and
+    // the lookup fails on that. Any other failure, like no connection, is just
+    // no answer: our outlines are too rough to be asked then.
+    if (/getCountryCode/.test(String((e as Error)?.message ?? e))) {
+      return disputedArea(latitude, longitude, null) ?? {};
+    }
     return {}; // geocoding failure is never fatal
   }
 }
@@ -62,6 +74,7 @@ export async function reverseCountry(
  */
 export function countryFlag(code?: string | null): string {
   const c = code?.trim().toUpperCase();
+  if (c === KASHMIR) return '🏔️';   // it has no flag everyone agrees on
   if (!c || c.length !== 2 || !/^[A-Z]{2}$/.test(c)) return '🌍';
   return String.fromCodePoint(
     ...[...c].map(ch => 0x1f1e6 + ch.charCodeAt(0) - 65),

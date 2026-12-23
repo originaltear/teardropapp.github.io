@@ -13,7 +13,7 @@ const NAMES: Record<string, string> = {
   BE: 'Belgium', BG: 'Bulgaria', BH: 'Bahrain', BR: 'Brazil', BY: 'Belarus', CA: 'Canada',
   CH: 'Switzerland', CL: 'Chile', CN: 'China', CO: 'Colombia', CR: 'Costa Rica', CY: 'Cyprus',
   CZ: 'Czechia', DE: 'Germany', DK: 'Denmark', DO: 'Dominican Republic', DZ: 'Algeria',
-  EC: 'Ecuador', EE: 'Estonia', EG: 'Egypt', ES: 'Spain', FI: 'Finland', FO: 'Faroe Islands',
+  EC: 'Ecuador', EE: 'Estonia', EG: 'Egypt', EH: 'Western Sahara', ES: 'Spain', FI: 'Finland', FO: 'Faroe Islands',
   FR: 'France', GB: 'United Kingdom', GE: 'Georgia', GL: 'Greenland', GR: 'Greece',
   HK: 'Hong Kong', HR: 'Croatia', HU: 'Hungary', ID: 'Indonesia', IE: 'Ireland', IL: 'Israel',
   IN: 'India', IQ: 'Iraq', IR: 'Iran', IS: 'Iceland', IT: 'Italy', JM: 'Jamaica', JO: 'Jordan',
@@ -22,11 +22,11 @@ const NAMES: Record<string, string> = {
   MA: 'Morocco', MC: 'Monaco', MD: 'Moldova', ME: 'Montenegro', MK: 'North Macedonia',
   MT: 'Malta', MX: 'Mexico', MY: 'Malaysia', NG: 'Nigeria', NL: 'Netherlands', NO: 'Norway',
   NP: 'Nepal', NZ: 'New Zealand', OM: 'Oman', PA: 'Panama', PE: 'Peru', PH: 'Philippines',
-  PK: 'Pakistan', PL: 'Poland', PR: 'Puerto Rico', PT: 'Portugal', QA: 'Qatar', RO: 'Romania',
+  PK: 'Pakistan', PL: 'Poland', PR: 'Puerto Rico', PS: 'Palestine', PT: 'Portugal', QA: 'Qatar', RO: 'Romania',
   RS: 'Serbia', RU: 'Russia', SA: 'Saudi Arabia', SE: 'Sweden', SG: 'Singapore', SI: 'Slovenia',
   SK: 'Slovakia', SM: 'San Marino', SO: 'Somalia', SY: 'Syria', TH: 'Thailand', TN: 'Tunisia',
   TR: 'Türkiye', TW: 'Taiwan', UA: 'Ukraine', UG: 'Uganda', US: 'United States', UY: 'Uruguay',
-  VA: 'Vatican City', VE: 'Venezuela', VN: 'Vietnam', XK: 'Kosovo', ZA: 'South Africa',
+  VA: 'Vatican City', VE: 'Venezuela', VN: 'Vietnam', XJ: 'Kashmir', XK: 'Kosovo', ZA: 'South Africa',
 };
 
 export function countryName(code: string | null | undefined, fallback?: string | null): string {

@@ -908,22 +908,38 @@ export async function updateProfileSettings(settings: Partial<ProfileSettings>):
 
 // ─── Blocked users ────────────────────────────────────────────────────────────
 
+/**
+ * Throws when the list could not be fetched, which is not the same as having
+ * blocked nobody. The profiles are fetched on their own: blocks point at the
+ * login, not the profile, so the two cannot be joined in one request. Trying
+ * to always failed, and the list was empty for everyone.
+ */
 export async function getBlockedUsers(): Promise<BlockedUser[]> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return [];
-  const { data } = await supabase
+  const { data: blocks, error } = await supabase
     .from('blocks')
-    .select('blocked_id, created_at, profile:profiles!blocks_blocked_id_fkey(id, username, display_name, avatar_uri)')
+    .select('blocked_id, created_at')
     .eq('blocker_id', session.user.id)
     .order('created_at', { ascending: false });
-  if (!data) return [];
-  return data.map((b: any) => ({
-    id: b.profile?.id ?? b.blocked_id,
-    username: b.profile?.username ?? '',
-    display_name: b.profile?.display_name ?? '',
-    avatar_uri: b.profile?.avatar_uri ?? null,
-    blocked_at: b.created_at,
-  }));
+  if (error) throw new Error(error.message);
+  if (!blocks.length) return [];
+  const { data: profiles, error: profileError } = await supabase
+    .from('profiles')
+    .select('id, username, display_name, avatar_uri')
+    .in('id', blocks.map(b => b.blocked_id));
+  if (profileError) throw new Error(profileError.message);
+  const byId = new Map(profiles.map(p => [p.id, p]));
+  return blocks.map(b => {
+    const p = byId.get(b.blocked_id);
+    return {
+      id: b.blocked_id,
+      username: p?.username ?? '',
+      display_name: p?.display_name ?? '',
+      avatar_uri: p?.avatar_uri ?? null,
+      blocked_at: b.created_at,
+    };
+  });
 }
 
 // ─── Close friends ────────────────────────────────────────────────────────────

@@ -23,12 +23,13 @@ export default function BlockedUsersScreen() {
   const { session } = useAuth();
   const [users, setUsers] = useState<BlockedUser[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useFocusEffect(useCallback(() => {
     if (!session) { setLoading(false); return; }
     getBlockedUsers()
-      .then(setUsers)
-      .catch(() => {})
+      .then(list => { setUsers(list); setFailed(false); })
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
   }, [session]));
 
@@ -53,11 +54,13 @@ export default function BlockedUsersScreen() {
       ) : users.length === 0 ? (
         <View style={s.center}>
           <View style={s.emptyEmoji}>
-            <UiIcon name="ban" size={36} color="#4a5568" strokeWidth={1.5} />
+            <UiIcon name={failed ? 'wifiOff' : 'ban'} size={36} color="#4a5568" strokeWidth={1.5} />
           </View>
-          <Text style={s.emptyTxt}>You haven't blocked anyone</Text>
+          <Text style={s.emptyTxt}>{failed ? "Can't reach Teardrop" : "You haven't blocked anyone"}</Text>
           <Text style={s.emptySub}>
-            You can block someone from their profile, or straight after reporting them.
+            {failed
+              ? 'Check your connection, then open this page again.'
+              : 'You can block someone from their profile, or straight after reporting them.'}
           </Text>
         </View>
       ) : (

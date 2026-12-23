@@ -46,7 +46,7 @@ export default function VisibilitySettingsScreen() {
   const [allowComments, setAllowComments] = useState(true);
   const [showReactions, setShowReactions] = useState(true);
   const [showFollowLists, setShowFollowLists] = useState(true);
-  const [blockedCount, setBlockedCount] = useState(0);
+  const [blockedCount, setBlockedCount] = useState<number | null>(null);
   const [picking, setPicking] = useState(false);
 
   useFocusEffect(useCallback(() => {
@@ -54,7 +54,7 @@ export default function VisibilitySettingsScreen() {
     (async () => {
       const [settings, blocked] = await Promise.all([
         getProfileSettings(),
-        getBlockedUsers(),
+        getBlockedUsers().catch(() => null),
       ]);
       if (settings) {
         setVisibility(settings.profile_visibility);
@@ -62,7 +62,7 @@ export default function VisibilitySettingsScreen() {
         setShowReactions(settings.show_reactions);
         setShowFollowLists(settings.show_follow_lists);
       }
-      setBlockedCount(blocked.length);
+      if (blocked) setBlockedCount(blocked.length);
     })();
   }, [session]));
 
@@ -117,7 +117,7 @@ export default function VisibilitySettingsScreen() {
           />
           <SettingsRow
             label="Blocked users"
-            value={blockedCount > 0 ? `${blockedCount} blocked` : 'None'}
+            value={blockedCount === null ? '›' : blockedCount > 0 ? `${blockedCount} blocked` : 'None'}
             onPress={() => router.push('/blocked-users')}
           />
         </SettingsGroup>

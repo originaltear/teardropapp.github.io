@@ -739,7 +739,10 @@ export default function LogCryScreen() {
                   activeOpacity={0.75}
                 >
                   <EmotionIcon emotion={e.id} size={38} />
-                  <Text style={[styles.emotionLabel, selected && { color: e.color }]}>
+                  <Text
+                    style={[styles.emotionLabel, selected && { color: e.color }]}
+                    numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}
+                  >
                     {e.label}
                   </Text>
                 </TouchableOpacity>
@@ -1041,7 +1044,7 @@ const useStyles = themedStyles(accent => ({
   whenChange: { fontSize: 13, fontWeight: '700' },
   whenHint: {
     color: TEXT_TERTIARY, fontSize: 11, fontStyle: 'italic',
-    marginTop: -2, marginBottom: 4, paddingHorizontal: 4,
+    marginTop: 8, paddingHorizontal: 4,
   },
   iosPicker: {
     backgroundColor: '#111827', borderRadius: 10, marginTop: 4, paddingBottom: 10,
@@ -1065,7 +1068,7 @@ const useStyles = themedStyles(accent => ({
     flexBasis: '48%', flexGrow: 1,
   },
 
-  emotionLabel: { color: '#94a3b8', fontSize: 15, fontWeight: '600' },
+  emotionLabel: { flexShrink: 1, color: '#94a3b8', fontSize: 15, fontWeight: '600' },
 
   intensityRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dropsTrack: { flexDirection: 'row', gap: DROP_GAP },

@@ -16,6 +16,10 @@ import { clockTime, DATE_LOCALE, localDayKey } from '../lib/format';
 import { EmotionIcon } from '../components/EmotionIcon';
 import { Drops } from '../components/Drops';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
+import { useFeature } from '../lib/flags';
+import { monthName, needsPro, parseMonth, pastMonths } from '../lib/month';
+import { usePro } from '../lib/purchases';
+import { UiIcon } from '../components/UiIcon';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -128,6 +132,12 @@ export default function CalendarScreen() {
     .filter(([k]) => k.startsWith(monthPrefix))
     .reduce((n, [, v]) => n + v.length, 0);
 
+  // A month that is over and has tears in it has a page of its own.
+  const monthOn = useFeature('month_in_tears');
+  const pro = usePro();
+  const lookBack = monthOn && monthCount > 0 ? parseMonth(monthPrefix, now) : null;
+  const lookBackLocked = !!lookBack && pro === false && needsPro(lookBack, pastMonths(cries, now));
+
   function prevMonth() {
     if (month === 0) { setYear(y => y - 1); setMonth(11); }
     else setMonth(m => m - 1);
@@ -219,6 +229,23 @@ export default function CalendarScreen() {
             </Text>
           </View>
 
+          {lookBack && (
+            <TouchableOpacity
+              style={s.lookBack}
+              onPress={() => router.push(`/month?m=${lookBack}`)}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={`Look back at ${monthName(lookBack)}${lookBackLocked ? ', with Teardrop Pro' : ''}`}
+            >
+              <UiIcon name={lookBackLocked ? 'lock' : 'moon'} size={20} color={accent} />
+              <View style={{ flex: 1 }}>
+                <Text style={s.lookBackTitle}>Look back at {monthName(lookBack)}</Text>
+                {lookBackLocked && <Text style={s.lookBackSub}>With Teardrop Pro</Text>}
+              </View>
+              <Text style={s.cryArrow}>›</Text>
+            </TouchableOpacity>
+          )}
+
           {/* Selected day cries */}
           {selectedDate && (
             <View style={s.dayDetail}>
@@ -298,6 +325,14 @@ const useS = themedStyles(accent => ({
 
   summaryRow: { alignItems: 'center' },
   summaryStat: { color: TEXT_TERTIARY, fontSize: 13, fontVariant: ['tabular-nums'] },
+
+  lookBack: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52,
+    paddingHorizontal: 16, paddingVertical: 12,
+    backgroundColor: '#111827', borderRadius: 14, borderWidth: 1, borderColor: '#1f2937',
+  },
+  lookBackTitle: { color: '#e2e8f0', fontSize: 15, fontWeight: '600' },
+  lookBackSub: { color: TEXT_SECONDARY, fontSize: 13, marginTop: 1 },
 
   dayDetail: {
     backgroundColor: '#111827', borderRadius: 16,

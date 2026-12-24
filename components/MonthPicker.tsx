@@ -95,8 +95,8 @@ export function MonthPicker({ visible, onClose, months, current, onPick, isLocke
 
 const useS = themedStyles(accent => ({
   title: { color: '#e2e8f0', fontSize: type.subhead, fontWeight: '700' },
-  list: { flexGrow: 0, flexShrink: 1 },
-  year: { color: TEXT_SECONDARY, fontSize: type.caption, fontWeight: '600', marginTop: 14, marginBottom: 8 },
+  list: { flexGrow: 0, flexShrink: 1, marginTop: 8 },
+  year: { color: TEXT_SECONDARY, fontSize: type.caption, fontWeight: '600', marginTop: 8, marginBottom: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
   tile: {
     minHeight: 68, paddingVertical: 9, gap: 5, borderRadius: 12, borderWidth: 1, borderColor: '#1f2937',

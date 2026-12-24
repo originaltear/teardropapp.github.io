@@ -31,6 +31,7 @@ import { checkAndSaveAchievements } from '../lib/achievements';
 import { useAchievementToast } from '../components/AchievementToastProvider';
 import { useAuth } from '../lib/auth';
 import { useTheme, themedStyles } from '../lib/themes';
+import { track } from '../lib/track';
 import { usePro } from '../lib/purchases';
 import { PressableScale } from '../components/PressableScale';
 import { tapLight, tapMedium, selection, success, warning } from '../lib/haptics';
@@ -465,6 +466,7 @@ export default function LogCryScreen() {
     }
 
     success();
+    track('log_saved', { how: 'full' });
 
     // Trigger achievement check in background. Runs after we navigate back, but
     // the toast provider lives at the app root, so the unlock popup still appears

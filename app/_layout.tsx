@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
+import { AppState, View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import { Stack, useRouter, useSegments, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import * as Sentry from '@sentry/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { backfillCountries } from '../lib/geo-backfill';
 import { registerPushToken, clearBadge } from '../lib/notifications';
 import { checkForUpdate } from '../lib/update-check';
 import { loadFeatures } from '../lib/flags';
+import { track, trackOpen } from '../lib/track';
 import { setAudioModeAsync } from 'expo-audio';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import {
@@ -109,6 +110,14 @@ function RootNav() {
     loadFeatures();
   }, []);
 
+  // ── One count a day of who opened the app (lib/track.ts) ─────────────────
+  useEffect(() => {
+    if (!session || !hasUsername) return;
+    trackOpen();
+    const sub = AppState.addEventListener('change', state => { if (state === 'active') trackOpen(); });
+    return () => sub.remove();
+  }, [session?.user.id, hasUsername]);
+
   // ── Update prompt (deferred so it never competes with startup work) ───────
   useEffect(() => {
     const t = setTimeout(checkForUpdate, 4000);
@@ -196,10 +205,12 @@ function RootNav() {
     if (!data) return;
     clearBadge();
     const { type, cry_id } = data;
+    if (type) track('push_opened', { type });
     if ((type === 'like' || type === 'comment' || type === 'reply' || type === 'comment_like' || type === 'hug' || type === 'report' || type === 'new_cry') && cry_id) {
       navigateFromNotification(`/cry-detail?id=${cry_id}`);
     } else if (type === 'quick_followup' && cry_id) {
       // Local reminder after a one-tap log (lib/quick-log.ts)
+      track('log_opened', { from: 'reminder' });
       navigateFromNotification(`/log-cry?editId=${cry_id}`);
     } else if (type === 'wrapped') {
       // Already watching it: a second copy would stack on top and start over.

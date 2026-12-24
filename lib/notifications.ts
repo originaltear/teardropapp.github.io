@@ -20,6 +20,7 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { supabase } from './supabase';
+import { track } from './track';
 import { requestPermission } from './permission-queue';
 
 // ─── Global handler (shown while app is foregrounded) ─────────────────────────
@@ -74,6 +75,7 @@ export async function registerPushToken({ ask = true }: { ask?: boolean } = {}):
         Notifications.requestPermissionsAsync()
       );
       finalStatus = status;
+      track('permission', { which: 'notifications', answer: status });
     }
     if (finalStatus !== 'granted') {
       // A token left behind from before (say, ahead of a reinstall) still gets

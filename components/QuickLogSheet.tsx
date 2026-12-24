@@ -29,6 +29,7 @@ import { EmotionIcon } from './EmotionIcon';
 import { UiIcon } from './UiIcon';
 import { VisibilityPill } from './VisibilityPill';
 import { pushMoment } from '../lib/push-ask';
+import { track } from '../lib/track';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 import { confirm, notice } from '../lib/dialogs';
 
@@ -89,6 +90,7 @@ export function QuickLogSheet({ visible, coords, onClose, onLogged }: {
     }
 
     success();
+    track('log_saved', { how: 'quick' });
 
     // Achievement check in background — the toast provider lives at the app
     // root, so unlock popups appear over whatever screen the user is on.

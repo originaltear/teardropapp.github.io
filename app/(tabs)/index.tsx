@@ -15,6 +15,7 @@ import { emotionById, isQuickEmotion } from '../../lib/emotions';
 import { getMapCries, MapFilter, SocialCry } from '../../lib/social';
 import { isWrappedEnabled, currentWrappedYear } from '../../lib/wrapped';
 import { useAuth } from '../../lib/auth';
+import { track } from '../../lib/track';
 import { TearsBadge } from '../../components/TearsBadge';
 import { DARK_MAP_STYLE } from '../../lib/map-style';
 import { EmotionPin, ClusterPin, LocationDot } from '../../components/MapMarkers';
@@ -342,9 +343,11 @@ export default function MapScreen() {
         // Queued so it can't collide with the tracking or notification prompts
         // (see lib/permission-queue.ts). The map is what the user came for, so
         // this is the one that should reach them first.
+        const before = await Location.getForegroundPermissionsAsync().catch(() => null);
         const { status } = await requestPermission(() =>
           Location.requestForegroundPermissionsAsync()
         );
+        if (before?.status === 'undetermined') track('permission', { which: 'location', answer: status });
         if (status !== 'granted') { setPermissionDenied(true); return; }
 
         // 1. Last known position is instant (no GPS round-trip) — get the map
@@ -510,6 +513,7 @@ export default function MapScreen() {
   async function handleAddCry() {
     const coords = await ensureCoords('add');
     if (!coords) return;
+    track('log_opened', { from: 'plus' });
     router.push({
       pathname: '/log-cry',
       params: { lat: String(coords.latitude), lng: String(coords.longitude) },
@@ -517,7 +521,9 @@ export default function MapScreen() {
   }
 
   async function handleQuickLog() {
-    if (await ensureCoords('quick')) setQuickLogOpen(true);
+    if (!(await ensureCoords('quick'))) return;
+    track('log_opened', { from: 'quick' });
+    setQuickLogOpen(true);
   }
 
   // ─── Clustering (supercluster — pure JS, no native marker wrapping) ─────────

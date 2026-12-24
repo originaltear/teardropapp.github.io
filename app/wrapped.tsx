@@ -47,6 +47,7 @@ import { emotionById, isQuickEmotion } from '../lib/emotions';
 import { countryName } from '../lib/countries';
 import { useReduceMotion, useResetAfterLeave } from '../lib/reduce-motion';
 import { inviteAFriend } from '../lib/invite';
+import { track } from '../lib/track';
 import { success, selection } from '../lib/haptics';
 import { EmotionIcon } from '../components/EmotionIcon';
 import { UiIcon } from '../components/UiIcon';
@@ -609,6 +610,7 @@ export default function WrappedScreen() {
   // ── Share ──
   // Exported at 1080 × 1920 whatever the phone's pixel density.
   const handleShare = useCallback(async () => {
+    track('share_tapped', { what: 'year' });
     try {
       const uri = await captureRef(shareRef, { format: 'png', quality: 1, width: 1080, height: 1920 });
       if (!(await Sharing.isAvailableAsync())) {

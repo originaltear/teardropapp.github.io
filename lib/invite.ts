@@ -12,6 +12,7 @@
  */
 import { Share } from 'react-native';
 import { supabase } from './supabase';
+import { track } from './track';
 
 const SITE_URL = 'https://teardropapp.com';
 
@@ -40,7 +41,7 @@ export async function inviteAFriend(): Promise<void> {
   const findMe = username ? ` I'm @${username} on there.` : '';
 
   try {
-    await Share.share({
+    const { action } = await Share.share({
       // The URL sits inside the message on purpose. iOS treats a separate `url`
       // field differently per target app, and some drop it entirely.
       message:
@@ -48,6 +49,8 @@ export async function inviteAFriend(): Promise<void> {
         'You log how you felt and it lands on a world map, so you can look back ' +
         `and see where your year actually happened.${findMe}\n\n${SITE_URL}`,
     });
+    // Android says "shared" either way; only iOS knows it was dismissed.
+    if (action === Share.sharedAction) track('invite_sent', {});
   } catch {
     // Sheet dismissed, or the platform refused to open it. Nothing to say.
   }

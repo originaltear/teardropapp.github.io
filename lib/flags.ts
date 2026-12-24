@@ -56,11 +56,15 @@ export function useFeature(name: Feature): boolean {
   );
 }
 
+let known: () => void = () => {};
+/** Settles once there is an answer to go by, remembered or fresh, or none to be had. */
+export const featuresKnown = new Promise<void>(resolve => { known = resolve; });
+
 /** Call at startup. Never throws and never delays anything. */
 export async function loadFeatures(): Promise<void> {
   try {
     const stored = clean(JSON.parse((await AsyncStorage.getItem(KEY)) ?? 'null'));
-    if (stored) apply(stored);
+    if (stored) { apply(stored); known(); }
   } catch { /* unreadable: treated as nothing remembered */ }
 
   try {
@@ -73,5 +77,7 @@ export async function loadFeatures(): Promise<void> {
     if (!fresh) return;
     apply(fresh);
     await AsyncStorage.setItem(KEY, JSON.stringify(fresh));
-  } catch { /* offline: keep what we have */ }
+  } catch { /* offline: keep what we have */ } finally {
+    known();
+  }
 }

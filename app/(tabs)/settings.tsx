@@ -19,6 +19,8 @@ import {
   ProfileSettings, BlockedUser,
 } from '../../lib/social';
 import { clearPushToken } from '../../lib/notifications';
+import { useFeature } from '../../lib/flags';
+import { isCounted, setCounted } from '../../lib/track';
 import { usePro } from '../../lib/purchases';
 import {
   getLinkedIdentities, linkProvider, unlinkProvider, providerLabel,
@@ -85,15 +87,19 @@ function SettingsRow({ label, value, danger, onPress, children }: {
   );
 }
 
-function ToggleRow({ label, value, onChange }: {
-  label: string; value: boolean; onChange: (v: boolean) => void;
+function ToggleRow({ label, hint, value, onChange }: {
+  label: string; hint?: string; value: boolean; onChange: (v: boolean) => void;
 }) {
   const styles = useStyles();
   const { theme: { accent } } = useTheme();
   return (
     <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
+      <View style={{ flex: 1, paddingRight: 12 }}>
+        <Text style={[styles.rowLabel, { flex: 0 }]}>{label}</Text>
+        {hint ? <Text style={styles.rowHint}>{hint}</Text> : null}
+      </View>
       <Switch
+        accessibilityLabel={label}
         value={value}
         onValueChange={onChange}
         trackColor={{ false: '#1f2937', true: accent }}
@@ -131,6 +137,9 @@ export default function SettingsScreen() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const isPro = usePro() === true;
+  const canCount = useFeature('analytics');
+  const [counted, setCountedState] = useState<boolean | null>(null);
+  useEffect(() => { setCountedState(null); }, [session?.user.id]);   // someone else's choice
   const [showThemePicker, setShowThemePicker] = useState(false);
   const [hapticsOn, setHapticsOn] = useState(true);
   const [adPrivacyAvailable, setAdPrivacyAvailable] = useState(false);
@@ -157,6 +166,7 @@ export default function SettingsScreen() {
   // ── Load settings on focus ──
   useFocusEffect(useCallback(() => {
     if (!session) { setLoading(false); return; }
+    isCounted().then(now => { if (now !== null) setCountedState(now); }).catch(() => {});
     (async () => {
       setLoading(true);
       try {
@@ -270,6 +280,14 @@ export default function SettingsScreen() {
     const result = await unlinkProvider(identity);
     if (result === 'success') await refreshIdentities();
     else notice('Could not unlink', 'Check your connection and try again.');
+  }
+
+  // ── Usage counts ──
+  async function toggleCounted(on: boolean) {
+    setCountedState(on);
+    if (await setCounted(on)) return;
+    setCountedState(!on);
+    notice('Not saved', 'Your setting has not changed. Check your connection and try again.', { icon: 'wifiOff' });
   }
 
   // ── Export my data ──
@@ -499,6 +517,16 @@ export default function SettingsScreen() {
               value="What we send you ›"
               onPress={() => router.push('/notification-settings')}
             />
+            {/* Not shown until the real choice is known: a guess here would
+                read as a promise. */}
+            {canCount && counted !== null && (
+              <ToggleRow
+                label="Help improve Teardrop"
+                hint="Counts things like opening the app or saving a cry. Never what you felt, wrote or where you were."
+                value={counted}
+                onChange={toggleCounted}
+              />
+            )}
           </SettingsGroup>
           </>
           ) : null}
@@ -827,6 +855,7 @@ const useStyles = themedStyles(accent => ({
     borderBottomWidth: 1, borderBottomColor: '#1f2937',
   },
   rowLabel: { color: '#e2e8f0', fontSize: 15, flex: 1, flexWrap: 'wrap' },
+  rowHint: { color: TEXT_TERTIARY, fontSize: 13, lineHeight: 18, marginTop: 2 },
   rowValue: { color: TEXT_TERTIARY, fontSize: 15, maxWidth: '70%', flexShrink: 1, textAlign: 'right' },
   rowChevron: { color: TEXT_TERTIARY, fontSize: 20 },
   linkTxt: { color: accent, fontSize: 15, fontWeight: '700' },

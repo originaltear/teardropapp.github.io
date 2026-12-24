@@ -17,6 +17,7 @@ import { registerPushToken } from '../lib/notifications';
 import {
   onPushMoment, shouldAskForPush, markPushAsked, type PushAskReason,
 } from '../lib/push-ask';
+import { track } from '../lib/track';
 import { PushAskSheet } from './PushAskSheet';
 import type { Achievement } from '../lib/achievements';
 
@@ -74,6 +75,7 @@ export function AchievementToastProvider({ children }: { children: React.ReactNo
       if (reason && await shouldAskForPush(reason)) {
         await markPushAsked();
         setPushAskOpen(true);
+        track('push_ask_shown', { reason });
         return;
       }
       if (reviewDue) maybeAskForReview();
@@ -87,8 +89,8 @@ export function AchievementToastProvider({ children }: { children: React.ReactNo
       <AchievementToast achievement={current} onDismiss={() => setCurrent(null)} />
       <PushAskSheet
         visible={pushAskOpen}
-        onAllow={() => { setPushAskOpen(false); registerPushToken(); }}
-        onLater={() => setPushAskOpen(false)}
+        onAllow={() => { setPushAskOpen(false); track('push_ask_answer', { answer: 'turn_on' }); registerPushToken(); }}
+        onLater={() => { setPushAskOpen(false); track('push_ask_answer', { answer: 'not_now' }); }}
       />
     </Ctx.Provider>
   );

@@ -1,6 +1,7 @@
 /**
  * All the months someone has logged in, a year at a time. Months without tears
- * are left out, so there are no gaps to look at.
+ * are left out, so there are no gaps to look at. The ones that need Pro carry
+ * its mark in the corner.
  *
  * Used by Month in Tears, where the older ones can be locked, and by the
  * calendar, where every month is open to everyone.
@@ -69,6 +70,8 @@ export function MonthPicker({ visible, onClose, months, current, onPick, isLocke
                     <Text style={[s.name, locked && s.nameLocked]} maxFontSizeMultiplier={1.4}>
                       {monthName(m.key).slice(0, 3)}
                     </Text>
+                    {/* An empty outline alone looked like a month without tears. */}
+                    {locked && <View style={s.badge}><UiIcon name="gem" size={12} color={accent} /></View>}
                   </TouchableOpacity>
                 );
               })}
@@ -81,7 +84,7 @@ export function MonthPicker({ visible, onClose, months, current, onPick, isLocke
           style={s.pro} activeOpacity={0.8} accessibilityRole="button"
           onPress={() => { toPro.current = true; onClose(); }}
         >
-          <UiIcon name="lock" size={18} color={accent} />
+          <UiIcon name="gem" size={18} color={accent} />
           <Text style={s.proTxt}>Earlier months are part of Teardrop Pro</Text>
           <Text style={s.arrow}>›</Text>
         </TouchableOpacity>
@@ -103,6 +106,7 @@ const useS = themedStyles(accent => ({
     backgroundColor: '#0d1117', alignItems: 'center', justifyContent: 'center',
   },
   current: { borderColor: accent },
+  badge: { position: 'absolute', top: 6, right: 6 },
   none: { width: 6, height: 6, borderRadius: 3, marginVertical: 10, backgroundColor: '#334155' },
   name: { color: '#e2e8f0', fontSize: type.caption, fontWeight: '600' },
   nameLocked: { color: TEXT_TERTIARY },

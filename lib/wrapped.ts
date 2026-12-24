@@ -56,16 +56,14 @@ function countWords(text: string): number {
   return text.split(/\s+/).filter(Boolean).length;
 }
 
-export interface WrappedData {
-  year: number;
+/** What any stretch of time adds up to. Shared by the year and the month (lib/month.ts). */
+export interface PeriodData {
   total: number;
-  /** False when there's too little data to build a meaningful recap. */
-  hasEnough: boolean;
 
   topEmotion: EmotionSlice | null;
-  /** True when two or more feelings share the top count, so none of them led the year. */
+  /** True when two or more feelings share the top count, so none of them led. */
   topTied: boolean;
-  /** Every emotion used this year, most-used first. */
+  /** Every emotion used, most-used first. */
   spectrum: EmotionSlice[];
   /** Cries logged in one tap without a feeling. Counted in total, not in spectrum. */
   quickLogs: number;
@@ -78,10 +76,6 @@ export interface WrappedData {
     /** Cries in each hour of the day, 0–23. Drawn as the dial on the hour card. */
     hourly: number[];
   };
-
-  busiestMonth: { label: string; count: number } | null;
-  /** All 12 months of the year, January-first, for the bar chart. */
-  monthly: { label: string; short: string; value: number }[];
 
   countries: { name: string; count: number }[];
   /** Distinct days with at least one cry. */
@@ -103,9 +97,18 @@ export interface WrappedData {
   notesWritten: number;
   wordsWritten: number;
 
-  /** ISO dates of the first and last cry of the year. */
+  /** ISO dates of the first and last cry. */
   firstCry: string | null;
   lastCry: string | null;
+}
+
+export interface WrappedData extends PeriodData {
+  year: number;
+  /** False when there's too little data to build a meaningful recap. */
+  hasEnough: boolean;
+  busiestMonth: { label: string; count: number } | null;
+  /** All 12 months of the year, January-first, for the bar chart. */
+  monthly: { label: string; short: string; value: number }[];
 }
 
 /** Extras that live on the server rather than in local cry rows. */
@@ -163,18 +166,24 @@ function computeDaysLogged(cries: Cry[]): number {
 
 // ─── Core computation ─────────────────────────────────────────────────────────
 
+/** The cries from `start` up to, but not including, `end`. */
+export function criesBetween(cries: Cry[], start: Date, end: Date): Cry[] {
+  return cries.filter(c => {
+    const at = new Date(c.createdAt).getTime();
+    return at >= start.getTime() && at < end.getTime();
+  });
+}
+
 /**
- * Builds the recap for one calendar year. Pass the user's full cry list — the
- * year filter happens here so callers don't have to duplicate it.
+ * Adds up the cries from `start` up to, but not including, `end`. Pass local
+ * midnights, so a day belongs to the date it was where the phone is.
  */
-export function computeWrapped(allCries: Cry[], year: number): WrappedData {
-  const cries = allCries.filter(c => new Date(c.createdAt).getFullYear() === year);
+export function computePeriod(allCries: Cry[], start: Date, end: Date): PeriodData {
+  const cries = criesBetween(allCries, start, end);
   const total = cries.length;
 
-  const empty: WrappedData = {
-    year,
+  const empty: PeriodData = {
     total,
-    hasEnough: total >= MIN_CRIES_FOR_WRAPPED,
     topEmotion: null,
     topTied: false,
     spectrum: [],
@@ -185,8 +194,6 @@ export function computeWrapped(allCries: Cry[], year: number): WrappedData {
       peakHour: null,
       hourly: Array(24).fill(0),
     },
-    busiestMonth: null,
-    monthly: MONTH_LABELS.map(label => ({ label, short: label.slice(0, 3), value: 0 })),
     countries: [],
     daysLogged: 0,
     avgIntensity: 0,
@@ -227,17 +234,6 @@ export function computeWrapped(allCries: Cry[], year: number): WrappedData {
   const dominant = [...buckets].sort((a, b) => b.count - a.count)[0] ?? null;
   const peakHour = byHour.some(v => v > 0)
     ? byHour.indexOf(Math.max(...byHour))
-    : null;
-
-  // ── Months ──
-  const byMonth = Array<number>(12).fill(0);
-  for (const c of cries) byMonth[new Date(c.createdAt).getMonth()] += 1;
-  const monthly = MONTH_LABELS.map((label, i) => ({
-    label, short: label.slice(0, 3), value: byMonth[i],
-  }));
-  const busiestIdx = byMonth.indexOf(Math.max(...byMonth));
-  const busiestMonth = byMonth[busiestIdx] > 0
-    ? { label: MONTH_LABELS[busiestIdx], count: byMonth[busiestIdx] }
     : null;
 
   // ── Geography ──
@@ -285,16 +281,12 @@ export function computeWrapped(allCries: Cry[], year: number): WrappedData {
   }
 
   return {
-    year,
     total,
-    hasEnough: total >= MIN_CRIES_FOR_WRAPPED,
     topEmotion,
     topTied: tiedIds.size > 1,
     spectrum,
     quickLogs,
     timeOfDay: { buckets, dominant, peakHour, hourly: byHour },
-    busiestMonth,
-    monthly,
     countries,
     daysLogged: computeDaysLogged(cries),
     avgIntensity: Math.round((cries.reduce((s, c) => s + c.intensity, 0) / total) * 10) / 10,
@@ -305,6 +297,28 @@ export function computeWrapped(allCries: Cry[], year: number): WrappedData {
     wordsWritten: noted.reduce((sum, n) => sum + countWords(n), 0),
     firstCry: sorted[0]?.createdAt ?? null,
     lastCry: sorted[sorted.length - 1]?.createdAt ?? null,
+  };
+}
+
+/**
+ * Builds the recap for one calendar year. Pass the user's full cry list — the
+ * year filter happens here so callers don't have to duplicate it.
+ */
+export function computeWrapped(allCries: Cry[], year: number): WrappedData {
+  const start = new Date(year, 0, 1);
+  const end = new Date(year + 1, 0, 1);
+  const period = computePeriod(allCries, start, end);
+
+  const byMonth = Array<number>(12).fill(0);
+  for (const c of criesBetween(allCries, start, end)) byMonth[new Date(c.createdAt).getMonth()] += 1;
+  const busiest = byMonth.indexOf(Math.max(...byMonth));
+
+  return {
+    ...period,
+    year,
+    hasEnough: period.total >= MIN_CRIES_FOR_WRAPPED,
+    busiestMonth: byMonth[busiest] > 0 ? { label: MONTH_LABELS[busiest], count: byMonth[busiest] } : null,
+    monthly: MONTH_LABELS.map((label, i) => ({ label, short: label.slice(0, 3), value: byMonth[i] })),
   };
 }
 

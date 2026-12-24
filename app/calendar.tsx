@@ -2,7 +2,7 @@
  * Phase 5E — Calendar view.
  * Route: /calendar
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   View, Text, TouchableOpacity, ScrollView, ActivityIndicator,
 } from 'react-native';
@@ -17,8 +17,9 @@ import { EmotionIcon } from '../components/EmotionIcon';
 import { Drops } from '../components/Drops';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 import { useFeature } from '../lib/flags';
-import { monthName, needsPro, parseMonth, pastMonths } from '../lib/month';
+import { monthName, monthTiles, needsPro, parseMonth, pastMonths, type MonthKey } from '../lib/month';
 import { usePro } from '../lib/purchases';
+import { MonthPicker } from '../components/MonthPicker';
 import { UiIcon } from '../components/UiIcon';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -105,6 +106,8 @@ export default function CalendarScreen() {
   const [cries, setCries] = useState<Cry[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const tiles = useMemo(() => monthTiles(cries, new Date()), [cries]);
 
   useFocusEffect(useCallback(() => {
     loadCries(early => { setCries(p => withEarly(p, early)); setLoading(false); })
@@ -149,6 +152,12 @@ export default function CalendarScreen() {
     setSelectedDate(null);
   }
 
+  function goTo(key: MonthKey) {
+    setYear(Number(key.slice(0, 4)));
+    setMonth(Number(key.slice(5)) - 1);
+    setSelectedDate(null);
+  }
+
   const selectedCries = selectedDate ? (cryMap[selectedDate] ?? []) : [];
 
   // Build grid rows
@@ -180,7 +189,13 @@ export default function CalendarScreen() {
             <TouchableOpacity onPress={prevMonth} style={s.navBtn}>
               <Text style={s.navTxt}>‹</Text>
             </TouchableOpacity>
-            <Text style={s.monthTitle}>{MONTH_NAMES[month]} {year}</Text>
+            <TouchableOpacity
+              style={s.monthPick} onPress={() => setChoosing(true)} activeOpacity={0.7} hitSlop={6}
+              accessibilityRole="button" accessibilityLabel={`${MONTH_NAMES[month]} ${year}. Choose another month`}
+            >
+              <Text style={s.monthTitle}>{MONTH_NAMES[month]} {year}</Text>
+              <UiIcon name="chevronDown" size={18} color={accent} />
+            </TouchableOpacity>
             <TouchableOpacity
               onPress={nextMonth}
               style={[s.navBtn, year === now.getFullYear() && month === now.getMonth() && { opacity: 0.3 }]}
@@ -294,6 +309,13 @@ export default function CalendarScreen() {
           <View style={{ height: 32 }} />
         </ScrollView>
       )}
+      <MonthPicker
+        visible={choosing}
+        onClose={() => setChoosing(false)}
+        months={tiles}
+        current={monthPrefix}
+        onPick={goTo}
+      />
     </SafeAreaView>
   );
 }
@@ -315,6 +337,7 @@ const useS = themedStyles(accent => ({
   monthNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   navBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   navTxt: { color: accent, fontSize: 26 },
+  monthPick: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, flexShrink: 1 },
   monthTitle: { color: '#e2e8f0', fontSize: 17, fontWeight: '700' },
 
   weekdayRow: { flexDirection: 'row' },

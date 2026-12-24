@@ -53,6 +53,35 @@ export function pastMonths(cries: Pick<Cry, 'createdAt'>[], now = new Date()): P
   return [...totals].map(([key, total]) => ({ key, total })).sort((a, b) => b.key.localeCompare(a.key));
 }
 
+export interface MonthTile extends PastMonth {
+  /** What was felt most, null when no feeling was chosen. */
+  emotion: string | null;
+}
+
+/** Every month with a cry, newest first, for choosing one. `now` adds the current one, also when it is empty. */
+export function monthTiles(cries: Cry[], now?: Date): MonthTile[] {
+  const perMonth = new Map<MonthKey, Cry[]>(now ? [[keyOf(now), []]] : []);
+  for (const c of cries) {
+    const key = keyOf(new Date(c.createdAt));
+    perMonth.set(key, [...(perMonth.get(key) ?? []), c]);
+  }
+  return [...perMonth]
+    .map(([key, list]) => ({
+      key, total: list.length,
+      emotion: mostFelt(list.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))),
+    }))
+    .sort((a, b) => b.key.localeCompare(a.key));
+}
+
+/** Newest year first, January first inside it, the way a calendar reads. */
+export function byYear<T extends { key: MonthKey }>(months: T[]): { year: string; months: T[] }[] {
+  const years = new Map<string, T[]>();
+  for (const m of months) years.set(m.key.slice(0, 4), [...(years.get(m.key.slice(0, 4)) ?? []), m]);
+  return [...years]
+    .map(([year, list]) => ({ year, months: list.sort((a, b) => a.key.localeCompare(b.key)) }))
+    .sort((a, b) => b.year.localeCompare(a.year));
+}
+
 /**
  * The newest month with tears is free, the ones before it are Teardrop Pro.
  *

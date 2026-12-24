@@ -1,5 +1,5 @@
 import {
-  computeMonth, fitDrops, fitRow, DROP_PITCH_X, DROP_PITCH_Y, monthRange, needsPro, parseMonth, pastMonths,
+  byYear, computeMonth, fitDrops, monthTiles, fitRow, DROP_PITCH_X, DROP_PITCH_Y, monthRange, needsPro, parseMonth, pastMonths,
   reactionsInWords,
 } from '../lib/month';
 import { computePeriod, computeWrapped } from '../lib/wrapped';
@@ -47,6 +47,32 @@ describe('which month', () => {
     expect(monthRange('2026-12')).toEqual({
       from: new Date(2026, 11, 1).toISOString(), to: new Date(2027, 0, 1).toISOString(),
     });
+  });
+});
+
+describe('choosing a month', () => {
+  test('each month with tears, with what was felt most', () => {
+    const cries = [
+      cryAt(2026, 11, 9, 9, 0, felt('rage')), cryAt(2026, 11, 3, 9, 0, felt('joy')),
+      cryAt(2026, 8, 3, 9, 0, quick), cryAt(2025, 12, 31, 23, 59, felt('relief')),
+    ];
+    expect(monthTiles(cries)).toEqual([
+      { key: '2026-11', total: 2, emotion: 'rage' }, { key: '2026-08', total: 1, emotion: null },
+      { key: '2025-12', total: 1, emotion: 'relief' },
+    ]);
+  });
+
+  test('the calendar also has the current month, once', () => {
+    const now = new Date(2026, 11, 24);
+    expect(monthTiles([], now)).toEqual([{ key: '2026-12', total: 0, emotion: null }]);
+    expect(monthTiles([cryAt(2026, 12, 3)], now)).toEqual([{ key: '2026-12', total: 1, emotion: 'joy' }]);
+  });
+
+  test('newest year first, and January first inside it', () => {
+    const cries = [cryAt(2026, 11, 1), cryAt(2026, 2, 1), cryAt(2025, 12, 1), cryAt(2025, 6, 1)];
+    expect(byYear(monthTiles(cries)).map(y => [y.year, y.months.map(m => m.key)])).toEqual([
+      ['2026', ['2026-02', '2026-11']], ['2025', ['2025-06', '2025-12']],
+    ]);
   });
 });
 

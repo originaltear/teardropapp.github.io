@@ -12,8 +12,8 @@ import {
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ActionSheet } from '../components/ActionSheet';
 import { FeelingDrop, MonthGrid } from '../components/MonthParts';
+import { MonthPicker } from '../components/MonthPicker';
 import { MonthShareSheet } from '../components/MonthShareSheet';
 import { UiIcon } from '../components/UiIcon';
 import { Drop } from '../components/WrappedParts';
@@ -22,7 +22,7 @@ import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
 import { featuresKnown, isFeatureOn, useFeature } from '../lib/flags';
 import { inviteAFriend } from '../lib/invite';
 import {
-  computeMonth, feelingColor, fitRow, monthName, monthTitle, needsPro, NO_FEELING, parseMonth, pastMonths,
+  computeMonth, feelingColor, fitRow, monthName, monthTiles, monthTitle, needsPro, NO_FEELING, parseMonth, pastMonths,
   reactionsInWords, unbroken, type MonthData, type MonthKey,
 } from '../lib/month';
 import { getMonthFriends, inviteUsed, offerInvite, type MonthFriends } from '../lib/month-friends';
@@ -69,6 +69,9 @@ export default function MonthScreen() {
   }, [session?.user.id]));
 
   const months = useMemo(() => pastMonths(cries), [cries]);
+  const tiles = useMemo(
+    () => monthTiles(cries).filter(t => months.some(p => p.key === t.key)), [cries, months],
+  );
   const newest = months[0]?.key ?? null;
   const key = picked ?? parseMonth(m) ?? newest;
   const month = useMemo(() => (key ? computeMonth(cries, key) : null), [cries, key]);
@@ -123,19 +126,14 @@ export default function MonthScreen() {
       {body()}
 
       {month && month.total > 0 && <MonthShareSheet month={month} visible={sharing} onClose={() => setSharing(false)} />}
-      <ActionSheet
+      <MonthPicker
         visible={choosing}
         onClose={() => setChoosing(false)}
-        title="Your months"
-        actions={months.map(p => {
-          const closed = !pro && needsPro(p.key, months);
-          return {
-            icon: p.key === key ? 'check' : closed ? 'lock' : 'calendar',
-            label: monthTitle(p.key),
-            hint: closed ? 'Teardrop Pro' : tears(p.total),
-            onPress: () => show(p.key),
-          };
-        })}
+        months={tiles}
+        current={key}
+        onPick={show}
+        isLocked={k => !pro && needsPro(k, months)}
+        onPro={() => router.push('/paywall')}
       />
     </View>
   );

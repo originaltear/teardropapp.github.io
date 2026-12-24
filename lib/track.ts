@@ -31,7 +31,7 @@ export interface Events {
   push_ask_shown: { reason: string };
   push_ask_answer: { answer: 'turn_on' | 'not_now' };
   invite_sent: Record<string, never>;
-  share_tapped: { what: 'year' | 'month' };
+  share_tapped: { what: 'year' } | { what: 'month'; variant: 'feelings' | 'calendar' };
 }
 
 const offKey = (userId: string) => `teardrop_uncounted_${userId}`;

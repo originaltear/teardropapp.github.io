@@ -21,6 +21,8 @@ import { useAchievementToast } from '../../components/AchievementToastProvider';
 import {
   isWrappedEnabled, wasWrappedEnabled, currentWrappedYear, criesInYear, MIN_CRIES_FOR_WRAPPED,
 } from '../../lib/wrapped';
+import { monthName, pastMonths } from '../../lib/month';
+import { useFeature } from '../../lib/flags';
 import { TearProgress } from '../../components/TearProgress';
 import { supabase } from '../../lib/supabase';
 import { UiIcon } from '../../components/UiIcon';
@@ -361,6 +363,9 @@ export default function ProfileScreen() {
 
   const countryCount = countCountries(cries);
 
+  const monthOn = useFeature('month_in_tears');
+  const lastMonth = monthOn ? pastMonths(cries)[0] : undefined;
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
@@ -470,6 +475,24 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         )}
 
+        {/* The newest month that is over. Older ones are chosen on its page. */}
+        {lastMonth && (
+          <TouchableOpacity
+            style={styles.monthBanner}
+            onPress={() => router.push('/month')}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={`Open ${monthName(lastMonth.key)} in Tears`}
+          >
+            <UiIcon name="calendar" size={24} color={accent} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.wrappedTitle}>{monthName(lastMonth.key)} in Tears</Text>
+              <Text style={styles.wrappedSub}>A look back at your month</Text>
+            </View>
+            <Text style={styles.wrappedChevron}>›</Text>
+          </TouchableOpacity>
+        )}
+
         {/* Recent Achievements */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
@@ -562,6 +585,12 @@ const useStyles = themedStyles(accent => ({
     paddingHorizontal: 16, paddingVertical: 14,
     borderRadius: 16, borderWidth: 1,
     borderColor: accent + '55', backgroundColor: accent + '14',
+  },
+  monthBanner: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    marginHorizontal: 20, marginBottom: 18,
+    paddingHorizontal: 16, paddingVertical: 14,
+    borderRadius: 16, borderWidth: 1, borderColor: '#1f2937', backgroundColor: '#111827',
   },
   wrappedTitle: { color: '#e2e8f0', fontSize: 17, fontWeight: '700' },
   wrappedSub: { color: '#94a3b8', fontSize: 13, marginTop: 2 },

@@ -18,6 +18,7 @@ import {
   PRODUCT_IDS, type PlanOption,
 } from '../lib/purchases';
 import { useAuth } from '../lib/auth';
+import { useFeature } from '../lib/flags';
 import { THEMES, themedStyles, useTheme } from '../lib/themes';
 import { PressableScale } from '../components/PressableScale';
 import { UiIcon } from '../components/UiIcon';
@@ -41,6 +42,7 @@ const PRIVACY_URL = 'https://teardropapp.com/privacy-policy.html';
 const PERKS = [
   { icon: 'ban', label: 'No ads', detail: 'Anywhere in the app' },
   { icon: 'chartColumn', label: 'Deeper statistics', detail: 'Your places, hours, weekdays, trends and more' },
+  { icon: 'moon', label: 'Past months', detail: 'Month in Tears for every month you logged' },
   { icon: 'mic', label: 'Longer voice notes', detail: 'Up to 5 minutes instead of 1' },
   { icon: 'palette', label: 'Themes', detail: 'Crimson, Forest and Dusk' },
   { icon: 'gem', label: 'Crystal Tear', detail: "A supporter's mark next to your name" },
@@ -52,6 +54,7 @@ export default function PaywallScreen() {
   const s = useS();
   const router = useRouter();
   const { session } = useAuth();
+  const monthOn = useFeature('month_in_tears');
   const { theme: { accent } } = useTheme();
   const [plans, setPlans]         = useState<PlanOption[]>([]);
   const [selected, setSelected]   = useState<string>(PRODUCT_IDS.yearly);
@@ -128,7 +131,7 @@ export default function PaywallScreen() {
         </Text>
 
         <View style={s.perksCard}>
-          {PERKS.map(p => (
+          {PERKS.filter(p => p.label !== 'Past months' || monthOn).map(p => (
             <View key={p.label} style={s.perkRow}>
               <UiIcon name={p.icon} size={20} color={accent} />
               <View style={{ flex: 1 }}>

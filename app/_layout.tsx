@@ -219,6 +219,8 @@ function RootNav() {
     } else if (type === 'wrapped') {
       // Already watching it: a second copy would stack on top and start over.
       if (pathnameRef.current !== '/wrapped') navigateFromNotification('/wrapped');
+    } else if (type === 'month') {
+      if (pathnameRef.current !== '/month') navigateFromNotification('/month');
     } else if (type === 'follow' || type === 'friend_request') {
       navigateFromNotification('/(tabs)/notifications');
     }
@@ -240,6 +242,7 @@ function RootNav() {
       <Stack.Screen name="paywall"  options={{ presentation: 'modal' }} />
       {/* Story-style recap — full screen so the cards fill the display */}
       <Stack.Screen name="wrapped"  options={{ presentation: 'fullScreenModal' }} />
+      <Stack.Screen name="month"    options={{ presentation: 'fullScreenModal' }} />
       <Stack.Screen name="log-cry"  options={{ presentation: 'modal' }} />
       {/* Reached from the feed and from like/comment notifications. A real screen
           rather than an RN <Modal>: a Modal is an Android Dialog with its own

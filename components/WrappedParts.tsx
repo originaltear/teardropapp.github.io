@@ -222,7 +222,7 @@ function StaticDrop({ x, y, size, emotion, count }: {
  * resting on its bottom), not by guessed offsets: the last version sat about
  * a pixel and a half right of centre.
  */
-function DropNumber({ label, size }: { label: string; size: number }) {
+export function DropNumber({ label, size }: { label: string; size: number }) {
   const w = size * ICON_RATIO;
   return (
     <View style={{ position: 'absolute', left: 0, width: w, top: size - w, height: w, alignItems: 'center', justifyContent: 'center' }}>
@@ -241,7 +241,7 @@ function DropNumber({ label, size }: { label: string; size: number }) {
 }
 
 /** "2" to "9", then "9+": anything longer does not fit inside a drop. */
-function countLabel(n: number | undefined) {
+export function countLabel(n: number | undefined) {
   if (!n || n < 2) return undefined;
   return n > 9 ? '9+' : String(n);
 }

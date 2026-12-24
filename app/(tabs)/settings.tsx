@@ -21,6 +21,7 @@ import {
 import { clearPushToken } from '../../lib/notifications';
 import { useFeature } from '../../lib/flags';
 import { isCounted, setCounted } from '../../lib/track';
+import { openStorePage } from '../../lib/review';
 import { usePro } from '../../lib/purchases';
 import {
   getLinkedIdentities, linkProvider, unlinkProvider, providerLabel,
@@ -641,6 +642,7 @@ export default function SettingsScreen() {
                 onPress={() => { showPrivacyOptions(); }}
               />
             )}
+            <SettingsRow label="Rate Teardrop" value="›" onPress={() => { openStorePage().catch(() => notice('Could not open the store', 'Search for Teardrop in the store on your phone.')); }} />
             <SettingsRow label="Report a problem" onPress={() => setShowReport(true)} />
           </SettingsGroup>
 

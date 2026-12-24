@@ -229,6 +229,7 @@ export async function saveCry(cry: Cry): Promise<void> {
   // 1. Always persist locally first (guest-safe / offline-safe). If the server
   //    insert below succeeds the entry is removed again — see localLoad note.
   await localChange(q => [cry, ...q]);
+  AsyncStorage.setItem(LOGGED_KEY, String(Date.now())).catch(() => {});
 
   // 2. Try Supabase if logged in
   const { data: sessionData, error: sessionErr } = await supabase.auth.getSession();
@@ -252,6 +253,12 @@ export async function saveCry(cry: Cry): Promise<void> {
 
   // 4. Server owns this cry now. Only a file that failed to upload stays behind.
   await settle(synced, session.user.id);
+}
+
+const LOGGED_KEY = 'teardrop_last_logged';
+/** When something was last logged on this phone, whatever day it was about. 0 if never. */
+export async function lastLoggedAt(): Promise<number> {
+  return parseInt((await AsyncStorage.getItem(LOGGED_KEY).catch(() => null)) ?? '0', 10) || 0;
 }
 
 export function clearCriesCache(): Promise<void> {

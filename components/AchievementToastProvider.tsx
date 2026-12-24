@@ -12,7 +12,6 @@
  */
 import React, { createContext, useContext, useCallback, useState, useEffect } from 'react';
 import { AchievementToast } from './AchievementToast';
-import { maybeAskForReview } from '../lib/review';
 import { registerPushToken } from '../lib/notifications';
 import {
   onPushMoment, shouldAskForPush, markPushAsked, type PushAskReason,
@@ -59,29 +58,20 @@ export function AchievementToastProvider({ children }: { children: React.ReactNo
   const [pushAskOpen, setPushAskOpen] = useState(false);
   useEffect(() => onPushMoment(setPushMoment), []);
 
-  // Once the celebration is over and nothing else is waiting, this is the
-  // app's natural high point. The notification explainer goes first when it is
-  // due, because it only ever gets two chances; otherwise it is the one moment
-  // worth asking for a review. Each helper decides whether it's actually due.
-  const [celebrated, setCelebrated] = useState(false);
+  // The notification explainer waits until the celebration is over. It decides
+  // for itself whether it is due.
   useEffect(() => {
-    if (current) { setCelebrated(true); return; }
-    if (queue.length > 0 || (!celebrated && !pushMoment)) return;
+    if (current || queue.length > 0 || !pushMoment) return;
     const reason = pushMoment;
-    const reviewDue = celebrated;
     const t = setTimeout(async () => {
-      setCelebrated(false);
       setPushMoment(null);
-      if (reason && await shouldAskForPush(reason)) {
-        await markPushAsked();
-        setPushAskOpen(true);
-        track('push_ask_shown', { reason });
-        return;
-      }
-      if (reviewDue) maybeAskForReview();
+      if (!(await shouldAskForPush(reason))) return;
+      await markPushAsked();
+      setPushAskOpen(true);
+      track('push_ask_shown', { reason });
     }, 1200);
     return () => clearTimeout(t);
-  }, [current, queue.length, celebrated, pushMoment]);
+  }, [current, queue.length, pushMoment]);
 
   return (
     <Ctx.Provider value={{ queueAchievements }}>

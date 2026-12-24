@@ -14,9 +14,8 @@ function sources(dir: string): string[] {
 const files = ['app', 'components', 'lib'].flatMap(sources)
   .map(file => ({ file: file.replace(/\\/g, '/'), code: fs.readFileSync(path.join(root, file), 'utf8') }));
 
-// The review question is left on its own until it is replaced by the store's.
 test('the grey system alerts are not used: see lib/dialogs.ts', () => {
-  const bad = files.filter(f => /Alert\.alert\(/.test(f.code) && f.file !== 'lib/review.ts').map(f => f.file);
+  const bad = files.filter(f => /Alert\.alert\(/.test(f.code)).map(f => f.file);
   expect(bad).toEqual([]);
 });
 

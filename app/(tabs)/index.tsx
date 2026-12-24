@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, TouchableOpacity, Text,
   ActivityIndicator, Modal, FlatList, ScrollView, Linking,
-  useWindowDimensions, Pressable, type GestureResponderEvent,
+  useWindowDimensions, Pressable, AppState, type GestureResponderEvent,
 } from 'react-native';
 import MapView, { Region } from 'react-native-maps';
 import Supercluster from 'supercluster';
@@ -16,6 +16,7 @@ import { getMapCries, MapFilter, SocialCry } from '../../lib/social';
 import { isWrappedEnabled, currentWrappedYear } from '../../lib/wrapped';
 import { useAuth } from '../../lib/auth';
 import { track } from '../../lib/track';
+import { maybeAskForReview, notNow } from '../../lib/review';
 import { TearsBadge } from '../../components/TearsBadge';
 import { DARK_MAP_STYLE } from '../../lib/map-style';
 import { EmotionPin, ClusterPin, LocationDot } from '../../components/MapMarkers';
@@ -457,6 +458,13 @@ export default function MapScreen() {
     setMapFilter(f);
   }
 
+  // Left alone on the map for a while: the one quiet moment to ask for a
+  // rating (lib/review.ts). Going anywhere else first means not this time.
+  useFocusEffect(useCallback(() => {
+    const t = setTimeout(() => { if (AppState.currentState === 'active') maybeAskForReview(); }, 8000);
+    return () => { clearTimeout(t); notNow(); };
+  }, []));
+
   /**
    * Coordinates to log against, fetching a fresh fix when the one from mount
    * never arrived. Before, a missing fix only produced an alert asking the user
@@ -511,6 +519,7 @@ export default function MapScreen() {
   }
 
   async function handleAddCry() {
+    notNow();
     const coords = await ensureCoords('add');
     if (!coords) return;
     track('log_opened', { from: 'plus' });
@@ -521,6 +530,7 @@ export default function MapScreen() {
   }
 
   async function handleQuickLog() {
+    notNow();
     if (!(await ensureCoords('quick'))) return;
     track('log_opened', { from: 'quick' });
     setQuickLogOpen(true);
@@ -578,6 +588,7 @@ export default function MapScreen() {
    * band above it, below the filter row. Already there, the map stays put.
    */
   const selectCry = useCallback((cry: Cry | SocialCry) => {
+    notNow();
     setSelectedCry(cry);
     if (!region) return;
     const top = region.latitude + region.latitudeDelta / 2;
@@ -592,6 +603,7 @@ export default function MapScreen() {
 
   // Tapping a cluster opens a sheet listing every cry inside it (its "leaves").
   const handleClusterPress = useCallback((clusterId: number, lng: number, lat: number) => {
+    notNow();
     tapLight();
     try {
       const leaves = superIndex.getLeaves(clusterId, Infinity);

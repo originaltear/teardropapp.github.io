@@ -7,6 +7,7 @@ import { clearCriesCache, syncLocalToSupabase } from './storage';
 import { forgetCryVisibility } from './social';
 import { forgetProfile } from './profile';
 import { autoProvisionAppleProfile, lookupUsername } from './account-setup';
+import { endWelcome, isWelcomePending } from './welcome';
 
 /** The last account known to have a username, so opening offline goes straight in. */
 const KNOWN_KEY = 'teardrop_username_known';
@@ -16,6 +17,9 @@ type AuthCtx = {
   loading: boolean;
   hasUsername: boolean | null; // null = still checking, or could not ask
   refreshUsername: () => Promise<void>;
+  /** A new account that has not been through app/(auth)/welcome.tsx yet. */
+  welcoming: boolean;
+  finishWelcome: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthCtx>({
@@ -23,12 +27,16 @@ const AuthContext = createContext<AuthCtx>({
   loading: true,
   hasUsername: null,
   refreshUsername: async () => {},
+  welcoming: false,
+  finishWelcome: async () => {},
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [hasUsername, setHasUsername] = useState<boolean | null>(null);
+
+  const [welcoming, setWelcoming] = useState(false);
 
   const checkingFor = useRef<string | null>(null);
   const retry = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -51,18 +59,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const known = state === 'unknown'
       && (await AsyncStorage.getItem(KNOWN_KEY).catch(() => null)) === user.id;
 
+    const pending = await isWelcomePending(user.id);
+
     // Signed out or switched account while we asked.
     if (checkingFor.current !== user.id) return;
 
     if (state === 'unknown') {
       // Not reached. Nobody is sent to set up a profile on a guess: they stay
       // where they are, and we ask again until there is an answer.
-      if (known) setHasUsername(true);
+      if (known) { setWelcoming(pending); setHasUsername(true); }
       retry.current = setTimeout(
         () => checkUsername(user, attempt + 1), Math.min(3000 * 2 ** attempt, 60000),
       );
       return;
     }
+    setWelcoming(pending);
     setHasUsername(state === 'yes');
     if (state === 'yes') AsyncStorage.setItem(KNOWN_KEY, user.id).catch(() => {});
   }
@@ -70,6 +81,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   async function refreshUsername() {
     const { data: { session } } = await supabase.auth.getSession();
     if (session) await checkUsername(session.user);
+  }
+
+  async function finishWelcome() {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session) await endWelcome(session.user.id);
+    setWelcoming(false);
   }
 
   useEffect(() => {
@@ -109,6 +126,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (event === 'SIGNED_OUT') {
           stopChecking();
           setHasUsername(null);
+          setWelcoming(false);
           clearCriesCache();
           forgetCryVisibility();
           forgetProfile();
@@ -163,7 +181,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ session, loading, hasUsername, refreshUsername }}>
+    <AuthContext.Provider value={{ session, loading, hasUsername, refreshUsername, welcoming, finishWelcome }}>
       {children}
     </AuthContext.Provider>
   );

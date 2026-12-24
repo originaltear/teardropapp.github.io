@@ -51,7 +51,7 @@ Sentry.init({
 // ─── Root navigation + providers ──────────────────────────────────────────────
 
 function RootNav() {
-  const { session, loading, hasUsername } = useAuth();
+  const { session, loading, hasUsername, welcoming } = useAuth();
   const segments = useSegments();
   const router = useRouter();
   const notifListenerRef = useRef<Notifications.EventSubscription | null>(null);
@@ -62,6 +62,7 @@ function RootNav() {
     const segs = segments as string[];
     const inAuth   = segs[0] === '(auth)';
     const onSetup  = inAuth && segs[1] === 'setup-profile';
+    const onWelcome = inAuth && segs[1] === 'welcome';
     const onOnboarding = segs[0] === 'onboarding';
 
     // Don't interrupt onboarding
@@ -73,10 +74,13 @@ function RootNav() {
 
     if (!hasUsername && !onSetup) {
       router.replace('/(auth)/setup-profile');
+    } else if (hasUsername && welcoming) {
+      // Also when the app was closed halfway through.
+      if (!onWelcome) router.replace('/(auth)/welcome');
     } else if (hasUsername && inAuth) {
       router.replace('/(tabs)/');
     }
-  }, [session, loading, hasUsername, segments]);
+  }, [session, loading, hasUsername, welcoming, segments]);
 
   // ── RevenueCat init + Crystal Tear sync ──────────────────────────────────
   useEffect(() => {

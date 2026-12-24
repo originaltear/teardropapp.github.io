@@ -8,8 +8,8 @@
 import {
   View, Text, Modal, TouchableOpacity, useWindowDimensions,
 } from 'react-native';
-import { UiIcon } from './UiIcon';
-import { themedStyles, useTheme } from '../lib/themes';
+import { PushAskContent } from './PushAskContent';
+import { themedStyles } from '../lib/themes';
 
 export function PushAskSheet({ visible, onAllow, onLater }: {
   visible: boolean;
@@ -17,7 +17,6 @@ export function PushAskSheet({ visible, onAllow, onLater }: {
   onLater: () => void;
 }) {
   const s = useS();
-  const { theme: { accent } } = useTheme();
   const { width } = useWindowDimensions();
   if (!visible) return null;
 
@@ -25,12 +24,7 @@ export function PushAskSheet({ visible, onAllow, onLater }: {
     <Modal transparent animationType="fade" statusBarTranslucent onRequestClose={onLater}>
       <View style={s.backdrop}>
         <View style={[s.card, { width: Math.min(width - 48, 420) }]}>
-          <UiIcon name="heartHandshake" size={40} color={accent} />
-          <Text style={s.title}>Want to know when a friend sends you a hug?</Text>
-          <Text style={s.body}>
-            Teardrop lets you know when someone reacts to your cries or a friend shares one.
-            You can change it anytime in Settings.
-          </Text>
+          <PushAskContent />
           <TouchableOpacity
             style={s.btn}
             onPress={onAllow}
@@ -56,13 +50,8 @@ const useS = themedStyles(accent => ({
   card: {
     backgroundColor: '#111827',
     borderRadius: 24, borderWidth: 1, borderColor: '#1f2937',
-    alignItems: 'center', padding: 28, gap: 12,
+    alignItems: 'center', padding: 26, gap: 10,
   },
-  title: {
-    color: '#e2e8f0', fontSize: 20, fontWeight: '700',
-    textAlign: 'center', lineHeight: 26, marginTop: 4,
-  },
-  body: { color: '#94a3b8', fontSize: 15, textAlign: 'center', lineHeight: 22 },
   btn: {
     marginTop: 8, alignSelf: 'stretch', alignItems: 'center',
     backgroundColor: accent, borderRadius: 14, paddingVertical: 13,

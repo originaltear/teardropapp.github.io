@@ -5,10 +5,10 @@ import {
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import { errorText, NEEDS_CONNECTION } from '../../lib/reach';
 import { useAuth } from '../../lib/auth';
+import { startWelcome } from '../../lib/welcome';
 import { useTheme, themedStyles } from '../../lib/themes';
 import { PressableScale } from '../../components/PressableScale';
 import { UiIcon } from '../../components/UiIcon';
@@ -28,23 +28,13 @@ function validateUsername(u: string): string | null {
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
-type Visibility = 'everyone' | 'followers' | 'only_me';
-
-const VISIBILITY_OPTS: { value: Visibility; icon: string; label: string; sub: string }[] = [
-  { value: 'everyone',  icon: 'globe', label: 'Everyone',    sub: 'Anyone on Teardrop can see your cries' },
-  { value: 'followers', icon: 'users', label: 'Friends only', sub: 'Only mutual follows (both follow each other)' },
-  { value: 'only_me',   icon: 'lock',  label: 'Only me',     sub: 'Completely private, just for you' },
-];
-
 export default function SetupProfileScreen() {
   const s = useS();
-  const router = useRouter();
   const { refreshUsername } = useAuth();
   const { theme: { accent } } = useTheme();
 
   const [username, setUsername]       = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [visibility, setVisibility]   = useState<Visibility>('followers');
   const [checking, setChecking]       = useState(false);
   const [available, setAvailable]     = useState<boolean | null>(null);
   const [validationErr, setValidationErr] = useState<string | null>(null);
@@ -112,7 +102,8 @@ export default function SetupProfileScreen() {
       .update({
         username: username.toLowerCase().trim(),
         display_name: displayName.trim() || username,
-        profile_visibility: visibility,
+        // Nothing is shared until they have said so, on the next screen.
+        profile_visibility: 'only_me',
       })
       .eq('id', session.user.id);
 
@@ -128,8 +119,8 @@ export default function SetupProfileScreen() {
     }
 
     // Refresh auth context so routing knows username is set
-    await refreshUsername();
-    router.replace('/(tabs)/');
+    await startWelcome(session.user.id);
+    await refreshUsername();   // the root sends them on to welcome.tsx
   }
 
   // ── Status indicator ──────────────────────────────────────────────────────
@@ -217,34 +208,6 @@ export default function SetupProfileScreen() {
             />
           </View>
 
-          {/* Default cry visibility */}
-          <View style={[s.fieldGroup, { marginTop: 28 }]}>
-            <Text style={s.label}>WHO CAN SEE YOUR CRIES?</Text>
-            <Text style={s.hint}>You can change this per cry or in Settings later</Text>
-            <View style={{ gap: 8, marginTop: 12 }}>
-              {VISIBILITY_OPTS.map(opt => {
-                const sel = visibility === opt.value;
-                return (
-                  <TouchableOpacity
-                    key={opt.value}
-                    style={[s.visRow, sel && { borderColor: accent, backgroundColor: accent + '10' }]}
-                    onPress={() => setVisibility(opt.value)}
-                    activeOpacity={0.75}
-                  >
-                    <UiIcon name={opt.icon} size={20} color={sel ? accent : TEXT_TERTIARY} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={[s.visLabel, sel && { color: accent }]}>{opt.label}</Text>
-                      <Text style={s.visSub}>{opt.sub}</Text>
-                    </View>
-                    <View style={[s.visRadio, sel && { borderColor: accent }]}>
-                      {sel && <View style={[s.visRadioDot, { backgroundColor: accent }]} />}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-
           {error ? <Text style={s.errorTxt}>{error}</Text> : null}
 
           {/* Save */}
@@ -304,22 +267,6 @@ const useS = themedStyles(accent => ({
   statusOk: { color: '#4ade80', fontSize: 13 },
   statusErr: { color: '#ef6f6f', fontSize: 13 },
   hint: { color: TEXT_TERTIARY, fontSize: 11, marginTop: 6 },
-
-  // Visibility picker
-  visRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: '#111827', borderRadius: 12,
-    borderWidth: 1, borderColor: '#1f2937',
-    paddingHorizontal: 16, paddingVertical: 14,
-  },
-  visLabel: { color: '#94a3b8', fontSize: 15, fontWeight: '600' },
-  visSub: { color: TEXT_TERTIARY, fontSize: 13, marginTop: 1 },
-  visRadio: {
-    width: 20, height: 20, borderRadius: 10,
-    borderWidth: 2, borderColor: '#374151',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  visRadioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: accent },
 
   errorTxt: { color: '#ef6f6f', fontSize: 13, marginTop: 16, lineHeight: 18 },
 

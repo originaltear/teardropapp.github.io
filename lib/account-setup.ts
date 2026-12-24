@@ -8,6 +8,7 @@
  */
 import type { User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { startWelcome } from './welcome';
 
 export type UsernameState = 'yes' | 'no' | 'unknown';
 
@@ -56,11 +57,15 @@ export async function autoProvisionAppleProfile(user: User): Promise<UsernameSta
         // The database caps names at 40 characters; a longer Apple name would
         // fail the whole update and send the person to the setup screen.
         display_name: Array.from(rawName).slice(0, 40).join('').trim() || candidate,
-        profile_visibility: 'followers',
+        // Nothing is shared until they have said so, in app/(auth)/welcome.tsx.
+        profile_visibility: 'only_me',
       })
       .eq('id', user.id)
       .is('username', null);   // never replace a name someone already has
-    if (!error) return 'yes';
+    if (!error) {
+      await startWelcome(user.id);
+      return 'yes';
+    }
     if (error.code !== '23505') return wasRefused(error) ? 'no' : 'unknown';
   }
   return 'no';

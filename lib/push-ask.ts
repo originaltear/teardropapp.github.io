@@ -1,20 +1,20 @@
 /**
  * lib/push-ask.ts — when to ask for notifications, and how often.
  *
- * The system prompt used to appear at login, before the person had done
- * anything that a notification could be about. Now it waits for a moment that
- * explains itself: the first cry logged, or the first person followed. An
- * explainer comes first, and only a yes there leads to the system dialog, which
- * on iOS can be shown once and never again.
+ * New people are asked as the last step of signing up, since most of those who
+ * waited for a first cry were never asked at all. Accounts from before that are
+ * asked after their next cry or when they follow someone. An explainer comes
+ * first, and only a yes there leads to the system dialog, which on iOS can be
+ * shown once and never again.
  *
- * Two asks at most. A "Not now" after the first cry gets one more chance when
- * they follow someone, because that is when a hug becomes possible.
+ * Two asks at most. A "Not now" gets one more chance when they follow someone,
+ * because that is when a hug becomes possible.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { supabase } from './supabase';
 
-export type PushAskReason = 'cry' | 'follow';
+export type PushAskReason = 'signup' | 'cry' | 'follow';
 
 const KEY = 'push_ask_v1';
 const MAX_ASKS = 2;

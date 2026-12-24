@@ -25,7 +25,8 @@ export interface Events {
   /** The phone's own dialog was answered. */
   permission: { which: 'location' | 'notifications'; answer: Permission };
   log_opened: { from: 'plus' | 'quick' | 'reminder' };
-  log_saved: { how: 'full' | 'quick' };
+  log_saved: { how: 'full' | 'quick' | 'signup' };
+  signup_step: { step: 'visibility' | 'cry' | 'push'; result: 'done' | 'skipped' };
   push_opened: { type: string };
   push_ask_shown: { reason: string };
   push_ask_answer: { answer: 'turn_on' | 'not_now' };

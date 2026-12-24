@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import {
   View, Text, TouchableOpacity, TextInput,
   ScrollView, ActivityIndicator,
-  Image, Keyboard, Platform,
+  AppState, Image, Keyboard, Platform,
 } from 'react-native';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -32,6 +32,10 @@ import { useAchievementToast } from '../components/AchievementToastProvider';
 import { useAuth } from '../lib/auth';
 import { useTheme, themedStyles } from '../lib/themes';
 import { track } from '../lib/track';
+import { isFeatureOn } from '../lib/flags';
+import {
+  changesSince, farApart, forgetDraft, formOf, GUEST, loadDraft, saveDraft, withEdits, type CryForm, type Draft,
+} from '../lib/draft';
 import { usePro } from '../lib/purchases';
 import { PressableScale } from '../components/PressableScale';
 import { tapLight, tapMedium, selection, success, warning } from '../lib/haptics';
@@ -80,7 +84,7 @@ const VOICE_SECONDS = { free: 60, pro: 5 * 60 };
 export default function LogCryScreen() {
   const styles = useStyles();
   const router = useRouter();
-  const { session } = useAuth();
+  const { session, loading: authLoading } = useAuth();
   const { theme: { accent } } = useTheme();
   // Intensity is tinted by whatever feeling is picked, so choosing one
   // colours the whole question rather than only its own pill.
@@ -128,7 +132,16 @@ export default function LogCryScreen() {
   // The cry being edited — carries the fields that never change (id, coords,
   // country, createdAt). Null while loading and in create mode.
   const [editingCry, setEditingCry] = useState<Cry | null>(null);
-  const [loadingEdit, setLoadingEdit] = useState(isEdit);
+  // Off means the screen works as it did before there were drafts.
+  const [draftsOn] = useState(() => isFeatureOn('drafts'));
+  // Until the cry and any draft of it are in place, so nothing typed can be
+  // overwritten by what arrives late.
+  const [opening, setOpening] = useState(isEdit || draftsOn);
+  const [restored, setRestored] = useState<{ savedAt: string; missing: string[] } | null>(null);
+  const owner = useRef(GUEST);
+  // Where the pin lands. A cry picked up again keeps the place it was started.
+  const here0 = { latitude: parseFloat(lat ?? ''), longitude: parseFloat(lng ?? '') };
+  const [spot, setSpot] = useState(here0);
   // Count of the user's close friends, shown as a hint when "Close friends"
   // visibility is picked. null = still loading.
   const [closeFriendCount, setCloseFriendCount] = useState<number | null>(null);
@@ -145,30 +158,61 @@ export default function LogCryScreen() {
     rememberedCryVisibility().then(v => { apply(v); return getDefaultCryVisibility(); }).then(apply);
   }, [isEdit]);
 
-  // Edit mode: prefill every field from the existing cry
+  function fill(form: CryForm) {
+    setEmotion(form.emotion);
+    setIntensity(form.intensity);
+    setNote(form.note);
+    setVisibility(form.visibility);
+    setTags(form.tags);
+    setPhotoUri(form.photoUri);
+    setAudioUri(form.audioUri);
+    setWhen(new Date(form.when));
+  }
+
+  // Fills the screen: the cry being edited, and what was being written when the
+  // app closed on it.
   useEffect(() => {
-    if (!editId) return;
+    if (authLoading || (!isEdit && !draftsOn)) return;
     let cancelled = false;
-    getOwnCry(editId).then(found => {
+    (async () => {
+      owner.current = session?.user.id ?? GUEST;
+      const kept = draftsOn ? await loadDraft(owner.current, editId) : null;
       if (cancelled) return;
-      if (!found) {
-        notice('Could not open it', "This cry couldn't be loaded. It may have been deleted, or you may be offline.");
-        router.back();
-        return;
+
+      if (editId) {
+        const found = await getOwnCry(editId);
+        if (cancelled) return;
+        if (!found) {
+          notice('Could not open it', "This cry couldn't be loaded. It may have been deleted, or you may be offline.");
+          router.back();
+          return;
+        }
+        const saved = formOf(found);
+        const form = kept ? withEdits(saved, kept.draft) : saved;
+        setEditingCry(found);
+        fill(form);
+        if (kept && Object.keys(changesSince(saved, form)).length) {
+          setRecordSecs(kept.draft.audioSecs ?? 0);
+          setRestored({ savedAt: kept.draft.savedAt, missing: kept.missing });
+        }
+      } else if (kept) {
+        const { form, audioSecs, at, savedAt } = kept.draft;
+        if (form.visibility) { pickedVisibility.current = true; setVisibility(form.visibility); }
+        setEmotion(form.emotion ?? null);
+        setIntensity(form.intensity ?? 3);
+        setNote(form.note ?? '');
+        setTags(form.tags ?? []);
+        setPhotoUri(form.photoUri ?? null);
+        setAudioUri(form.audioUri ?? null);
+        setRecordSecs(audioSecs ?? 0);
+        if (form.when) setWhen(new Date(form.when));
+        if (at) setSpot(at);
+        setRestored({ savedAt, missing: kept.missing });
       }
-      setEditingCry(found);
-      setEmotion(found.emotion);
-      setIntensity(found.intensity);
-      setNote(found.note ?? '');
-      setVisibility(found.visibility ?? 'everyone');
-      setTags(found.tags ?? []);
-      setPhotoUri(found.photoUri ?? null);
-      setAudioUri(found.audioUri ?? null);
-      setWhen(new Date(found.createdAt));
-      setLoadingEdit(false);
-    });
+      setOpening(false);
+    })();
     return () => { cancelled = true; };
-  }, [editId]);
+  }, [editId, authLoading]);
 
   useEffect(() => {
     if (tags.length > 0) setTagsOpen(true);
@@ -283,18 +327,76 @@ export default function LogCryScreen() {
   // and the iOS swipe-down alike, since all three remove the screen.
   const navigation = useNavigation();
   const leaving = useRef(false);   // set once a save has gone through
-  const hasUnsaved = isEdit
-    ? !!editingCry && (
-        note.trim() !== (editingCry.note ?? '').trim() ||
-        photoUri !== (editingCry.photoUri ?? null) ||
-        audioUri !== (editingCry.audioUri ?? null) ||
-        emotion !== editingCry.emotion ||
-        intensity !== editingCry.intensity ||
-        visibility !== (editingCry.visibility ?? 'everyone') ||
-        tags.join('|') !== (editingCry.tags ?? []).join('|') ||
-        when.getTime() !== new Date(editingCry.createdAt).getTime()
-      )
-    : !!note.trim() || !!photoUri || !!audioUri || isRecording;
+  const now: CryForm = {
+    emotion, intensity, note, tags, when: when.toISOString(), visibility, photoUri, audioUri,
+  };
+  const edits = editingCry ? changesSince(formOf(editingCry), now) : {};
+  const worthKeeping = isEdit ? Object.keys(edits).length > 0 : !!note.trim() || !!photoUri || !!audioUri;
+  const hasUnsaved = worthKeeping || (!isEdit && isRecording);
+
+  // ── Kept on the phone while it is being written ──
+  // A moment after each change, and at once when the app leaves the screen: a
+  // phone that closes it from there gives no other warning.
+  const toKeep = useRef<Draft | null>(null);
+  const unwritten = useRef(false);
+  const settled = useRef(false);   // saved or thrown away: nothing more to keep
+  const keepDraft = useCallback(() => {
+    if (!unwritten.current || settled.current) return;
+    unwritten.current = false;
+    if (toKeep.current) saveDraft(owner.current, toKeep.current, editId);
+    else forgetDraft(owner.current, editId);
+  }, [editId]);
+  const dropDraft = useCallback(() => {
+    settled.current = true;
+    if (draftsOn) forgetDraft(owner.current, editId);
+  }, [draftsOn, editId]);
+
+  const { visibility: _, ...unpicked } = now;
+  const keepable = draftsOn && !opening
+    ? JSON.stringify(worthKeeping ? {
+      form: isEdit ? edits : pickedVisibility.current ? now : unpicked,
+      audioSecs: audioUri ? recordSecs : undefined,
+      at: isEdit ? undefined : spot,
+      sharedWith: editingCry ? formOf(editingCry).visibility : undefined,
+    } : null)
+    : undefined;
+  const lastKept = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (keepable === undefined) return;
+    // The first look is at what is already there, or at an empty screen.
+    const first = lastKept.current === undefined;
+    if (lastKept.current === keepable) return;
+    lastKept.current = keepable;
+    if (first) return;
+    const draft = JSON.parse(keepable);
+    toKeep.current = draft && { ...draft, savedAt: new Date().toISOString() };
+    unwritten.current = true;
+    const t = setTimeout(keepDraft, 400);
+    return () => clearTimeout(t);
+  }, [keepable, keepDraft]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => { if (state !== 'active') keepDraft(); });
+    return () => { sub.remove(); keepDraft(); };
+  }, [keepDraft]);
+
+  async function startOver() {
+    tapLight();
+    const yes = await confirm(isEdit
+      ? { title: 'Discard changes?', message: 'The cry goes back to how you saved it.', action: 'Discard', cancel: 'Keep editing', icon: 'trash' }
+      : { title: 'Start over?', message: "What you've added so far will be gone.", action: 'Start over', cancel: 'Keep it', icon: 'trash' });
+    if (!yes) return;
+    setRestored(null);
+    if (editingCry) { fill(formOf(editingCry)); return; }
+    pickedVisibility.current = false;
+    fill({
+      emotion: null, intensity: 3, note: '', tags: [], when: new Date().toISOString(),
+      visibility: await rememberedCryVisibility(), photoUri: null, audioUri: null,
+    });
+    setTagsOpen(false);
+    setRanOut(false);
+    setRecordSecs(0);
+    setSpot(here0);
+  }
 
   usePreventRemove(hasUnsaved && !saving, ({ data }) => {
     if (leaving.current) { navigation.dispatch(data.action); return; }
@@ -302,16 +404,17 @@ export default function LogCryScreen() {
       title: isEdit ? 'Discard changes?' : 'Discard this cry?',
       message: isEdit ? "Your changes won't be saved." : "What you've added so far won't be saved.",
       action: 'Discard', cancel: 'Keep editing', icon: 'trash',
-    }).then(yes => { if (yes) navigation.dispatch(data.action); });
+    }).then(yes => { if (yes) { dropDraft(); navigation.dispatch(data.action); } });
   });
   // ── Where ──
 
   const [here, setHere] = useState<ReverseCountry | null>(null);
-  const atLat = editingCry?.latitude ?? parseFloat(lat ?? '');
-  const atLng = editingCry?.longitude ?? parseFloat(lng ?? '');
+  const atLat = editingCry?.latitude ?? spot.latitude;
+  const atLng = editingCry?.longitude ?? spot.longitude;
   useEffect(() => {
     if (!Number.isFinite(atLat) || !Number.isFinite(atLng) || editingCry?.placeName) return;
     let gone = false;
+    setHere(null);   // a name found for another place must not be saved with this one
     reverseCountry(atLat, atLng, 8000).then(p => { if (!gone) setHere(p); });
     return () => { gone = true; };
   }, [atLat, atLng, editingCry?.placeName]);
@@ -416,6 +519,7 @@ export default function LogCryScreen() {
         notice('Could not save', 'Something went wrong saving your changes. Please try again.');
         return;
       }
+      dropDraft();
       success();
       // Achievements can change when the emotion does (e.g. Full Spectrum)
       if (session) {
@@ -432,18 +536,18 @@ export default function LogCryScreen() {
     }
 
     // ── Create ──
-    if (!lat || !lng) return;
+    if (!Number.isFinite(spot.latitude) || !Number.isFinite(spot.longitude)) return;
     setSaving(true);
 
     // Usually known already, from the line at the top. Otherwise one more try.
-    const place = here?.code ? here : await reverseCountry(parseFloat(lat), parseFloat(lng));
+    const place = here?.code ? here : await reverseCountry(spot.latitude, spot.longitude);
 
     try {
       await saveCry({
         id: generateCryId(),
         createdAt: when.toISOString(),
-        latitude: parseFloat(lat),
-        longitude: parseFloat(lng),
+        latitude: spot.latitude,
+        longitude: spot.longitude,
         emotion,
         intensity,
         note: note.trim() || undefined,
@@ -454,7 +558,7 @@ export default function LogCryScreen() {
         placeName: place.city,
         visibility,
         tags: tags.length ? tags : undefined,
-      });
+      }, dropDraft);
     } catch (e) {
       // Without this guard a thrown save (e.g. device storage full) left the
       // button spinning forever and silently dropped the cry.
@@ -512,7 +616,7 @@ export default function LogCryScreen() {
     </TouchableOpacity>
   );
 
-  if (loadingEdit) {
+  if (opening) {
     return (
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
         <View style={styles.header}>
@@ -524,10 +628,11 @@ export default function LogCryScreen() {
           >
             <UiIcon name="x" size={18} color={accent} />
           </TouchableOpacity>
-          <Text style={styles.title}>Edit Cry</Text>
+          <Text style={styles.title}>{isEdit ? 'Edit Cry' : 'Log a Cry'}</Text>
           <View style={{ width: 36 }} />
         </View>
-        <ActivityIndicator size="large" color={accent} style={{ flex: 1 }} />
+        {/* Looking for a draft takes no time worth showing. */}
+        {isEdit ? <ActivityIndicator size="large" color={accent} style={{ flex: 1 }} /> : null}
       </SafeAreaView>
     );
   }
@@ -555,6 +660,18 @@ export default function LogCryScreen() {
 
         <ScrollView ref={scrollRef} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
 
+          {restored && (
+            <View style={styles.restored}>
+              <Text style={styles.restoredTxt}>
+                {isEdit ? 'Your unsaved changes are still here.' : 'Picked up where you left off.'}
+                {restored.missing.length ? ` The ${restored.missing.join(' and ')} could not be kept.` : ''}
+              </Text>
+              <TouchableOpacity onPress={startOver} hitSlop={12} accessibilityRole="button">
+                <Text style={[styles.whenChange, { color: accent }]}>{isEdit ? 'Discard' : 'Start over'}</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
           {/* Where and when */}
           <TouchableOpacity
             style={styles.placeBox}
@@ -575,9 +692,11 @@ export default function LogCryScreen() {
             </View>
             <Text style={[styles.whenChange, { color: accent }]}>Change time</Text>
           </TouchableOpacity>
-          {!isEdit && when.toDateString() !== new Date().toDateString() && (
+          {!isEdit && (farApart(spot, here0) ? (
+            <Text style={styles.whenHint}>The pin lands where you started this, not where you are now.</Text>
+          ) : when.toDateString() !== new Date().toDateString() ? (
             <Text style={styles.whenHint}>The pin still lands where you are now.</Text>
-          )}
+          ) : null)}
 
           {picker && (Platform.OS === 'android' ? (
             <DateTimePicker
@@ -894,6 +1013,12 @@ const useStyles = themedStyles(accent => ({
   title: { color: '#e2e8f0', fontSize: 17, fontWeight: '700', letterSpacing: 0.5 },
 
   body: { padding: 20, paddingBottom: 8 },
+
+  restored: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    marginBottom: 14, paddingHorizontal: 4,
+  },
+  restoredTxt: { flex: 1, color: TEXT_SECONDARY, fontSize: 13, lineHeight: 18 },
 
   placeBox: {
     flexDirection: 'row', alignItems: 'center', gap: 10,

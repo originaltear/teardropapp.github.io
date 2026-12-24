@@ -37,6 +37,7 @@ import { UiIcon } from '../../components/UiIcon';
 import { Avatar } from '../../components/Avatar';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../../lib/colors';
 import { confirm, done, notice } from '../../lib/dialogs';
+import { forgetDraftsOf } from '../../lib/draft';
 
 // Hosted privacy policy (same target as the paywall's legal links). Google Play
 // requires an accessible privacy policy for apps that collect account data, so
@@ -394,6 +395,7 @@ export default function SettingsScreen() {
       const { error: rpcError } = await supabase.rpc('delete_user_account');
       if (rpcError) throw rpcError;
       await AsyncStorage.multiRemove(['teardrop_cries', 'teardrop_profile']);
+      await forgetDraftsOf(session.user.id);
       await supabase.auth.signOut();
     } catch (err: any) {
       // Don't surface raw Postgres/network errors to the user.

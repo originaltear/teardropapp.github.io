@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { forgetDraftsOfCries } from './draft';
 import { supabase } from './supabase';
 import { findLocalFile, uploadLocalFile } from './upload';
 import { compressForUpload } from './image';
@@ -225,10 +226,12 @@ function toRow(cry: Cry, userId: string) {
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
-export async function saveCry(cry: Cry): Promise<void> {
+/** `onKept` runs as soon as the cry is safe on this phone, before anything is sent. */
+export async function saveCry(cry: Cry, onKept?: () => void): Promise<void> {
   // 1. Always persist locally first (guest-safe / offline-safe). If the server
   //    insert below succeeds the entry is removed again — see localLoad note.
   await localChange(q => [cry, ...q]);
+  onKept?.();
   AsyncStorage.setItem(LOGGED_KEY, String(Date.now())).catch(() => {});
 
   // 2. Try Supabase if logged in
@@ -602,7 +605,7 @@ export async function updateCriesVisibility(
  */
 export async function deleteCries(ids: string[]): Promise<boolean> {
   if (ids.length === 0) return true;
-  const forget = async () => { await localRemove(ids); await uncache(ids); };
+  const forget = async () => { await localRemove(ids); await uncache(ids); await forgetDraftsOfCries(ids); };
 
   // Cries never sent exist only here, so they can go without a connection. The
   // rest stay untouched until the server has really deleted them.

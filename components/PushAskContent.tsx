@@ -20,7 +20,7 @@ export function PushAskContent() {
           <Text style={s.item}>A friend sends you a hug or a like</Text>
         </View>
         <View style={s.row}>
-          <Tear size={21} filled color={accent} />
+          <View style={s.drop}><Tear size={21} filled color={accent} /></View>
           <Text style={s.item}>A friend shares a cry</Text>
         </View>
         <View style={s.row}>
@@ -50,6 +50,8 @@ const useS = themedStyles(accent => ({
   },
   list: { alignSelf: 'stretch', gap: 16, marginTop: 22, marginBottom: 20 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  // A drop is narrower than the other icons; the lines should still start in line.
+  drop: { width: 21, alignItems: 'center' },
   item: { flex: 1, color: '#e2e8f0', fontSize: 15, lineHeight: 21 },
   note: { color: TEXT_SECONDARY, fontSize: 13, textAlign: 'center', lineHeight: 19 },
 }));

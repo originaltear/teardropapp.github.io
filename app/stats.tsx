@@ -110,7 +110,7 @@ const hb = StyleSheet.create({
   labelCell: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 5 },
   label: { color: TEXT_SECONDARY, fontSize: 13, flexShrink: 1 },
   bg: { flex: 1, height: 20, backgroundColor: '#1f2937', borderRadius: 5, overflow: 'hidden' },
-  fill: { height: 20, borderRadius: 5, minWidth: 3 },
+  fill: { height: 20, borderRadius: 5 },
   val: { color: TEXT_TERTIARY, fontSize: 11, fontVariant: ['tabular-nums'], width: 26, textAlign: 'right' },
 });
 

@@ -870,9 +870,9 @@ const useStyles = themedStyles(accent => ({
     borderTopWidth: 1, borderTopColor: '#1f2937',
   },
   pickerOptionActive: { backgroundColor: accent + '10' },
-  pickerOptionTxt: { color: '#94a3b8', fontSize: 17 },
+  pickerOptionTxt: { flex: 1, color: '#94a3b8', fontSize: 17 },
   pickerOptionTxtActive: { color: accent },
-  themeCircle: { width: 18, height: 18, borderRadius: 9, marginRight: 4 },
+  themeCircle: { width: 18, height: 18, borderRadius: 9, marginRight: 14 },
 
   // Bottom sheet
   sheetModalRoot: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' },

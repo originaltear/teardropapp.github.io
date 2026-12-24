@@ -1,6 +1,7 @@
 /** Why notifications are worth having, said before the phone's own dialog asks. */
 import { Text, View } from 'react-native';
 import { TEXT_SECONDARY } from '../lib/colors';
+import { useFeature } from '../lib/flags';
 import { themedStyles, useTheme } from '../lib/themes';
 import { Tear } from './EmotionIcon';
 import { UiIcon } from './UiIcon';
@@ -8,6 +9,7 @@ import { UiIcon } from './UiIcon';
 export function PushAskContent() {
   const s = useS();
   const { theme: { accent } } = useTheme();
+  const monthOn = useFeature('month_in_tears');
   return (
     <>
       <View style={s.circle}><UiIcon name="bell" size={30} color={accent} /></View>
@@ -25,6 +27,12 @@ export function PushAskContent() {
           <UiIcon name="messageCircle" size={21} color={accent} />
           <Text style={s.item}>Someone comments on yours</Text>
         </View>
+        {monthOn && (
+          <View style={s.row}>
+            <UiIcon name="calendar" size={21} color={accent} />
+            <Text style={s.item}>Your month in tears is ready</Text>
+          </View>
+        )}
       </View>
       <Text style={s.note}>No ads, no spam. You choose which ones in Settings.</Text>
     </>

@@ -860,6 +860,15 @@ export async function markNotificationsRead(ids: string[]): Promise<void> {
 
 // ─── Profile settings ─────────────────────────────────────────────────────────
 
+/**
+ * Where the newest choice starts: off for someone who turned all the others
+ * off. The same rule as month_push_ready() in the database.
+ */
+export function wantsAny(saved: Record<string, boolean> | null | undefined): boolean {
+  return ['new_likes', 'new_comments', 'new_followers', 'friend_requests', 'friend_cries']
+    .some(k => saved?.[k] !== false);
+}
+
 export async function getProfileSettings(): Promise<ProfileSettings | null> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return null;
@@ -883,7 +892,7 @@ export async function getProfileSettings(): Promise<ProfileSettings | null> {
       new_followers: true,
       friend_requests: true,
       friend_cries: true,
-      month_in_tears: true,
+      month_in_tears: wantsAny(mine.notification_preferences),
       ...(mine.notification_preferences ?? {}),
     },
   };

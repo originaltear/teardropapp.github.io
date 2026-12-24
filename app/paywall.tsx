@@ -124,7 +124,7 @@ export default function PaywallScreen() {
 
       <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
 
-        <View style={s.gem}><UiIcon name="gem" size={48} color={accent} strokeWidth={1.5} /></View>
+        <View style={s.gem}><UiIcon name="gem" size={40} color={accent} strokeWidth={1.5} /></View>
         <Text style={s.heroTitle}>Teardrop Pro</Text>
         <Text style={s.heroSub}>
           Teardrop is made by one person. Pro helps keep it going, and you get a few extras as a thank you.
@@ -246,6 +246,7 @@ export default function PaywallScreen() {
 
 const useS = themedStyles(accent => ({
   container: { flex: 1, backgroundColor: '#0d1117' },
+  // Tight enough that Get Pro is in sight without scrolling on an ordinary phone.
   scroll: { paddingHorizontal: 24, paddingBottom: 40, alignItems: 'center' },
 
   closeBtn: {
@@ -257,7 +258,7 @@ const useS = themedStyles(accent => ({
 
   gem: { marginBottom: 8 },
   heroTitle: { color: '#e2e8f0', fontSize: 26, fontWeight: '800', marginBottom: 8 },
-  heroSub: { color: TEXT_SECONDARY, fontSize: 15, lineHeight: 22, marginBottom: 20, textAlign: 'center' },
+  heroSub: { color: TEXT_SECONDARY, fontSize: 15, lineHeight: 22, marginBottom: 16, textAlign: 'center' },
 
   perksCard: {
     width: '100%',
@@ -265,12 +266,12 @@ const useS = themedStyles(accent => ({
     borderRadius: 16, borderWidth: 1, borderColor: '#1f2937',
     paddingVertical: 6, paddingHorizontal: 18, marginBottom: 12,
   },
-  perkRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 9 },
+  perkRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 6 },
   perkLabel: { color: '#e2e8f0', fontSize: 15, fontWeight: '600' },
   perkDetail: { color: TEXT_SECONDARY, fontSize: 13, marginTop: 1 },
   dots: { flexDirection: 'row', gap: 6 },
   dot: { width: 14, height: 14, borderRadius: 7 },
-  freeNote: { color: TEXT_TERTIARY, fontSize: 13, lineHeight: 18, textAlign: 'center', marginBottom: 24 },
+  freeNote: { color: TEXT_TERTIARY, fontSize: 13, lineHeight: 18, textAlign: 'center', marginBottom: 18 },
 
   unavailable: { alignItems: 'center', gap: 6, marginBottom: 24, paddingHorizontal: 8 },
   unavailableTitle: { color: '#e2e8f0', fontSize: 15, fontWeight: '700' },
@@ -281,13 +282,13 @@ const useS = themedStyles(accent => ({
   },
   retryTxt: { color: accent, fontSize: 15, fontWeight: '700' },
 
-  plans: { width: '100%', gap: 10, marginBottom: 20 },
+  plans: { width: '100%', gap: 10, marginBottom: 16 },
   planCard: {
     width: '100%', flexDirection: 'row', alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#111827', borderRadius: 14,
     borderWidth: 1.5, borderColor: '#1f2937',
-    paddingHorizontal: 18, paddingVertical: 14,
+    paddingHorizontal: 18, paddingVertical: 12,
   },
   planCardActive: { borderColor: accent, backgroundColor: accent + '08' },
   badge: {

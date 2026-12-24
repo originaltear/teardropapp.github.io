@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getMonthFriends, inviteUsed, offerInvite } from '../lib/month-friends';
+import { wantsAny } from '../lib/social';
 import { supabase } from '../lib/supabase';
 
 beforeEach(() => AsyncStorage.clear());
@@ -61,4 +62,14 @@ describe('hugs, likes and comments', () => {
     asUser(null);
     expect(await getMonthFriends('2026-11')).toBeNull();
   });
+});
+
+test('the push starts off for someone who turned everything else off', () => {
+  const off = { new_likes: false, new_comments: false, new_followers: false, friend_requests: false, friend_cries: false };
+  expect(wantsAny(off)).toBe(false);
+  expect(wantsAny({ ...off, new_cries_from_following: true })).toBe(false);   // a name from an old version
+  expect(wantsAny({ ...off, friend_cries: true })).toBe(true);
+  expect(wantsAny({ new_likes: false })).toBe(true);   // the rest were never touched
+  expect(wantsAny({})).toBe(true);
+  expect(wantsAny(null)).toBe(true);
 });

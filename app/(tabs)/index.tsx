@@ -11,6 +11,9 @@ import { useRouter } from 'expo-router';
 import { useFocusEffect } from 'expo-router';
 import { loadCries, withEarly, Cry } from '../../lib/storage';
 import { requestPermission } from '../../lib/permission-queue';
+import {
+  ageOf, agoInWords, findPosition, isFresh, lastKnown, newest, OLD_MS, type Position,
+} from '../../lib/position';
 import { emotionById, isQuickEmotion } from '../../lib/emotions';
 import { getMapCries, MapFilter, SocialCry } from '../../lib/social';
 import { isWrappedEnabled, currentWrappedYear } from '../../lib/wrapped';
@@ -37,7 +40,7 @@ import { useTheme, themedStyles } from '../../lib/themes';
 import { Tear } from '../../components/EmotionIcon';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../../lib/colors';
 import { askToDeleteCry } from '../../lib/delete-cry';
-import { notice, openSettingsNotice } from '../../lib/dialogs';
+import { confirm, notice, openSettingsNotice } from '../../lib/dialogs';
 
 // ─── Normalize Cry | SocialCry → common shape ─────────────────────────────────
 
@@ -297,7 +300,8 @@ export default function MapScreen() {
   const mapRef = useRef<MapView>(null);
   const initialRegionRef = useRef<Region | null>(null);
   const [gpsReady, setGpsReady] = useState(false);
-  const [gpsCoords, setGpsCoords] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [gpsCoords, setGpsCoords] = useState<Position | null>(null);
+  const positionRef = useRef<Position | null>(null);
   const [cries, setCries] = useState<(Cry | SocialCry)[]>([]);
   const [selectedCry, setSelectedCry] = useState<Cry | SocialCry | null>(null);
   const [permissionDenied, setPermissionDenied] = useState(false);
@@ -322,20 +326,59 @@ export default function MapScreen() {
    * continent. Degrees are crude near the poles and entirely good enough for
    * "am I still looking at roughly where I am".
    */
-  const showRecentre = !!(
-    gpsCoords && region &&
-    (Math.abs(region.latitude - gpsCoords.latitude) > region.latitudeDelta * 0.75 ||
-     Math.abs(region.longitude - gpsCoords.longitude) > region.longitudeDelta * 0.75)
-  );
+  const looksAt = (r: Region, p: Position) =>
+    Math.abs(r.latitude - p.latitude) <= r.latitudeDelta * 0.75 &&
+    Math.abs(r.longitude - p.longitude) <= r.longitudeDelta * 0.75;
+  const showRecentre = !!(gpsCoords && region && !looksAt(region, gpsCoords));
+
+  function setPosition(p: Position) {
+    // A slow answer must not put back where they were before.
+    if (newest(positionRef.current, p) !== p) return;
+    positionRef.current = p;
+    setGpsCoords(p);
+  }
+
+  // Read after a wait, so it has to be what is on the screen by then.
+  const viewRef = useRef<{ region: Region | null; busy: boolean }>({ region: null, busy: false });
+  viewRef.current = { region, busy: !!selectedCry || !!clusterView };
+
+  /** The map goes along when it was looking at them, and stays when they had looked elsewhere. */
+  function followTo(was: Position | null, p: Position) {
+    const { region, busy } = viewRef.current;
+    if (busy) return;
+    if (!was) {
+      mapRef.current?.animateToRegion({ latitude: p.latitude, longitude: p.longitude, latitudeDelta: 0.05, longitudeDelta: 0.05 }, 450);
+    } else if (region && looksAt(region, was) && !looksAt(region, p)) {
+      mapRef.current?.animateToRegion({ ...region, latitude: p.latitude, longitude: p.longitude }, 450);
+    }
+  }
+
+  // Back after a while, perhaps somewhere else. Looked up at once, so it is
+  // there before anyone reaches for the button.
+  const refreshRef = useRef<() => void>(() => {});
+  refreshRef.current = async () => {
+    const was = positionRef.current;
+    if (!was || isFresh(was) || locatingRef.current) return;
+    const allowed = await Location.getForegroundPermissionsAsync().catch(() => null);
+    if (allowed?.status !== 'granted') return;
+    const now = await findPosition(12000, Location.Accuracy.Balanced);
+    if (!now) return;
+    setPosition(now);
+    followTo(was, now);
+  };
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => { if (state === 'active') refreshRef.current(); });
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
-    const applyCoords = (latitude: number, longitude: number) => {
+    const applyCoords = (p: Position) => {
       if (!initialRegionRef.current) {
-        const r: Region = { latitude, longitude, latitudeDelta: 0.05, longitudeDelta: 0.05 };
+        const r: Region = { latitude: p.latitude, longitude: p.longitude, latitudeDelta: 0.05, longitudeDelta: 0.05 };
         initialRegionRef.current = r;
         setRegion(r);
       }
-      setGpsCoords({ latitude, longitude });
+      setPosition(p);
       setGpsReady(true);
     };
 
@@ -353,17 +396,14 @@ export default function MapScreen() {
 
         // 1. Last known position is instant (no GPS round-trip) — get the map
         //    on screen immediately and refine with the live fix below.
-        const last = await Location.getLastKnownPositionAsync().catch(() => null);
-        if (last) applyCoords(last.coords.latitude, last.coords.longitude);
+        const last = await lastKnown();
+        if (last) applyCoords(last);
 
         // 2. Live fix, bounded so a cold GPS / indoor user is never stuck on
         //    the spinner forever.
-        const live = await Promise.race([
-          Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
-          new Promise<null>(res => setTimeout(() => res(null), 12000)),
-        ]).catch(() => null);
+        const live = await findPosition(12000, Location.Accuracy.Balanced);
         if (live) {
-          applyCoords(live.coords.latitude, live.coords.longitude);
+          applyCoords(live);
         } else if (!last) {
           // No fix at all — show the map zoomed out rather than blocking the
           // whole tab. Logging tries again for a fix when tapped.
@@ -472,17 +512,23 @@ export default function MapScreen() {
    * a cold GPS in a moving car could tap forever without anything being tried.
    */
   async function ensureCoords(which: 'add' | 'quick') {
-    if (gpsCoords) return gpsCoords;
+    const was = positionRef.current;
+    if (isFresh(was)) return was;
     if (locatingRef.current) return null;
     locatingRef.current = true;
     setLocating(which);
     try {
-      const { status } = await Location.getForegroundPermissionsAsync();
-      if (status !== 'granted') {
+      let { status } = await Location.getForegroundPermissionsAsync();
+      // "Allow once" on iPhone runs out while the app is away.
+      if (status === 'undetermined') {
+        ({ status } = await requestPermission(() => Location.requestForegroundPermissionsAsync()));
+      }
+      const on = await Location.hasServicesEnabledAsync().catch(() => true);
+      if (!was && status !== 'granted') {
         openSettingsNotice('Location is off', 'Teardrop needs your location to place a cry on the map.', 'mapPin');
         return null;
       }
-      if (!(await Location.hasServicesEnabledAsync().catch(() => true))) {
+      if (!was && !on) {
         notice('Location is off', "Turn on location in your phone's settings, then tap again.", { icon: 'mapPin' });
         return null;
       }
@@ -490,27 +536,31 @@ export default function MapScreen() {
       // High rather than Balanced: Balanced lets the phone answer from wifi and
       // cell towers, which is exactly what is missing on a rural road, and a
       // cold satellite fix needs longer than the 12 seconds the map waits.
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const fix = await Promise.race([
-        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
-        new Promise<null>(res => { timer = setTimeout(() => res(null), 20000); }),
-      ]).catch(() => null);
-      clearTimeout(timer);
+      let coords = status === 'granted' && on
+        ? await findPosition(was ? 8000 : 20000, Location.Accuracy.High)
+        : null;
 
-      if (!fix) {
-        notice(
-          'Still looking for you',
-          "Your phone couldn't find its position yet. Being outside or near a window helps. Tap again to keep trying.",
-          { icon: 'mapPin' },
-        );
-        return null;
+      if (!coords) {
+        coords = newest(was, await lastKnown());
+        if (!coords) {
+          notice(
+            'Still looking for you',
+            "Your phone couldn't find its position yet. Being outside or near a window helps. Tap again to keep trying.",
+            { icon: 'mapPin' },
+          );
+          return null;
+        }
+        // Better a cry a little off than none, but not without them knowing.
+        const age = ageOf(coords);
+        if (age > OLD_MS && !(await confirm({
+          title: "Can't find where you are now",
+          message: `Your phone last knew where you were ${agoInWords(age)}. The pin will land there.`,
+          action: 'Use that place', cancel: 'Not now', icon: 'mapPin', destructive: false,
+        }))) return null;
       }
 
-      const coords = { latitude: fix.coords.latitude, longitude: fix.coords.longitude };
-      setGpsCoords(coords);
-      // If the mount fix failed the map is showing the whole world, so bring
-      // it to where the cry is about to land.
-      mapRef.current?.animateToRegion({ ...coords, latitudeDelta: 0.05, longitudeDelta: 0.05 }, 450);
+      setPosition(coords);
+      followTo(was, coords);
       return coords;
     } finally {
       locatingRef.current = false;
@@ -627,15 +677,16 @@ export default function MapScreen() {
         return;
       }
 
-      const fix =
-        (await Location.getLastKnownPositionAsync().catch(() => null)) ??
-        (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+      const known = positionRef.current;
+      const fix = isFresh(known) ? known
+        : (await findPosition(5000, Location.Accuracy.Balanced)) ?? newest(known, await lastKnown());
       if (!fix) return;
+      setPosition(fix);
 
       mapRef.current?.animateToRegion(
         {
-          latitude: fix.coords.latitude,
-          longitude: fix.coords.longitude,
+          latitude: fix.latitude,
+          longitude: fix.longitude,
           latitudeDelta: 0.05,
           longitudeDelta: 0.05,
         },

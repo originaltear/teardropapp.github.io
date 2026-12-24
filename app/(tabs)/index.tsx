@@ -347,7 +347,8 @@ export default function MapScreen() {
     const { region, busy } = viewRef.current;
     if (busy) return;
     if (!was) {
-      mapRef.current?.animateToRegion({ latitude: p.latitude, longitude: p.longitude, latitudeDelta: 0.05, longitudeDelta: 0.05 }, 450);
+      // At once: Log a cry opens over the map, and stopped it halfway there.
+      mapRef.current?.animateToRegion({ latitude: p.latitude, longitude: p.longitude, latitudeDelta: 0.05, longitudeDelta: 0.05 }, 0);
     } else if (region && looksAt(region, was) && !looksAt(region, p)) {
       mapRef.current?.animateToRegion({ ...region, latitude: p.latitude, longitude: p.longitude }, 450);
     }

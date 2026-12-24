@@ -44,7 +44,9 @@ export function MonthPoster({ month, variant, width }: { month: MonthData; varia
     ...month.feelings.flatMap(f => Array<string>(f.count).fill(f.id)),
     ...Array<null>(month.withoutFeeling).fill(null),
   ];
-  const size = fitDrops(drops.length, INNER, DROPS_HEIGHT, 170);
+  // A few drops are drawn larger, so one tear does not look lost.
+  const largest = drops.length === 1 ? 380 : drops.length <= 3 ? 280 : 170;
+  const size = fitDrops(drops.length, INNER, DROPS_HEIGHT, largest);
 
   return (
     <View style={{ width, height: u(1920), backgroundColor: '#070a14', overflow: 'hidden' }}>

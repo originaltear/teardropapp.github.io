@@ -18,6 +18,8 @@ export interface UserResult {
   is_public: boolean;
   /** Relationship from the current user's perspective */
   relation: 'none' | 'following' | 'request_sent' | 'request_received' | 'self';
+  /** Why they are suggested. Not there for people who were searched for. */
+  why?: string;
 }
 
 export interface FriendRequest {
@@ -170,6 +172,26 @@ export async function searchUsers(query: string): Promise<UserResult[]> {
             ? 'request_received'
             : 'none',
     })) as UserResult[];
+}
+
+// ─── Suggestions ──────────────────────────────────────────────────────────────
+
+/** Why someone is suggested, in words. */
+export function suggestionReason(s: { reason: string; via: string | null; via_count: number }): string {
+  if (s.reason === 'follows_you') return 'Follows you';
+  if (s.reason === 'reacted') return 'Reacted to your cries';
+  const others = s.via_count - 1;
+  return `Followed by ${s.via ?? 'a friend'}${others > 0 ? ` and ${others} ${others === 1 ? 'other' : 'others'}` : ''}`;
+}
+
+/** People with a connection already. Empty when there are none or they could not be fetched. */
+export async function suggestFriends(): Promise<UserResult[]> {
+  const { data, error } = await supabase.rpc('suggest_friends');
+  if (error || !data) return [];
+  return (data as any[]).map(u => ({
+    id: u.id, username: u.username, display_name: u.display_name ?? u.username,
+    avatar_uri: u.avatar_uri, relation: 'none', why: suggestionReason(u),
+  })) as UserResult[];
 }
 
 // ─── Follows ──────────────────────────────────────────────────────────────────

@@ -6,10 +6,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme, themedStyles } from '../lib/themes';
 import {
-  searchUsers, followUser, unfollowUser,
+  searchUsers, suggestFriends, followUser, unfollowUser,
   respondToFriendRequest, getPendingRequests,
   UserResult, FriendRequest,
 } from '../lib/social';
+import { useFeature } from '../lib/flags';
 import { tapLight } from '../lib/haptics';
 import { inviteAFriend } from '../lib/invite';
 import { UiIcon } from '../components/UiIcon';
@@ -54,6 +55,7 @@ function UserRow({ user, onAction }: { user: UserResult; onAction: (u: UserResul
         <View style={styles.userInfo}>
           <Text style={styles.userName}>{user.display_name}</Text>
           <Text style={styles.userHandle}>@{user.username}</Text>
+          {user.why ? <Text style={styles.why} numberOfLines={1}>{user.why}</Text> : null}
         </View>
       </TouchableOpacity>
       {user.relation !== 'self' && (
@@ -108,11 +110,21 @@ export default function FriendsScreen() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<UserResult[]>([]);
   const [searching, setSearching] = useState(false);
+  const [suggested, setSuggested] = useState<UserResult[]>([]);
+  const canSuggest = useFeature('signup_friends');
   const [pendingRequests, setPendingRequests] = useState<FriendRequest[]>([]);
   const [tab, setTab] = useState<'search' | 'requests'>('search');
 
   useEffect(() => {
     getPendingRequests().then(setPendingRequests);
+  }, []);
+  useEffect(() => { if (canSuggest) suggestFriends().then(setSuggested); }, [canSuggest]);
+
+  /** The same person can be in the search and among the suggestions. */
+  const setRelation = useCallback((id: string, relation: UserResult['relation']) => {
+    const change = (prev: UserResult[]) => prev.map(u => (u.id === id ? { ...u, relation } : u));
+    setResults(change);
+    setSuggested(change);
   }, []);
 
   // Monotonic id so a slow response for an old query can never overwrite the
@@ -136,9 +148,9 @@ export default function FriendsScreen() {
     if (relation === 'none') {
       tapLight();
       // Optimistic: flip the button immediately, revert if the request fails.
-      setResults(prev => prev.map(u => u.id === user.id ? { ...u, relation: 'following' } : u));
+      setRelation(user.id, 'following');
       if (await followUser(user.id)) return;
-      setResults(prev => prev.map(u => u.id === user.id ? { ...u, relation: 'none' } : u));
+      setRelation(user.id, 'none');
       notice('Could not follow', 'Check your connection and try again.');
     } else if (relation === 'following') {
       confirm({
@@ -148,9 +160,9 @@ export default function FriendsScreen() {
         if (!yes) return;
         tapLight();
         // Optimistic unfollow with revert on failure.
-        setResults(prev => prev.map(u => u.id === user.id ? { ...u, relation: 'none' } : u));
+        setRelation(user.id, 'none');
         if (await unfollowUser(user.id)) return;
-        setResults(prev => prev.map(u => u.id === user.id ? { ...u, relation: 'following' } : u));
+        setRelation(user.id, 'following');
         notice('Could not unfollow', 'Check your connection and try again.');
       });
     } else if (relation === 'request_received') {
@@ -158,11 +170,11 @@ export default function FriendsScreen() {
       const req = pendingRequests.find(r => r.from_user_id === user.id);
       if (req) {
         await respondToFriendRequest(req.id, 'accepted');
-        setResults(prev => prev.map(u => u.id === user.id ? { ...u, relation: 'following' } : u));
+        setRelation(user.id, 'following');
         setPendingRequests(prev => prev.filter(r => r.id !== req.id));
       }
     }
-  }, [pendingRequests]);
+  }, [pendingRequests, setRelation]);
 
   const handleRespond = useCallback(async (id: string, action: 'accepted' | 'rejected') => {
     await respondToFriendRequest(id, action);
@@ -229,11 +241,13 @@ export default function FriendsScreen() {
 
           <FlatList
             keyboardShouldPersistTaps="handled"
-            data={results}
+            data={query.trim() ? results : suggested}
+            ListHeaderComponent={!query.trim() && suggested.length > 0
+              ? <Text style={styles.listTitle} accessibilityRole="header">You may know</Text> : null}
             keyExtractor={u => u.id}
             renderItem={({ item }) => <UserRow user={item} onAction={handleAction} />}
             ItemSeparatorComponent={() => <View style={styles.sep} />}
-            contentContainerStyle={results.length === 0 ? styles.emptyContainer : undefined}
+            contentContainerStyle={(query.trim() ? results : suggested).length === 0 ? styles.emptyContainer : undefined}
             ListEmptyComponent={
               query.trim() && !searching ? (
                 <View style={styles.empty}>
@@ -321,6 +335,8 @@ const useStyles = themedStyles(accent => ({
   userInfo: { flex: 1 },
   userName: { color: '#e2e8f0', fontSize: 15, fontWeight: '600' },
   userHandle: { color: TEXT_TERTIARY, fontSize: 13 },
+  why: { color: TEXT_SECONDARY, fontSize: 13, marginTop: 2 },
+  listTitle: { color: '#94a3b8', fontSize: 13, letterSpacing: 1, textTransform: 'uppercase', paddingHorizontal: 16, paddingTop: 18, paddingBottom: 4 },
   reqLabel: { color: accent, fontSize: 13, marginTop: 2 },
 
   relationBtn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20 },

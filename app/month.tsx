@@ -23,7 +23,7 @@ import { featuresKnown, isFeatureOn, useFeature } from '../lib/flags';
 import { inviteAFriend } from '../lib/invite';
 import {
   computeMonth, feelingColor, fitRow, monthName, monthTiles, monthTitle, needsPro, NO_FEELING, parseMonth, pastMonths,
-  reactionsInWords, unbroken, type MonthData, type MonthKey,
+  capital, reactionsInWords, unbroken, type MonthData, type MonthKey,
 } from '../lib/month';
 import { getMonthFriends, inviteUsed, offerInvite, type MonthFriends } from '../lib/month-friends';
 import { usePro } from '../lib/purchases';
@@ -186,8 +186,8 @@ function Month({ month, userId, newest, onShare }: {
 
         {(received || given) && (
           <View style={[s.section, low && s.sectionLow]}>
-            {received && <Text style={s.friends}>Others were there for you: {received}.</Text>}
-            {given && <Text style={s.friends}>You were there for others: {given}.</Text>}
+            {received && <Text style={s.friends}>{capital(received)} found you.</Text>}
+            {given && <Text style={s.friends}>You sent {given}.</Text>}
           </View>
         )}
 

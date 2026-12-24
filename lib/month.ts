@@ -235,6 +235,9 @@ export function reactionsInWords(r: Reactions): string | null {
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
+/** Keeps "5 Joy Tears" on one line, so a list breaks between the feelings. */
+export const unbroken = (text: string) => text.replace(/ /g, '\u00a0');
+
 /** First moment of the month and of the next, for asking the server. */
 export function monthRange(key: MonthKey): { from: string; to: string } {
   const { start, end } = bounds(key);

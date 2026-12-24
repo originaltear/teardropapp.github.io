@@ -23,7 +23,7 @@ import { featuresKnown, isFeatureOn, useFeature } from '../lib/flags';
 import { inviteAFriend } from '../lib/invite';
 import {
   computeMonth, feelingColor, fitRow, monthName, monthTitle, needsPro, NO_FEELING, parseMonth, pastMonths,
-  reactionsInWords, type MonthData, type MonthKey,
+  reactionsInWords, unbroken, type MonthData, type MonthKey,
 } from '../lib/month';
 import { getMonthFriends, inviteUsed, offerInvite, type MonthFriends } from '../lib/month-friends';
 import { usePro } from '../lib/purchases';
@@ -218,7 +218,7 @@ function Month({ month, userId, newest, onShare }: {
 function Feelings({ month, low }: { month: MonthData; low: boolean }) {
   const s = useS();
   if (month.feelings.length === 0) return null;
-  const parts = month.feelings.map(f => ({ id: f.id, color: f.color, count: f.count, text: `${f.count} ${f.label}` }));
+  const parts = month.feelings.map(f => ({ id: f.id, color: f.color, count: f.count, text: unbroken(`${f.count} ${f.label}`) }));
   const none = month.withoutFeeling;
   return (
     <View style={{ marginTop: low ? 14 : 22 }}>
@@ -228,7 +228,7 @@ function Feelings({ month, low }: { month: MonthData; low: boolean }) {
       </View>
       <Text style={s.legend}>
         {parts.map((p, i) => <Text key={p.id}>{i > 0 ? ' · ' : ''}<Text style={{ color: p.color }}>{p.text}</Text></Text>)}
-        {none > 0 ? ` · ${none} without a feeling` : ''}
+        {none > 0 ? ` · ${unbroken(`${none} without a feeling`)}` : ''}
       </Text>
     </View>
   );
@@ -240,12 +240,14 @@ const PITCH = 20;
 /** "October  ● ● ●  6 tears". Never "October 6", which reads as a date. */
 function Row({ name, drops }: { name: string; drops: (string | null)[] }) {
   const s = useS();
+  const { fontScale } = useWindowDimensions();
   const [room, setRoom] = useState(0);
   const { shown, more } = fitRow(drops.length, Math.floor(room / PITCH));
   const measure = (e: LayoutChangeEvent) => setRoom(e.nativeEvent.layout.width);
   return (
     <View style={s.row} accessible accessibilityLabel={`${name}, ${tears(drops.length)}`}>
-      <Text style={s.rowName}>{name}</Text>
+      {/* As wide as the longest name, so the drops of both rows start in line. */}
+      <Text style={[s.rowName, { minWidth: 84 * Math.max(1, fontScale) }]}>{name}</Text>
       <View style={s.rowDrops} onLayout={measure}>
         {room > 0 && drops.slice(0, shown).map((id, i) => (
           <View key={i} style={{ width: PITCH }}><Drop size={SMALL} color={feelingColor(id)} /></View>
@@ -341,7 +343,7 @@ const useS = themedStyles(accent => ({
   sectionLow: { marginTop: 14, paddingTop: 13, gap: 7 },
   sentence: { color: '#f1f5f9', fontSize: 16, lineHeight: 23, marginBottom: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  rowName: { color: TEXT_SECONDARY, fontSize: 15, minWidth: 82 },
+  rowName: { color: TEXT_SECONDARY, fontSize: 15 },
   rowDrops: { flex: 1, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
   rowMore: { color: TEXT_SECONDARY, fontSize: 13, fontWeight: '600' },
   rowCount: { color: TEXT_SECONDARY, fontSize: 15 },

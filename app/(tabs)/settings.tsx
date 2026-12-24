@@ -123,6 +123,7 @@ const DEFAULT_NOTIF_PREFS: ProfileSettings['notification_preferences'] = {
   new_followers: true,
   friend_requests: true,
   friend_cries: true,
+  month_in_tears: true,
 };
 
 export default function SettingsScreen() {

@@ -92,6 +92,8 @@ export interface ProfileSettings {
     friend_requests: boolean;
     /** Someone you follow logged a cry you are allowed to see. */
     friend_cries: boolean;
+    /** Month in Tears, on the 1st. Sent from the database, not by send-push. */
+    month_in_tears: boolean;
   };
 }
 
@@ -881,6 +883,7 @@ export async function getProfileSettings(): Promise<ProfileSettings | null> {
       new_followers: true,
       friend_requests: true,
       friend_cries: true,
+      month_in_tears: true,
       ...(mine.notification_preferences ?? {}),
     },
   };

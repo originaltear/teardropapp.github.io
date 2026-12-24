@@ -16,6 +16,7 @@ import { SubScreen, SectionLabel, SettingsGroup, ToggleRow } from '../components
 import { Unreachable } from '../components/Unreachable';
 import { notice } from '../lib/dialogs';
 import { TEXT_TERTIARY } from '../lib/colors';
+import { useFeature } from '../lib/flags';
 
 const DEFAULTS: ProfileSettings['notification_preferences'] = {
   new_likes: true,
@@ -23,11 +24,13 @@ const DEFAULTS: ProfileSettings['notification_preferences'] = {
   new_followers: true,
   friend_requests: true,
   friend_cries: true,
+  month_in_tears: true,
 };
 
 export default function NotificationSettingsScreen() {
   const { session } = useAuth();
   const { theme: { accent } } = useTheme();
+  const monthOn = useFeature('month_in_tears');
   const [prefs, setPrefs] = useState(DEFAULTS);
   // One switch saves all of them, so nothing may be touched before the real
   // ones are here: it would write the defaults over the rest.
@@ -141,6 +144,20 @@ export default function NotificationSettingsScreen() {
             onChange={v => toggle('friend_cries', v)}
           />
         </SettingsGroup>
+
+        {monthOn && (
+          <>
+            <SectionLabel text="Looking back" />
+            <SettingsGroup>
+              <ToggleRow
+                label="Month in Tears"
+                hint="On the 1st, when your page for the month before is ready. Only after a month you logged something in."
+                value={prefs.month_in_tears}
+                onChange={v => toggle('month_in_tears', v)}
+              />
+            </SettingsGroup>
+          </>
+        )}
 
         <SectionLabel text="People" />
         <SettingsGroup>

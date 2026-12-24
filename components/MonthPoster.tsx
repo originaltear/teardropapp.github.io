@@ -12,7 +12,7 @@
 import { View, Text } from 'react-native';
 import { MonthGrid, FeelingDrop } from './MonthParts';
 import { Drop } from './WrappedParts';
-import { DROP_PITCH_X, DROP_PITCH_Y, fitDrops, type MonthData } from '../lib/month';
+import { DROP_PITCH_X, DROP_PITCH_Y, fitDrops, unbroken, type MonthData } from '../lib/month';
 
 export type PosterVariant = 'feelings' | 'calendar';
 
@@ -71,7 +71,7 @@ export function MonthPoster({ month, variant, width }: { month: MonthData; varia
         {feelings > 0 && (
           <Text allowFontScaling={false} numberOfLines={2} style={text(40, SOFT, { marginTop: u(28) })}>
             {month.feelings.slice(0, MOST_NAMES).map((f, i) => (
-              <Text key={f.id}>{i > 0 ? ' · ' : ''}<Text style={{ color: f.color }}>{f.label}</Text></Text>
+              <Text key={f.id}>{i > 0 ? ' · ' : ''}<Text style={{ color: f.color }}>{unbroken(f.label)}</Text></Text>
             ))}
             {feelings > MOST_NAMES ? ` and ${feelings - MOST_NAMES} more` : ''}
           </Text>

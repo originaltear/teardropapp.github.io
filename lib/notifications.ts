@@ -19,6 +19,8 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { featuresKnown, isFeatureOn } from './flags';
 import { supabase } from './supabase';
 import { track } from './track';
 import { requestPermission } from './permission-queue';
@@ -105,11 +107,25 @@ export async function registerPushToken({ ask = true }: { ask?: boolean } = {}):
       .eq('id', session.user.id);
     if (!upErr) {
       console.log('[notifications] Push token registered:', token.slice(0, 30) + '…');
+      await readyForMonthPush(session.user.id);
     }
   } catch (err: any) {
     // Don't crash the app if push setup fails (e.g., no EAS project yet)
     console.warn('[notifications] Token registration skipped:', err?.message ?? err);
   }
+}
+
+/**
+ * Says once that this person has a version that can open Month in Tears. The
+ * push on the 1st goes to nobody else. Never changes a choice already made.
+ */
+async function readyForMonthPush(userId: string): Promise<void> {
+  await featuresKnown;
+  if (!isFeatureOn('month_in_tears')) return;
+  const key = `teardrop_month_push_${userId}`;
+  if (await AsyncStorage.getItem(key)) return;
+  const { error } = await supabase.rpc('month_push_ready');
+  if (!error) await AsyncStorage.setItem(key, 'yes');
 }
 
 /**

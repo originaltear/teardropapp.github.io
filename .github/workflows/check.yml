@@ -1,0 +1,84 @@
+# Builds the parts a Windows PC cannot: the Kotlin and Swift in modules/, and
+# the settings the plugins write. Finds a mistake before a store build is spent
+# on it. Nothing here is a secret, and nothing is published.
+name: Check
+on:
+  push:
+    branches: ['1.2.0']
+    paths:
+      - 'modules/**'
+      - 'plugins/**'
+      - 'app.json'
+      - 'app.config.js'
+      - 'package-lock.json'
+      - '.github/workflows/check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+  EXPO_NO_TELEMETRY: '1'
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - name: Stand-in for the Firebase file, which is not in the repository
+        run: |
+          cat > google-services.json <<'JSON'
+          {
+            "project_info": { "project_number": "1", "project_id": "check", "storage_bucket": "check.appspot.com" },
+            "client": [{
+              "client_info": {
+                "mobilesdk_app_id": "1:1:android:1",
+                "android_client_info": { "package_name": "com.originaltear.teardrop" }
+              },
+              "oauth_client": [],
+              "api_key": [{ "current_key": "none" }],
+              "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
+            }],
+            "configuration_version": "1"
+          }
+          JSON
+      - run: npx expo prebuild --platform android --no-install
+      - name: Kotlin, resources and the merged manifest
+        working-directory: android
+        run: ./gradlew --no-daemon :teardrop-phone:compileReleaseKotlin :app:processReleaseResources
+      - name: What ended up in the app
+        run: |
+          MANIFEST=$(find android/app/build/intermediates -name AndroidManifest.xml -path '*merged_manifest*' | head -1)
+          grep -n -A8 'TeardropMessagingService\|ExpoFirebaseMessagingService\|ShortcutActivity\|android.app.shortcuts' "$MANIFEST"
+
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --no-install
+      - run: pod install
+        working-directory: ios
+      - name: Swift
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -project Pods/Pods.xcodeproj -target TeardropPhone \
+            -sdk iphonesimulator -configuration Release \
+            CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build | grep -E "error:|warning: .*teardrop-phone|BUILD|TeardropPhone" 
+      - name: What ended up in the app
+        run: plutil -p ios/Teardrop/Info.plist | grep -A14 "UIApplicationShortcutItems\|NSFaceID"

@@ -36,7 +36,15 @@ function start(): typeof import('../lib/lock') {
     getRandomBytesAsync: async (n: number) => new Uint8Array(n).fill(7),
   }));
   jest.doMock('../modules/teardrop-phone', () => phone);
-  jest.doMock('../lib/flags', () => ({ featuresKnown: Promise.resolve(), isFeatureOn: () => flags.on }));
+  // As the real ones: nothing is known, and all is off, until it is loaded.
+  let known = () => {};
+  let loaded = false;
+  const featuresKnown = new Promise<void>(r => { known = r; });
+  jest.doMock('../lib/flags', () => ({
+    featuresKnown,
+    loadFeatures: async () => { loaded = true; known(); },
+    isFeatureOn: () => loaded && flags.on,
+  }));
   const rn = require('react-native');
   jest.spyOn(rn.AppState, 'addEventListener').mockImplementation((_: any, f: any) => { change = f; return { remove() {} }; });
   return require('../lib/lock');
@@ -185,6 +193,8 @@ describe('being away', () => {
   async function opened() {
     const lock = start();
     await lock.setCode('1234', false);
+    await lock.loadLock();
+    lock.unlock();
     lock.watchLock();
     return lock;
   }

@@ -14,7 +14,7 @@ import { AppState, Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setHidden, uncover } from '../modules/teardrop-phone';
-import { featuresKnown, isFeatureOn } from './flags';
+import { featuresKnown, isFeatureOn, loadFeatures } from './flags';
 
 type Natives = {
   auth: typeof import('expo-local-authentication');
@@ -98,7 +98,9 @@ export async function loadLock(): Promise<void> {
   try {
     if (await AsyncStorage.getItem(ON_KEY) !== '1' || !phone()) return set(OFF);
     // The switch that turns the lock off for everyone has to work also when the
-    // lock is what is wrong. It is remembered, so this seldom waits.
+    // lock is what is wrong. It is remembered, so this seldom waits. Asked for
+    // here: the rest of the app, which also asks, is behind the lock.
+    loadFeatures().catch(() => {});
     await Promise.race([featuresKnown, new Promise(res => { setTimeout(res, 3000); })]);
     if (!isFeatureOn('app_lock')) return set(OFF);
     const kept = await readCode();

@@ -38,6 +38,7 @@ import { Avatar } from '../../components/Avatar';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../../lib/colors';
 import { confirm, done, notice } from '../../lib/dialogs';
 import { forgetDraftsOf } from '../../lib/draft';
+import { lockAvailable, useLock } from '../../lib/lock';
 
 // Hosted privacy policy (same target as the paywall's legal links). Google Play
 // requires an accessible privacy policy for apps that collect account data, so
@@ -141,6 +142,15 @@ export default function SettingsScreen() {
   const [deleting, setDeleting] = useState(false);
   const isPro = usePro() === true;
   const canCount = useFeature('analytics');
+  const canLock = useFeature('app_lock') && lockAvailable();
+  const { status: lockStatus } = useLock();
+  const lockRow = canLock ? (
+    <SettingsRow
+      label="App lock"
+      value={lockStatus === 'on' ? 'On ›' : 'Off ›'}
+      onPress={() => router.push('/app-lock')}
+    />
+  ) : null;
   const [counted, setCountedState] = useState<boolean | null>(null);
   useEffect(() => { setCountedState(null); }, [session?.user.id]);   // someone else's choice
   const [showThemePicker, setShowThemePicker] = useState(false);
@@ -521,6 +531,7 @@ export default function SettingsScreen() {
               value="What we send you ›"
               onPress={() => router.push('/notification-settings')}
             />
+            {lockRow}
             {/* Not shown until the real choice is known: a guess here would
                 read as a promise. */}
             {canCount && counted !== null && (
@@ -532,6 +543,11 @@ export default function SettingsScreen() {
               />
             )}
           </SettingsGroup>
+          </>
+          ) : lockRow ? (
+          <>
+          <SectionLabel text="Privacy" />
+          <SettingsGroup>{lockRow}</SettingsGroup>
           </>
           ) : null}
 

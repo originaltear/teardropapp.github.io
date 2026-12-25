@@ -10,7 +10,8 @@ import { supabase } from '../lib/supabase';
 import { backfillCountries } from '../lib/geo-backfill';
 import { registerPushToken, clearBadge } from '../lib/notifications';
 import { checkForUpdate } from '../lib/update-check';
-import { loadFeatures } from '../lib/flags';
+import { featuresKnown, isFeatureOn, loadFeatures } from '../lib/flags';
+import { useLock } from '../lib/lock';
 import { track, trackOpen } from '../lib/track';
 import { setAudioModeAsync } from 'expo-audio';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -21,6 +22,9 @@ import { initAds } from '../lib/ads';
 import { ThemeContext, loadSavedTheme, saveTheme, DEFAULT_THEME, type ThemeDef } from '../lib/themes';
 import { AchievementToastProvider } from '../components/AchievementToastProvider';
 import { DialogHost } from '../components/DialogHost';
+import { LockGate } from '../components/LockScreen';
+import { onShortcut, takeShortcut } from '../modules/teardrop-phone';
+import { askMap, plan } from '../lib/shortcuts';
 import { SplashGate } from '../components/AppSplash';
 import { ONBOARDING_KEY } from './onboarding';
 import { Tear } from '../components/EmotionIcon';
@@ -186,6 +190,30 @@ function RootNav() {
     };
   }, []);
 
+  // ── Picked on the app icon ──────────────────────────────────────────────
+  // Once they are in: signed up, past the introduction, and past the lock.
+  const { locked } = useLock();
+  const place = (segments as string[])[0];
+  const inside = !loading && !locked && place !== 'onboarding' && place !== '(auth)'
+    && (!session || (hasUsername === true && !welcoming));
+  useEffect(() => {
+    if (!inside) return;
+    const run = async () => {
+      await featuresKnown;
+      const wish = plan(takeShortcut(), pathnameRef.current);
+      if (!wish || !isFeatureOn('app_shortcuts')) return;
+      if (wish.goToMap) {
+        if (router.canDismiss()) router.dismissAll();
+        router.navigate('/(tabs)/');
+      }
+      askMap(wish.ask);
+    };
+    run();
+    const stop = onShortcut(run);
+    const sub = AppState.addEventListener('change', state => { if (state === 'active') run(); });
+    return () => { stop(); sub.remove(); };
+  }, [inside]);
+
   function navigateFromNotification(route: string) {
     if (routerReadyRef.current) {
       try {
@@ -325,14 +353,17 @@ function ThemedApp() {
     <KeyboardProvider>
       <ThemeContext.Provider value={{ theme, setTheme }}>
         <AuthProvider>
-          <SplashGate>
-            <AchievementToastProvider>
-              <OnboardingGate>
-                <RootNav />
-              </OnboardingGate>
-              <DialogHost />
-            </AchievementToastProvider>
-          </SplashGate>
+          <LockGate>
+            <SplashGate>
+              <AchievementToastProvider>
+                <OnboardingGate>
+                  <RootNav />
+                </OnboardingGate>
+              </AchievementToastProvider>
+            </SplashGate>
+          </LockGate>
+          {/* Outside, so the lock can use it before the app itself is there. */}
+          <DialogHost />
         </AuthProvider>
       </ThemeContext.Provider>
     </KeyboardProvider>

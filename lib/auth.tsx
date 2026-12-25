@@ -6,6 +6,7 @@ import { supabase } from './supabase';
 import { clearCriesCache, syncLocalToSupabase } from './storage';
 import { forgetCryVisibility } from './social';
 import { forgetProfile } from './profile';
+import { lockState, removeLock } from './lock';
 import { autoProvisionAppleProfile, lookupUsername } from './account-setup';
 import { endWelcome, isWelcomePending } from './welcome';
 
@@ -130,6 +131,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           clearCriesCache();
           forgetCryVisibility();
           forgetProfile();
+          // The next person must not be shut out by a code they never chose.
+          if (lockState().status === 'on') removeLock();
         }
       }
     );

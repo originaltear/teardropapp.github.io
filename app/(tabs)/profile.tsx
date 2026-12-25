@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity,
   TextInput, Platform, Image, Modal, Switch,
 } from 'react-native';
@@ -6,6 +6,7 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { loadCries, withEarly, Cry } from '../../lib/storage';
 import { countCountries } from '../../lib/countries';
 import { loadProfile, saveProfile, seenProfile, rememberProfile, uploadAvatar, Profile, DEFAULT_PROFILE } from '../../lib/profile';
@@ -32,6 +33,9 @@ import { Tear } from '../../components/EmotionIcon';
 import { AchievementIcon } from '../../components/AchievementIcon';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../../lib/colors';
 import { themedStyles, useTheme } from '../../lib/themes';
+import { lockAvailable, outside, useLock } from '../../lib/lock';
+
+const LOCK_CARD_KEY = 'teardrop_lock_card';
 
 // ─── Avatar ───────────────────────────────────────────────────────────────────
 
@@ -82,12 +86,12 @@ function EditModal({ profile, earnedTears, selectedTears: initTears, onSave, onC
     if (source === 'camera') {
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
       if (status !== 'granted') { openSettingsNotice('Camera is off', "Allow the camera in your phone's settings to take a photo.", 'camera'); return; }
-      const res = await ImagePicker.launchCameraAsync({ mediaTypes: 'images', quality: 0.8, allowsEditing: true, aspect: [1, 1] });
+      const res = await outside(() => ImagePicker.launchCameraAsync({ mediaTypes: 'images', quality: 0.8, allowsEditing: true, aspect: [1, 1] }));
       if (!res.canceled) setAvatarUri(res.assets[0].uri);
     } else {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') { openSettingsNotice('Photos are off', "Allow photos in your phone's settings to choose one.", 'image'); return; }
-      const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: 'images', quality: 0.8, allowsEditing: true, aspect: [1, 1] });
+      const res = await outside(() => ImagePicker.launchImageLibraryAsync({ mediaTypes: 'images', quality: 0.8, allowsEditing: true, aspect: [1, 1] }));
       if (!res.canceled) setAvatarUri(res.assets[0].uri);
     }
   }
@@ -366,6 +370,17 @@ export default function ProfileScreen() {
   const monthOn = useFeature('month_in_tears');
   const lastMonth = monthOn ? pastMonths(cries)[0] : undefined;
 
+  // The lock is offered once there is something to keep, and never again once
+  // the card is closed. It is always in Settings.
+  const lockOn = useFeature('app_lock');
+  const { status: lockStatus } = useLock();
+  const [lockCard, setLockCard] = useState(false);
+  useEffect(() => {
+    AsyncStorage.getItem(LOCK_CARD_KEY).then(v => setLockCard(v === null)).catch(() => {});
+  }, []);
+  const offerLock = lockOn && lockCard && lockStatus === 'off' && cries.length > 0 && lockAvailable();
+  const closeLockCard = () => { setLockCard(false); AsyncStorage.setItem(LOCK_CARD_KEY, 'closed').catch(() => {}); };
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
@@ -490,6 +505,27 @@ export default function ProfileScreen() {
               <Text style={styles.wrappedSub}>A look back at your month</Text>
             </View>
             <Text style={styles.wrappedChevron}>›</Text>
+          </TouchableOpacity>
+        )}
+
+        {offerLock && (
+          <TouchableOpacity
+            style={styles.monthBanner}
+            onPress={() => router.push('/app-lock')}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+          >
+            <UiIcon name="lock" size={24} color={accent} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.wrappedTitle}>Keep Teardrop to yourself</Text>
+              <Text style={styles.wrappedSub}>Put a code on the app</Text>
+            </View>
+            <TouchableOpacity
+              onPress={closeLockCard} hitSlop={14}
+              accessibilityRole="button" accessibilityLabel="Don't show this again"
+            >
+              <UiIcon name="x" size={18} color={TEXT_TERTIARY} />
+            </TouchableOpacity>
           </TouchableOpacity>
         )}
 

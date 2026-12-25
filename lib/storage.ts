@@ -683,6 +683,12 @@ export function syncLocalToSupabase(userId: string, userEmail?: string): Promise
   return done;
 }
 
+/** Sends what is only on this phone. False while some of it still is. */
+export async function sendEverything(userId: string): Promise<boolean> {
+  await syncLocalToSupabase(userId).catch(() => {});
+  return !notSent(await localLoad()).some(c => isValidUuid(c.id));
+}
+
 async function sendPendingCries(userId: string, userEmail?: string): Promise<void> {
   // Skip cries with legacy non-UUID IDs — they were created before Phase 3
   const syncable = notSent(await localLoad()).filter(c => isValidUuid(c.id));

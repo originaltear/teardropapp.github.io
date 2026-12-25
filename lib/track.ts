@@ -24,7 +24,7 @@ export interface Events {
   app_open: { location: Permission; notifications: Permission };
   /** The phone's own dialog was answered. */
   permission: { which: 'location' | 'notifications'; answer: Permission };
-  log_opened: { from: 'plus' | 'quick' | 'reminder' };
+  log_opened: { from: 'plus' | 'quick' | 'reminder' | 'shortcut' };
   log_saved: { how: 'full' | 'quick' | 'signup' };
   signup_step: { step: 'visibility' | 'cry' | 'push'; result: 'done' | 'skipped' };
   push_opened: { type: string };

@@ -16,22 +16,18 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { EMOTIONS, QUICK_EMOTION } from '../lib/emotions';
-import { scheduleQuickFollowup } from '../lib/quick-log';
-import { saveCry, loadCries, generateCryId, Cry } from '../lib/storage';
+import type { Cry } from '../lib/storage';
+import { saveQuick } from '../lib/quick-save';
 import { getDefaultCryVisibility, rememberedCryVisibility } from '../lib/social';
-import { reverseCountry } from '../lib/geo';
-import { checkAndSaveAchievements } from '../lib/achievements';
 import { useAchievementToast } from './AchievementToastProvider';
 import { useAuth } from '../lib/auth';
 import { useTheme } from '../lib/themes';
-import { selection, success, warning } from '../lib/haptics';
+import { selection } from '../lib/haptics';
 import { EmotionIcon } from './EmotionIcon';
 import { UiIcon } from './UiIcon';
 import { VisibilityPill } from './VisibilityPill';
-import { pushMoment } from '../lib/push-ask';
-import { track } from '../lib/track';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../lib/colors';
-import { confirm, notice } from '../lib/dialogs';
+import { confirm } from '../lib/dialogs';
 
 export function QuickLogSheet({ visible, coords, onClose, onLogged }: {
   visible: boolean;
@@ -65,57 +61,22 @@ export function QuickLogSheet({ visible, coords, onClose, onLogged }: {
     selection();
     setSavingId(emotionId);
 
-    const place = await reverseCountry(coords.latitude, coords.longitude);
-
-    const id = generateCryId();
-    try {
-      await saveCry({
-        id,
-        createdAt: new Date().toISOString(),
-        latitude: coords.latitude,
-        longitude: coords.longitude,
-        emotion: emotionId,
-        intensity: 3,
-        country: place.name,
-        countryCode: place.code,
-        placeName: place.city,
-        visibility,
-      });
-    } catch (e) {
-      console.warn('[quick-log] save failed:', e);
-      warning();
-      setSavingId(null);
-      notice('Could not save', 'Something went wrong saving your cry. Please try again.');
-      return;
-    }
-
-    success();
-    track('log_saved', { how: 'quick' });
-
-    // Achievement check in background — the toast provider lives at the app
-    // root, so unlock popups appear over whatever screen the user is on.
-    if (session) {
-      loadCries()
-        .then(cries => checkAndSaveAchievements(cries, session))
-        .then(newOnes => { if (newOnes?.length) queueAchievements(newOnes); })
-        .catch(() => { /* best-effort */ })
-        .then(() => pushMoment('cry'));
-    }
+    const saved = await saveQuick({
+      coords, emotion: emotionId, visibility, session, onAchievements: queueAchievements,
+    });
+    if (!saved) { setSavingId(null); return; }
 
     setSavingId(null);
     onLogged();
     onClose();
 
-    if (emotionId === QUICK_EMOTION) {
-      scheduleQuickFollowup(id);
-      return;
-    }
+    if (emotionId === QUICK_EMOTION) return;
 
     const more = await confirm({
       title: 'Cry logged', message: 'Want to add a note, photo or tags?',
       action: 'Add details', cancel: 'Done', icon: 'check', destructive: false,
     });
-    if (more) router.push(`/log-cry?editId=${id}`);
+    if (more) router.push(`/log-cry?editId=${saved.id}`);
   }
 
   if (!visible) return null;

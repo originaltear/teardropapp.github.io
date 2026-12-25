@@ -33,6 +33,7 @@ import { useAuth } from '../lib/auth';
 import { useTheme, themedStyles } from '../lib/themes';
 import { track } from '../lib/track';
 import { isFeatureOn } from '../lib/flags';
+import { outside } from '../lib/lock';
 import {
   changesSince, farApart, forgetDraft, formOf, GUEST, loadDraft, saveDraft, withEdits, type CryForm, type Draft,
 } from '../lib/draft';
@@ -435,10 +436,10 @@ export default function LogCryScreen() {
       }
       // No forced crop — keep the photo exactly as taken (cards/detail views
       // letterbox any aspect ratio fine, and upload compression handles size)
-      const res = await ImagePicker.launchCameraAsync({
+      const res = await outside(() => ImagePicker.launchCameraAsync({
         mediaTypes: 'images',
         quality: 0.8,
-      });
+      }));
       if (!res.canceled) setPhotoUri(res.assets[0].uri);
     } else {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -446,10 +447,10 @@ export default function LogCryScreen() {
         openSettingsNotice('Photos are off', "Allow photos in your phone's settings to choose one.", 'image');
         return;
       }
-      const res = await ImagePicker.launchImageLibraryAsync({
+      const res = await outside(() => ImagePicker.launchImageLibraryAsync({
         mediaTypes: 'images',
         quality: 0.8,
-      });
+      }));
       if (!res.canceled) setPhotoUri(res.assets[0].uri);
     }
   }

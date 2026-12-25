@@ -14,8 +14,10 @@ import { requestPermission } from '../../lib/permission-queue';
 import {
   ageOf, agoInWords, findPosition, isFresh, lastKnown, newest, OLD_MS, type Position,
 } from '../../lib/position';
-import { emotionById, isQuickEmotion } from '../../lib/emotions';
-import { getMapCries, MapFilter, SocialCry } from '../../lib/social';
+import { emotionById, isQuickEmotion, QUICK_EMOTION } from '../../lib/emotions';
+import {
+  getDefaultCryVisibility, getMapCries, rememberedCryVisibility, MapFilter, SocialCry,
+} from '../../lib/social';
 import { isWrappedEnabled, currentWrappedYear } from '../../lib/wrapped';
 import { useAuth } from '../../lib/auth';
 import { track } from '../../lib/track';
@@ -40,7 +42,11 @@ import { useTheme, themedStyles } from '../../lib/themes';
 import { Tear } from '../../components/EmotionIcon';
 import { TEXT_SECONDARY, TEXT_TERTIARY } from '../../lib/colors';
 import { askToDeleteCry } from '../../lib/delete-cry';
-import { confirm, notice, openSettingsNotice } from '../../lib/dialogs';
+import { confirm, done, notice, openSettingsNotice } from '../../lib/dialogs';
+import { whenAsked, type Shortcut } from '../../lib/shortcuts';
+import { saveQuick } from '../../lib/quick-save';
+import { useAchievementToast } from '../../components/AchievementToastProvider';
+import { visibilityLabel } from '../../components/BulkActionsBar';
 
 // ─── Normalize Cry | SocialCry → common shape ─────────────────────────────────
 
@@ -292,6 +298,7 @@ export default function MapScreen() {
   // a Modal covers the tab bar, so those do need the inset.
   const router = useRouter();
   const { session } = useAuth();
+  const { queueAchievements } = useAchievementToast();
   const { theme: { accent } } = useTheme();
   const { markMapReady } = useSplashGate();
   // Read at render, not at import: a measurement taken once is wrong after a
@@ -569,21 +576,48 @@ export default function MapScreen() {
     }
   }
 
-  async function handleAddCry() {
+  async function handleAddCry(from: 'plus' | 'shortcut' = 'plus') {
     notNow();
     const coords = await ensureCoords('add');
     if (!coords) return;
-    track('log_opened', { from: 'plus' });
+    track('log_opened', { from });
     router.push({
       pathname: '/log-cry',
       params: { lat: String(coords.latitude), lng: String(coords.longitude) },
     });
   }
 
-  async function handleQuickLog() {
+  /** One pin, no questions. What was saved is said, also who can see it. */
+  async function handleDrop() {
+    notNow();
+    const coords = await ensureCoords('quick');
+    if (!coords) return;
+    track('log_opened', { from: 'shortcut' });
+    const visibility = await Promise.race([
+      getDefaultCryVisibility(),
+      new Promise<null>(res => { setTimeout(() => res(null), 2500); }),
+    ]) ?? await rememberedCryVisibility();
+    const saved = await saveQuick({
+      coords, emotion: QUICK_EMOTION, visibility, session, onAchievements: queueAchievements,
+    });
+    if (!saved) return;
+    done(`Tear dropped${saved.placeName ? ` in ${saved.placeName}` : ''} · ${visibilityLabel(visibility)}`);
+    reloadCries();
+  }
+
+  // Picked on the app icon (lib/shortcuts.ts).
+  const askedRef = useRef<(s: Shortcut) => void>(() => {});
+  askedRef.current = s => {
+    if (s === 'drop') handleDrop();
+    else if (s === 'quick') handleQuickLog('shortcut');
+    else handleAddCry('shortcut');
+  };
+  useEffect(() => whenAsked(s => askedRef.current(s)), []);
+
+  async function handleQuickLog(from: 'quick' | 'shortcut' = 'quick') {
     notNow();
     if (!(await ensureCoords('quick'))) return;
-    track('log_opened', { from: 'quick' });
+    track('log_opened', { from });
     setQuickLogOpen(true);
   }
 

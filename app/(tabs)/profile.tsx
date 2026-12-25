@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity,
-  TextInput, Platform, Image, Modal, Switch,
+  TextInput, Platform, Modal, Switch,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,6 +18,7 @@ import {
   getEarnedTears, setSelectedTears, ACHIEVEMENTS, getTearInfo, CRYSTAL_TEAR, MAX_SHOWN_TEARS,
 } from '../../lib/achievements';
 import { TearsBadge } from '../../components/TearsBadge';
+import { Photo } from '../../components/Photo';
 import { useAchievementToast } from '../../components/AchievementToastProvider';
 import {
   isWrappedEnabled, wasWrappedEnabled, currentWrappedYear, criesInYear, MIN_CRIES_FOR_WRAPPED,
@@ -43,10 +44,9 @@ function Avatar({ uri, size = 88 }: { uri?: string; size?: number }) {
   const { theme: { accent } } = useTheme();
   if (uri) {
     return (
-      <Image
-        source={{ uri }}
+      <Photo
+        uri={uri}
         style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#1f2937' }}
-        resizeMode="cover"
       />
     );
   }

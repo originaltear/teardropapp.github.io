@@ -7,10 +7,11 @@
  */
 import { useState } from 'react';
 import {
-  View, Image, Modal, TouchableOpacity, Text,
-  StyleSheet, StyleProp, ImageStyle,
+  View, Modal, TouchableOpacity, StyleSheet, type StyleProp,
 } from 'react-native';
+import type { ImageStyle } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Photo } from './Photo';
 import { UiIcon } from './UiIcon';
 
 export function CryPhoto({ uri, style }: { uri: string; style?: StyleProp<ImageStyle> }) {
@@ -24,7 +25,7 @@ export function CryPhoto({ uri, style }: { uri: string; style?: StyleProp<ImageS
         accessibilityRole="imagebutton"
         accessibilityLabel="View photo full screen"
       >
-        <Image source={{ uri }} style={[styles.thumb, style]} resizeMode="cover" />
+        <Photo uri={uri} style={[styles.thumb, style]} />
       </TouchableOpacity>
 
       <Modal visible={open} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setOpen(false)}>
@@ -32,7 +33,7 @@ export function CryPhoto({ uri, style }: { uri: string; style?: StyleProp<ImageS
           {/* Image sits at the bottom; a transparent touch layer above it makes
               a tap anywhere dismiss the viewer. The close button is rendered
               last so it stays on top of the touch layer. */}
-          <Image source={{ uri }} style={styles.full} resizeMode="contain" />
+          <Photo uri={uri} style={styles.full} fit="contain" fade={0} />
           <TouchableOpacity
             style={StyleSheet.absoluteFill}
             activeOpacity={1}

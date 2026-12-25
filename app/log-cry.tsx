@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import {
   View, Text, TouchableOpacity, TextInput,
   ScrollView, ActivityIndicator,
-  AppState, Image, Keyboard, Platform,
+  AppState, Keyboard, Platform,
 } from 'react-native';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -20,6 +20,7 @@ import { UiIcon } from '../components/UiIcon';
 import { ActionSheet } from '../components/ActionSheet';
 import { VisibilityPill } from '../components/VisibilityPill';
 import { AudioPlayer } from '../components/AudioPlayer';
+import { Photo } from '../components/Photo';
 import { visibilityLabel } from '../components/BulkActionsBar';
 import { saveCry, updateCry, loadCries, getOwnCry, generateCryId, Cry } from '../lib/storage';
 import { PRESET_TAGS, MAX_TAGS, MAX_TAG_LEN, normalizeTag } from '../lib/tags';
@@ -833,7 +834,7 @@ export default function LogCryScreen() {
                   is never cropped, but a filled preview made it look as though
                   it had been. Thumbnails elsewhere stay on cover, since a grid
                   of mixed aspect ratios reads as a mess. */}
-              <Image source={{ uri: photoUri }} style={styles.photoPreview} resizeMode="contain" />
+              <Photo uri={photoUri} style={styles.photoPreview} fit="contain" fade={0} />
               <TouchableOpacity style={styles.photoRemove} onPress={() => setPhotoUri(null)} accessibilityRole="button" accessibilityLabel="Remove photo">
                 <UiIcon name="x" size={16} color="#e2e8f0" />
               </TouchableOpacity>

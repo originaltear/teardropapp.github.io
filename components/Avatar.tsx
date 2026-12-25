@@ -6,8 +6,9 @@
  * theme accent; lists use the muted surface colour).
  */
 import { memo } from 'react';
-import { View, Image, Text } from 'react-native';
+import { View } from 'react-native';
 import { Tear } from './EmotionIcon';
+import { Photo } from './Photo';
 import { useTheme } from '../lib/themes';
 
 export const Avatar = memo(function Avatar({
@@ -20,11 +21,9 @@ export const Avatar = memo(function Avatar({
   const { theme: { accent } } = useTheme();
   if (uri) {
     return (
-      <Image
-        source={{ uri }}
+      <Photo
+        uri={uri}
         style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#1f2937' }}
-        fadeDuration={150}
-        accessibilityIgnoresInvertColors
       />
     );
   }

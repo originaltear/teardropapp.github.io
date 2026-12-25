@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet,
-  ActivityIndicator, Image,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -17,6 +17,7 @@ import { EMOTIONS, emotionById, isQuickEmotion, QUICK_EMOTION } from '../lib/emo
 import { useAuth } from '../lib/auth';
 import { usePro } from '../lib/purchases';
 import { StatsSkeleton } from '../components/Skeleton';
+import { Photo } from '../components/Photo';
 import { countriesOf } from '../lib/countries';
 import { computePlaces, namePlaces, Place } from '../lib/places';
 import { supabase } from '../lib/supabase';
@@ -722,7 +723,7 @@ function Header({ onBack }: { onBack: () => void }) {
 function LikerAvatar({ uri }: { uri: string | null }) {
   const s = useS();
   const { theme: { accent } } = useTheme();
-  if (uri) return <Image source={{ uri }} style={s.likerAvatar} />;
+  if (uri) return <Photo uri={uri} style={s.likerAvatar} />;
   return (
     <View style={[s.likerAvatar, { backgroundColor: '#1f2937', alignItems: 'center', justifyContent: 'center' }]}>
       <Tear size={17} filled color={accent} />

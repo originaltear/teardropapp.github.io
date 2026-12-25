@@ -227,6 +227,8 @@ export function askQuick(): Promise<boolean> {
   return outside(async () => {
     const r = await phone()!.auth.authenticateAsync({
       promptMessage: 'Open Teardrop', cancelLabel: 'Use code', disableDeviceFallback: true,
+      // On Android a face would otherwise have to be followed by a tap.
+      requireConfirmation: false,
     });
     return r.success;
   }).catch(() => false);

@@ -14,6 +14,25 @@
       "usesAppleSignIn": true,
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "UIApplicationShortcutItems": [
+          {
+            "UIApplicationShortcutItemType": "drop",
+            "UIApplicationShortcutItemTitle": "Drop a pin",
+            "UIApplicationShortcutItemIconSymbolName": "drop"
+          },
+          {
+            "UIApplicationShortcutItemType": "quick",
+            "UIApplicationShortcutItemTitle": "Quick log",
+            "UIApplicationShortcutItemIconSymbolName": "bolt"
+          },
+          {
+            "UIApplicationShortcutItemType": "log",
+            "UIApplicationShortcutItemTitle": "Log a cry",
+            "UIApplicationShortcutItemIconSymbolName": "square.and.pencil"
+          }
+        ]
       }
     },
     "android": {
@@ -47,6 +66,19 @@
         }
       ],
       "./plugins/withR8Extras",
+      "./plugins/withPhone",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Teardrop uses Face ID to open the app when you have turned on the lock."
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Teardrop uses Face ID to open the app when you have turned on the lock."
+        }
+      ],
       "expo-asset",
       [
         "@react-native-community/datetimepicker",

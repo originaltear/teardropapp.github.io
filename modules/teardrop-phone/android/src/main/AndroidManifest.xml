@@ -1,0 +1,22 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- expo-notifications registers its own with priority -1, so this one is used. -->
+    <service
+      android:name=".TeardropMessagingService"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="com.google.firebase.MESSAGING_EVENT" />
+      </intent-filter>
+    </service>
+
+    <!-- Not exported: only the launcher, on our behalf, can start it. A web
+         page or another app must not be able to log a cry. -->
+    <activity
+      android:name=".ShortcutActivity"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:noHistory="true"
+      android:taskAffinity=""
+      android:theme="@android:style/Theme.NoDisplay" />
+  </application>
+</manifest>

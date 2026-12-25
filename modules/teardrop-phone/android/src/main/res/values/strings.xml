@@ -1,0 +1,5 @@
+<resources>
+  <string name="shortcut_drop">Drop a pin</string>
+  <string name="shortcut_quick">Quick log</string>
+  <string name="shortcut_log">Log a cry</string>
+</resources>

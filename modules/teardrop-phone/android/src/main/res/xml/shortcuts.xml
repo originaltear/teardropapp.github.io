@@ -1,0 +1,32 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut
+    android:shortcutId="drop"
+    android:enabled="true"
+    android:icon="@drawable/shortcut_drop"
+    android:shortcutShortLabel="@string/shortcut_drop">
+    <intent
+      android:action="com.originaltear.teardrop.shortcut.drop"
+      android:targetPackage="com.originaltear.teardrop"
+      android:targetClass="com.originaltear.teardrop.phone.ShortcutActivity" />
+  </shortcut>
+  <shortcut
+    android:shortcutId="quick"
+    android:enabled="true"
+    android:icon="@drawable/shortcut_quick"
+    android:shortcutShortLabel="@string/shortcut_quick">
+    <intent
+      android:action="com.originaltear.teardrop.shortcut.quick"
+      android:targetPackage="com.originaltear.teardrop"
+      android:targetClass="com.originaltear.teardrop.phone.ShortcutActivity" />
+  </shortcut>
+  <shortcut
+    android:shortcutId="log"
+    android:enabled="true"
+    android:icon="@drawable/shortcut_log"
+    android:shortcutShortLabel="@string/shortcut_log">
+    <intent
+      android:action="com.originaltear.teardrop.shortcut.log"
+      android:targetPackage="com.originaltear.teardrop"
+      android:targetClass="com.originaltear.teardrop.phone.ShortcutActivity" />
+  </shortcut>
+</shortcuts>

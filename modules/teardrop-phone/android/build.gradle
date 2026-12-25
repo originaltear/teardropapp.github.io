@@ -1,0 +1,30 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.originaltear.teardrop'
+version = '1.0.0'
+
+android {
+  namespace "com.originaltear.teardrop.phone"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+// The same build of expo-notifications as the app itself gets, so the two
+// cannot drift apart when Expo is updated.
+def notifications = {
+  def root = new File(['node', '--print', "require.resolve('expo-notifications/package.json')"].execute(null, rootDir).text.trim()).parentFile
+  new groovy.json.JsonSlurper().parse(new File(root, 'expo-module.config.json')).android.publication
+}()
+
+dependencies {
+  implementation 'androidx.appcompat:appcompat:1.7.1'
+  implementation "${notifications.groupId}:${notifications.artifactId}:${notifications.version}"
+  // expo-notifications uses this without passing it on. Keep the version the
+  // same as in node_modules/expo-notifications/android/build.gradle.
+  implementation 'com.google.firebase:firebase-messaging:25.0.1'
+}

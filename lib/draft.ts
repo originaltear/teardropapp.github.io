@@ -87,6 +87,9 @@ export async function loadDraft(
     const draft = JSON.parse((await AsyncStorage.getItem(keyFor(owner, cryId))) ?? 'null') as Draft | null;
     if (!draft?.form || typeof draft.form !== 'object') return null;
 
+    // A date that is not one would stop the whole screen.
+    if (draft.form.when !== undefined && Number.isNaN(Date.parse(draft.form.when))) delete draft.form.when;
+
     const missing: string[] = [];
     for (const [field, name] of [['photoUri', 'photo'], ['audioUri', 'voice note']] as const) {
       const uri = draft.form[field];

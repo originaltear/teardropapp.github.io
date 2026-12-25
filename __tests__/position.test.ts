@@ -44,6 +44,14 @@ it('keeps the time an old place is from', async () => {
   expect(await lastKnown()).toBeNull();
 });
 
+it('lets a new place win although the phone thinks the old one is from tomorrow', async () => {
+  last.mockResolvedValue(place(1, Date.now() + 86_400_000));
+  const old = await lastKnown();
+  expect(old!.at).toBeLessThanOrEqual(Date.now());
+  const now = { latitude: 2, longitude: 12, at: Date.now() + 1 };
+  expect(newest(old, now)).toBe(now);
+});
+
 it('goes by the newest of two', () => {
   const a = { latitude: 1, longitude: 0, at: 10 }, b = { latitude: 2, longitude: 0, at: 20 };
   expect(newest(a, b)).toBe(b);

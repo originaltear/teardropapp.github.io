@@ -8,13 +8,14 @@ import {
 } from 'react-native';
 import { FullWindowOverlay } from 'react-native-screens';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 import { uncover } from '../modules/teardrop-phone';
 import { useAuth } from '../lib/auth';
 import { TEXT_PRIMARY, TEXT_SECONDARY } from '../lib/colors';
 import { confirm, notice } from '../lib/dialogs';
 import { useFeature } from '../lib/flags';
 import {
-  askPhone, askQuick, checkCode, loadLock, phoneHasLock, QUICK_LABELS, quickName, removeLock, unlock, useLock,
+  askPhone, askQuick, checkCode, loadLock, lookAgain, phoneHasLock, QUICK_LABELS, quickName, removeLock, unlock, useLock,
   waitLeft, watchLock, type QuickName,
 } from '../lib/lock';
 import { sendEverything } from '../lib/storage';
@@ -55,6 +56,12 @@ function LockScreen() {
   const busy = useRef(false);
 
   useEffect(() => { Keyboard.dismiss(); waitLeft().then(setWait); }, []);
+
+  useEffect(() => {
+    lookAgain();
+    const sub = AppState.addEventListener('change', state => { if (state === 'active') lookAgain(); });
+    return () => sub.remove();
+  }, []);
 
   // Counts down while there is a pause.
   useEffect(() => {
@@ -126,7 +133,11 @@ function LockScreen() {
       }
       const { error } = await supabase.auth.signOut();
       if (error) await notice('Could not log out', "Try again when you're online.", { icon: 'wifiOff' });
-      else await removeLock();
+      else {
+        await removeLock();
+        // Once the app behind the lock has had time to be made.
+        setTimeout(() => { try { router.push('/(auth)/login'); } catch { /* they can still log in from Settings */ } }, 900);
+      }
     } finally {
       busy.current = false;
     }

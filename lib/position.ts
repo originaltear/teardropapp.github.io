@@ -26,7 +26,8 @@ const positionOf = (l: Location.LocationObject, at: number): Position =>
 /** The last one the phone has, however old, or null. Answers at once. */
 export async function lastKnown(options?: Location.LocationLastKnownOptions): Promise<Position | null> {
   const last = await Location.getLastKnownPositionAsync(options).catch(() => null);
-  return last && positionOf(last, last.timestamp);
+  // Never from the future: with the phone's clock wrong it would stay the newest.
+  return last && positionOf(last, Math.min(last.timestamp, Date.now()));
 }
 
 /**

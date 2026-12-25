@@ -11,7 +11,7 @@ import { backfillCountries } from '../lib/geo-backfill';
 import { registerPushToken, clearBadge } from '../lib/notifications';
 import { checkForUpdate } from '../lib/update-check';
 import { featuresKnown, isFeatureOn, loadFeatures } from '../lib/flags';
-import { useLock } from '../lib/lock';
+import { lockState, useLock } from '../lib/lock';
 import { track, trackOpen } from '../lib/track';
 import { setAudioModeAsync } from 'expo-audio';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -200,6 +200,9 @@ function RootNav() {
     if (!inside) return;
     const run = async () => {
       await featuresKnown;
+      // The wish can arrive before the app is back on the screen, and coming
+      // back can lock it. It is kept, and this runs again after either.
+      if (AppState.currentState !== 'active' || lockState().locked) return;
       const wish = plan(takeShortcut(), pathnameRef.current);
       if (!wish || !isFeatureOn('app_shortcuts')) return;
       if (wish.goToMap) {

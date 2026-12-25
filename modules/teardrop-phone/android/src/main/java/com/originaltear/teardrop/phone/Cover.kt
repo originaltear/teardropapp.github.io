@@ -20,6 +20,7 @@ internal object Cover : Application.ActivityLifecycleCallbacks {
   private const val AT_MOST_MS = 1500L
 
   private var on = false
+  private var inFront = false
   private var cover: WeakReference<View>? = null
 
   fun set(on: Boolean, activity: Activity?) {
@@ -49,12 +50,16 @@ internal object Cover : Application.ActivityLifecycleCallbacks {
 
   override fun onActivityResumed(activity: Activity) {
     if (!ours(activity)) return
+    inFront = true
     hideFromRecents(activity, away = false)
-    activity.window.decorView.postDelayed({ remove() }, AT_MOST_MS)
+    // Not if they have left again by then: the cover is needed there.
+    activity.window.decorView.postDelayed({ if (inFront) remove() }, AT_MOST_MS)
   }
 
   override fun onActivityPaused(activity: Activity) {
-    if (ours(activity) && on) hideFromRecents(activity, away = true)
+    if (!ours(activity)) return
+    inFront = false
+    if (on) hideFromRecents(activity, away = true)
   }
 
   override fun onActivityStopped(activity: Activity) {

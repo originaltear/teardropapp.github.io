@@ -156,6 +156,32 @@ describe('there is always a way back', () => {
     expect(lock.lockState()).toMatchObject({ broken: false, digits: 6 });
   });
 
+  it('finds the code again when the phone only kept it to itself for a while', async () => {
+    await start().setCode('123456', true);
+    store.getItemAsync.mockRejectedValue(new Error('phone is locked'));
+    const lock = start();
+    await lock.loadLock();
+    expect(lock.lockState()).toMatchObject({ locked: true, broken: true });
+    await lock.lookAgain();
+    expect(lock.lockState().broken).toBe(true);
+    store.getItemAsync.mockImplementation(async k => secure.get(k) ?? null);
+    await lock.lookAgain();
+    expect(lock.lockState()).toMatchObject({ locked: true, broken: false, digits: 6, quick: true });
+    expect(await lock.checkCode('123456')).toBe('right');
+  });
+
+  it('logging out removes it, also while it is switched off for everyone', async () => {
+    await start().setCode('1234', false);
+    flags.on = false;
+    const lock = start();
+    await lock.loadLock();
+    await lock.removeLock();
+    flags.on = true;
+    const next = start();
+    await next.loadLock();
+    expect(next.lockState().status).toBe('off');
+  });
+
   it('opens for everyone when the feature is switched off', async () => {
     await start().setCode('1234', false);
     flags.on = false;

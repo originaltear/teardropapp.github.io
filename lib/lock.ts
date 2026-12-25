@@ -104,6 +104,8 @@ export async function loadLock(): Promise<void> {
     await Promise.race([featuresKnown, new Promise(res => { setTimeout(res, 3000); })]);
     if (!isFeatureOn('app_lock')) return set(OFF);
     const kept = await readCode();
+    // Logged out while this was looking: the lock went with it.
+    if (await AsyncStorage.getItem(ON_KEY) !== '1') return set(OFF);
     setHidden(true);
     set({
       status: 'on', locked: true, broken: !kept,
@@ -112,6 +114,16 @@ export async function loadLock(): Promise<void> {
   } catch {
     set(OFF);
   }
+}
+
+/**
+ * Looks for the code once more. An iPhone can start the app while the phone
+ * itself is locked, and then keeps the code to itself until it is opened.
+ */
+export async function lookAgain(): Promise<void> {
+  if (!state.broken) return;
+  const kept = await readCode();
+  if (kept) set({ broken: false, digits: kept.digits, quick: kept.quick });
 }
 
 // ─── Turning it on and off ────────────────────────────────────────────────────

@@ -74,6 +74,11 @@ describe('keeping a draft', () => {
     expect(await loadDraft('a')).toBeNull();
   });
 
+  it('leaves out a date that is not one', async () => {
+    await saveDraft('a', draft({ note: 'x', when: 'nonsense' }));
+    expect((await loadDraft('a'))?.draft.form).toEqual({ note: 'x' });
+  });
+
   it('does not stop the screen when the phone cannot write', async () => {
     (AsyncStorage.setItem as jest.Mock).mockRejectedValueOnce(new Error('full'));
     jest.spyOn(console, 'warn').mockImplementationOnce(() => {});

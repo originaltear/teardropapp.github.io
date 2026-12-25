@@ -508,25 +508,27 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         )}
 
+        {/* Two buttons side by side: one inside the other, a screen reader only
+            finds the outer one, and the card could not be closed. */}
         {offerLock && (
-          <TouchableOpacity
-            style={styles.monthBanner}
-            onPress={() => router.push('/app-lock')}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-          >
-            <UiIcon name="lock" size={24} color={accent} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.wrappedTitle}>Keep Teardrop to yourself</Text>
-              <Text style={styles.wrappedSub}>Put a code on the app</Text>
-            </View>
+          <View style={styles.monthBanner}>
+            <TouchableOpacity
+              style={styles.lockOffer} onPress={() => router.push('/app-lock')}
+              activeOpacity={0.85} accessibilityRole="button"
+            >
+              <UiIcon name="lock" size={24} color={accent} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.wrappedTitle}>Keep Teardrop to yourself</Text>
+                <Text style={styles.wrappedSub}>Put a code on the app</Text>
+              </View>
+            </TouchableOpacity>
             <TouchableOpacity
               onPress={closeLockCard} hitSlop={14}
               accessibilityRole="button" accessibilityLabel="Don't show this again"
             >
               <UiIcon name="x" size={18} color={TEXT_TERTIARY} />
             </TouchableOpacity>
-          </TouchableOpacity>
+          </View>
         )}
 
         {/* Recent Achievements */}
@@ -628,6 +630,7 @@ const useStyles = themedStyles(accent => ({
     paddingHorizontal: 16, paddingVertical: 14,
     borderRadius: 16, borderWidth: 1, borderColor: '#1f2937', backgroundColor: '#111827',
   },
+  lockOffer: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   wrappedTitle: { color: '#e2e8f0', fontSize: 17, fontWeight: '700' },
   wrappedSub: { color: '#94a3b8', fontSize: 13, marginTop: 2 },
   wrappedChevron: { color: accent, fontSize: 20, fontWeight: '600' },
